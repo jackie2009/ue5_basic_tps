@@ -10,6 +10,7 @@
 #include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
+#include "Components/ScrollBox.h"
 #include "Components/ScaleBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
@@ -29,9 +30,13 @@ namespace ItemCodeLayout
 	const FLinearColor Ink(0.03f, 0.02f, 0.01f, 1.f);        // 文字描边
 	const FLinearColor SilhouetteTint(0.85f, 0.75f, 0.55f, 0.22f);
 
-	constexpr float EquipCell = 44.f;   // 装备栏一格的像素
-	constexpr float DollWidth = 324.f;  // 纸娃娃区域：三列，x = 0 / 118 / 236，每列 2 格宽
-	constexpr float DollHeight = 400.f;
+	// 装备栏横向排布（放在背包上方，宽度与 9 列背包一致 = 9 × 48 = 432）：
+	// 五列，每列 2 格宽（80），列间距 8，x = 0 / 88 / 176 / 264 / 352
+	constexpr float EquipCell = 40.f;   // 装备栏一格的像素
+	constexpr float DollWidth = 432.f;
+	constexpr float DollHeight = 256.f;
+	constexpr float ScreenMargin = 36.f; // 面板离屏幕边缘的距离
+	constexpr float StatsColumnWidth = 320.f; // 角色属性面板每列宽度（两列）
 
 	UTexture2D* LoadUI(const UObject* Context, const TCHAR* FileName)
 	{
@@ -356,11 +361,11 @@ TSharedRef<SWidget> UEquipPanelWidget_Code::RebuildWidget()
 		UWidget* Root = nullptr;
 		UVerticalBox* VBox = MakeFramedPanel(this, WidgetTree, TEXT("装  备"), Title, Root);
 
-		// 纸娃娃（暗黑2 排法，44 像素一格）：
-		//          [头盔]  [项链]
-		// [武器]   [衣服]   [盾牌]
-		//   [戒指] [腰带] [戒指]
-		// [手套]            [鞋子]
+		// 纸娃娃（横向排布，40 像素一格，总高 256）：
+		//          [项链]   [头盔]   [戒指][戒指]
+		// [武器]            [衣服]                [盾牌]
+		//          [手套]            [鞋子]
+		//                   [腰带]
 		USizeBox* DollBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("DollBox"));
 		DollBox->SetWidthOverride(DollWidth);
 		DollBox->SetHeightOverride(DollHeight);
@@ -382,35 +387,77 @@ TSharedRef<SWidget> UEquipPanelWidget_Code::RebuildWidget()
 			}
 			Member = W;
 		};
-		AddSlot(Slot_Head, TEXT("Slot_Head"), EEquipSlot::Head, 118, 0, 2, 2);
-		AddSlot(Slot_Neck, TEXT("Slot_Neck"), EEquipSlot::Neck, 226, 22, 1, 1);
-		AddSlot(Slot_MainHand, TEXT("Slot_MainHand"), EEquipSlot::MainHand, 0, 66, 2, 4);
-		AddSlot(Slot_Body, TEXT("Slot_Body"), EEquipSlot::Body, 118, 104, 2, 3);
-		AddSlot(Slot_SubHand, TEXT("Slot_SubHand"), EEquipSlot::SubHand, 236, 66, 2, 4);
-		AddSlot(Slot_Finger1, TEXT("Slot_Finger1"), EEquipSlot::Finger1, 60, 252, 1, 1);
-		AddSlot(Slot_Belt, TEXT("Slot_Belt"), EEquipSlot::Belt, 118, 252, 2, 1);
-		AddSlot(Slot_Finger2, TEXT("Slot_Finger2"), EEquipSlot::Finger2, 220, 252, 1, 1);
-		AddSlot(Slot_Wrist, TEXT("Slot_Wrist"), EEquipSlot::Wrist, 0, 312, 2, 2);
-		AddSlot(Slot_Feet, TEXT("Slot_Feet"), EEquipSlot::Feet, 236, 312, 2, 2);
+		// 第 1 列：武器
+		AddSlot(Slot_MainHand, TEXT("Slot_MainHand"), EEquipSlot::MainHand, 0, 48, 2, 4);
+		// 第 2 列：项链、手套
+		AddSlot(Slot_Neck, TEXT("Slot_Neck"), EEquipSlot::Neck, 108, 20, 1, 1);
+		AddSlot(Slot_Wrist, TEXT("Slot_Wrist"), EEquipSlot::Wrist, 88, 104, 2, 2);
+		// 第 3 列（中轴）：头盔、衣服、腰带
+		AddSlot(Slot_Head, TEXT("Slot_Head"), EEquipSlot::Head, 176, 0, 2, 2);
+		AddSlot(Slot_Body, TEXT("Slot_Body"), EEquipSlot::Body, 176, 88, 2, 3);
+		AddSlot(Slot_Belt, TEXT("Slot_Belt"), EEquipSlot::Belt, 176, 216, 2, 1);
+		// 第 4 列：两个戒指、鞋子
+		AddSlot(Slot_Finger1, TEXT("Slot_Finger1"), EEquipSlot::Finger1, 264, 20, 1, 1);
+		AddSlot(Slot_Finger2, TEXT("Slot_Finger2"), EEquipSlot::Finger2, 304, 20, 1, 1);
+		AddSlot(Slot_Feet, TEXT("Slot_Feet"), EEquipSlot::Feet, 264, 104, 2, 2);
+		// 第 5 列：盾牌
+		AddSlot(Slot_SubHand, TEXT("Slot_SubHand"), EEquipSlot::SubHand, 352, 48, 2, 4);
 
-		if (UVerticalBoxSlot* VS = VBox->AddChildToVerticalBox(MakeDivider(this, WidgetTree)))
-		{
-			VS->SetPadding(FMargin(0.f, 14.f, 0.f, 4.f));
-		}
+		// 属性合计移到了左侧的角色属性面板，这里不再放 StatsText / StatsGrid
+		WidgetTree->RootWidget = Root;
+	}
+	return Super::RebuildWidget();
+}
 
-		StatsText = MakeText(WidgetTree, TEXT("StatsText"), TEXT(""), 13, Parchment, true, true);
-		if (UVerticalBoxSlot* VS = VBox->AddChildToVerticalBox(StatsText))
-		{
-			VS->SetHorizontalAlignment(HAlign_Center);
-			VS->SetPadding(FMargin(0.f, 0.f, 0.f, 6.f));
-		}
+// ---------------------------------------------------------------- CharacterStatsPanel
+TSharedRef<SWidget> UCharacterStatsPanelWidget_Code::RebuildWidget()
+{
+	if (WidgetTree && !WidgetTree->RootWidget)
+	{
+		UTextBlock* Title = nullptr;
+		UWidget* Root = nullptr;
+		UVerticalBox* VBox = MakeFramedPanel(this, WidgetTree, TEXT("角  色"), Title, Root);
 
-		StatsGrid = WidgetTree->ConstructWidget<UGridPanel>(UGridPanel::StaticClass(), TEXT("StatsGrid"));
-		if (UVerticalBoxSlot* VS = VBox->AddChildToVerticalBox(StatsGrid))
+		// 分类框用说明框的贴图（暗底 + 细金边）
+		FSlateBrush BoxBrush;
+		if (MakeBoxBrush(LoadUI(this, TEXT("UI_Tooltip")), 24.f, 16.f, BoxBrush))
 		{
-			VS->SetHorizontalAlignment(HAlign_Fill);
-			VS->SetPadding(FMargin(10.f, 0.f));
+			SectionBrush = BoxBrush;
 		}
+		TitleFont = FCoreStyle::GetDefaultFontStyle("Bold", 12);
+		TitleFont.OutlineSettings.OutlineSize = 1;
+		TitleFont.OutlineSettings.OutlineColor = Ink;
+		LineFont = FCoreStyle::GetDefaultFontStyle("Regular", 10);
+		TitleColor = Gold;
+
+		// 两列分类框，一屏放下全部属性；万一超出屏幕高度可以滚动
+		USizeBox* MaxHeight = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("MaxHeight"));
+		MaxHeight->SetMaxDesiredHeight(860.f);
+		VBox->AddChildToVerticalBox(MaxHeight);
+
+		UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("Scroll"));
+		Scroll->SetScrollBarVisibility(ESlateVisibility::Visible);
+		Scroll->SetAlwaysShowScrollbar(false);
+		MaxHeight->SetContent(Scroll);
+
+		UHorizontalBox* Columns = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Columns"));
+		Scroll->AddChild(Columns);
+
+		auto AddColumn = [&](const TCHAR* Name, float LeftPadding)
+		{
+			USizeBox* ColumnBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+			ColumnBox->SetWidthOverride(StatsColumnWidth);
+			UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), FName(Name));
+			ColumnBox->SetContent(Column);
+			if (UHorizontalBoxSlot* HS = Columns->AddChildToHorizontalBox(ColumnBox))
+			{
+				HS->SetVerticalAlignment(VAlign_Top);
+				HS->SetPadding(FMargin(LeftPadding, 0.f, 0.f, 0.f));
+			}
+			return Column;
+		};
+		SectionsBox = AddColumn(TEXT("SectionsBox"), 0.f);
+		SectionsBox2 = AddColumn(TEXT("SectionsBox2"), 16.f);
 
 		WidgetTree->RootWidget = Root;
 	}
@@ -418,6 +465,7 @@ TSharedRef<SWidget> UEquipPanelWidget_Code::RebuildWidget()
 }
 
 // ---------------------------------------------------------------- InventoryScreen
+// 布局：左侧角色属性面板（竖向拉满），右侧上装备栏、下背包，中间留出游戏画面。
 TSharedRef<SWidget> UInventoryScreenWidget_Code::RebuildWidget()
 {
 	if (WidgetTree && !WidgetTree->RootWidget)
@@ -438,28 +486,39 @@ TSharedRef<SWidget> UInventoryScreenWidget_Code::RebuildWidget()
 			}
 		}
 
-		UHorizontalBox* HBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Panels"));
-		if (UCanvasPanelSlot* CS = Root->AddChildToCanvas(HBox))
+		// 左侧：角色属性（两列分类框，高度随内容，竖直居中）
+		StatsPanel = WidgetTree->ConstructWidget<UCharacterStatsPanelWidget>(UCharacterStatsPanelWidget_Code::StaticClass(), TEXT("StatsPanel"));
+		if (UCanvasPanelSlot* CS = Root->AddChildToCanvas(StatsPanel))
 		{
-			CS->SetAnchors(FAnchors(0.5f, 0.5f));
-			CS->SetAlignment(FVector2D(0.5f, 0.5f));
-			CS->SetPosition(FVector2D(0.f, -40.f));
+			CS->SetAnchors(FAnchors(0.f, 0.5f));
+			CS->SetAlignment(FVector2D(0.f, 0.5f));
+			CS->SetPosition(FVector2D(ScreenMargin, 0.f));
+			CS->SetAutoSize(true);
+		}
+
+		// 右侧：装备栏在上，背包在下
+		UVerticalBox* RightColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("RightColumn"));
+		if (UCanvasPanelSlot* CS = Root->AddChildToCanvas(RightColumn))
+		{
+			CS->SetAnchors(FAnchors(1.f, 0.5f));
+			CS->SetAlignment(FVector2D(1.f, 0.5f));
+			CS->SetPosition(FVector2D(-ScreenMargin, 0.f));
 			CS->SetAutoSize(true);
 		}
 
 		EquipPanel = WidgetTree->ConstructWidget<UEquipPanelWidget>(UEquipPanelWidget_Code::StaticClass(), TEXT("EquipPanel"));
-		if (UHorizontalBoxSlot* HS = HBox->AddChildToHorizontalBox(EquipPanel))
+		if (UVerticalBoxSlot* VS = RightColumn->AddChildToVerticalBox(EquipPanel))
 		{
-			HS->SetVerticalAlignment(VAlign_Top);
-			HS->SetPadding(FMargin(0.f, 0.f, 28.f, 0.f));
+			VS->SetHorizontalAlignment(HAlign_Fill);
+			VS->SetPadding(FMargin(0.f, 0.f, 0.f, 12.f));
 		}
 		BagPanel = WidgetTree->ConstructWidget<UBagPanelWidget>(UBagPanelWidget_Code::StaticClass(), TEXT("BagPanel"));
-		if (UHorizontalBoxSlot* HS = HBox->AddChildToHorizontalBox(BagPanel))
+		if (UVerticalBoxSlot* VS = RightColumn->AddChildToVerticalBox(BagPanel))
 		{
-			HS->SetVerticalAlignment(VAlign_Top);
+			VS->SetHorizontalAlignment(HAlign_Fill);
 		}
 
-		// 物品说明框（羊皮纸 + 金边）
+		// 物品说明框（羊皮纸 + 金边），放在屏幕下方中间，不挡左右两侧面板
 		UBorder* InfoBg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("ItemInfoBackground"));
 		FSlateBrush TipBrush;
 		if (MakeBoxBrush(LoadUI(this, TEXT("UI_Tooltip")), 24.f, 20.f, TipBrush))
@@ -479,7 +538,7 @@ TSharedRef<SWidget> UInventoryScreenWidget_Code::RebuildWidget()
 		{
 			CS->SetAnchors(FAnchors(0.5f, 1.f));
 			CS->SetAlignment(FVector2D(0.5f, 1.f));
-			CS->SetPosition(FVector2D(0.f, -24.f));
+			CS->SetPosition(FVector2D(110.f, -ScreenMargin)); // 两侧面板之间的空档居中
 			CS->SetAutoSize(true);
 		}
 

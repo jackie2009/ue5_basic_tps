@@ -26,9 +26,9 @@ namespace AttributeEnum
 	constexpr int8 Critical = 7;                 // 暴击率 %
 	constexpr int8 Block = 8;                    // 格挡几率 %（只对英雄受击生效）
 	constexpr int8 Proficient = 9;               // 熟练（停用）
-	constexpr int8 BluntHarm = 10;               // 钝器伤害 %
-	constexpr int8 SharpHarm = 11;               // 锐器伤害 %
-	constexpr int8 PhysicalHarm = 12;            // 物理伤害 %（钝器、锐器同时加）
+	constexpr int8 BluntHarm = 10;               // 停用（钝器/锐器只是武器类型标签，增伤统一走物理伤害 %）
+	constexpr int8 SharpHarm = 11;               // 停用
+	constexpr int8 PhysicalHarm = 12;            // 物理伤害 %（唯一的物理增伤）
 	constexpr int8 LightningDefence = 13;        // 闪电抗性
 	constexpr int8 ElementLightning = 14;        // 附加闪电伤害
 	constexpr int8 ElementFire = 15;             // 附加火焰伤害
@@ -42,10 +42,10 @@ namespace AttributeEnum
 	constexpr int8 FireDefence = 23;             // 火焰抗性
 	constexpr int8 IceDefence = 24;              // 冰霜抗性
 	constexpr int8 CriticalDamage = 25;          // 暴击伤害 %（在基础 1.5 倍上相加）
-	constexpr int8 FireHarm = 26;                // 火焰伤害 %
-	constexpr int8 IceHarm = 27;                 // 冰霜伤害 %
-	constexpr int8 LightningHarm = 28;           // 闪电伤害 %
-	constexpr int8 ElementHarm = 29;             // 元素伤害 %（火、冰、电同时加）
+	constexpr int8 FireHarm = 26;                // 停用（元素增伤统一走元素伤害 %）
+	constexpr int8 IceHarm = 27;                 // 停用
+	constexpr int8 LightningHarm = 28;           // 停用
+	constexpr int8 ElementHarm = 29;             // 元素伤害 %（唯一的元素增伤，火、冰、电同时加）
 	constexpr int8 AllResist = 30;               // 全元素抗性
 	constexpr int8 StatusResist = 31;            // 状态抵抗 %
 	constexpr int8 LifeOnHit = 32;               // 命中回血

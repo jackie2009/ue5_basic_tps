@@ -12,8 +12,9 @@ class UInventoryInteraction;
 
 /**
  * 装备面板（对应 Unity EquipPanel/EquipView）。
- * WBP 需要控件：10 个 EquipSlotWidget（名字见下，EquipSlot 各自设好）+ StatsText(TextBlock)，
- * 可选 StatsGrid(GridPanel)：有它时属性按“名称 | 数值 | 名称 | 数值”两列排，StatsText 只显示武器行。
+ * WBP 需要控件：10 个 EquipSlotWidget（名字见下，EquipSlot 各自设好）。
+ * 可选 StatsText(TextBlock)、StatsGrid(GridPanel)：显示装备属性合计；有 StatsGrid 时按“名称 | 数值 | 名称 | 数值”两列排，StatsText 只显示武器行。
+ * 角色总属性由背包界面左侧的 CharacterStatsPanelWidget 显示。
  */
 UCLASS(Abstract)
 class ITEMSYSTEMUI_API UEquipPanelWidget : public UUserWidget
@@ -36,7 +37,7 @@ public:
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UEquipSlotWidget> Slot_SubHand;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UEquipSlotWidget> Slot_Belt;
 
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> StatsText;
 
 	UPROPERTY(meta = (BindWidgetOptional))

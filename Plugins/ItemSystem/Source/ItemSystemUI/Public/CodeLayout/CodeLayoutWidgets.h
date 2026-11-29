@@ -14,6 +14,7 @@
 #include "Widgets/EquipSlotWidget.h"
 #include "Widgets/EquipPanelWidget.h"
 #include "Widgets/InventoryScreenWidget.h"
+#include "Widgets/CharacterStatsPanelWidget.h"
 #include "CodeLayoutWidgets.generated.h"
 
 /** → 将来 WBP_ItemIcon（父类 ItemIconWidget） */
@@ -57,6 +58,15 @@ protected:
 /** → 将来 WBP_EquipPanel（父类 EquipPanelWidget） */
 UCLASS()
 class ITEMSYSTEMUI_API UEquipPanelWidget_Code : public UEquipPanelWidget
+{
+	GENERATED_BODY()
+protected:
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+};
+
+/** → 将来 WBP_CharacterStatsPanel（父类 CharacterStatsPanelWidget） */
+UCLASS()
+class ITEMSYSTEMUI_API UCharacterStatsPanelWidget_Code : public UCharacterStatsPanelWidget
 {
 	GENERATED_BODY()
 protected:

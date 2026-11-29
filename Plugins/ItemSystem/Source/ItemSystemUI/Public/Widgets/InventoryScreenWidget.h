@@ -8,6 +8,7 @@
 class UTextBlock;
 class UEquipPanelWidget;
 class UBagPanelWidget;
+class UCharacterStatsPanelWidget;
 class UItemIconWidget;
 class UInventoryGridComponent;
 class UEquipmentComponent;
@@ -15,7 +16,7 @@ class UInventoryInteraction;
 
 /**
  * 背包 + 装备的整屏界面。负责创建交互对象、显示跟随鼠标的物品和物品信息。
- * WBP 需要控件：EquipPanel、BagPanel、CarryIcon（需放在 CanvasPanel 里）、ItemInfoText。
+ * WBP 需要控件：EquipPanel、BagPanel、CarryIcon（需放在 CanvasPanel 里）、ItemInfoText，可选 StatsPanel（角色属性面板）。
  */
 UCLASS(Abstract)
 class ITEMSYSTEMUI_API UInventoryScreenWidget : public UUserWidget
@@ -38,6 +39,9 @@ public:
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> ItemInfoText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCharacterStatsPanelWidget> StatsPanel;
 
 protected:
 	virtual void NativeConstruct() override;

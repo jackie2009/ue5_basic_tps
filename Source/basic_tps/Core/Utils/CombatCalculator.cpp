@@ -21,8 +21,8 @@
 #include "Engine/World.h"
 
 // 伤害公式见《游戏设计/04_战斗属性与伤害公式_概念设计.md》第六节：
-// 物理 =（武器伤害随机 + 攻击力随机 + 技能固定伤害）× 技能倍率 ×（1 + 子类型% + 物理%）
-// 元素 =（附加该元素伤害 + 技能自带该元素伤害）× 技能倍率 ×（1 + 该元素% + 元素%）
+// 物理 =（武器伤害随机 + 攻击力随机 + 技能固定伤害）× 技能倍率 ×（1 + 物理伤害%）
+// 元素 =（附加该元素伤害 + 技能自带该元素伤害）× 技能倍率 ×（1 + 元素伤害%）
 // 整体 × 暴击系数（1.5 + 暴击伤害%）× 体力区倍率 × 中毒倍率（后两者乘积不低于 0.5）
 // 物理吃护甲：护甲 ÷（护甲 + K），K = 4 + 7 × 区域等级；元素吃抗性（上限 75%）
 
@@ -40,16 +40,6 @@ namespace CombatCalcInternal
 		case DamageElementEnum::Fire: return AttributeEnum::ElementFire;
 		case DamageElementEnum::Ice: return AttributeEnum::ElementIce;
 		default: return AttributeEnum::ElementLightning;
-		}
-	}
-
-	static int32 ElementHarmAttr(int32 Element)
-	{
-		switch (Element)
-		{
-		case DamageElementEnum::Fire: return AttributeEnum::FireHarm;
-		case DamageElementEnum::Ice: return AttributeEnum::IceHarm;
-		default: return AttributeEnum::LightningHarm;
 		}
 	}
 
@@ -257,9 +247,8 @@ void UCombatCalculator::CaptureAttributeSnapshot(FCombatResult& Result,bool bPur
         else if (EffectType == SkillEffectTypeEnum::PhysicalSharp) Result.PhysType = static_cast<int32>(EWeaponPhysType::Sharp);
         else Result.PhysType = AD->WeaponPhysType;
 
-        int32 BonusPct = AD->GetAttr(AttributeEnum::PhysicalHarm);
-        if (Result.PhysType == static_cast<int32>(EWeaponPhysType::Blunt)) BonusPct += AD->GetAttr(AttributeEnum::BluntHarm);
-        else if (Result.PhysType == static_cast<int32>(EWeaponPhysType::Sharp)) BonusPct += AD->GetAttr(AttributeEnum::SharpHarm);
+        // 物理增伤只有“物理伤害%”一项；钝器/锐器只是武器类型标签，不单独增伤
+        const int32 BonusPct = AD->GetAttr(AttributeEnum::PhysicalHarm);
 
         Result.AttackPoint = FMath::Max(0, FMath::RoundToInt32(Base * Mult * FMath::Max(0.0f, 1.0f + BonusPct / 100.0f)));
     }
@@ -281,7 +270,8 @@ void UCombatCalculator::CaptureAttributeSnapshot(FCombatResult& Result,bool bPur
         }
         if (Flat > 0.0f)
         {
-            const int32 BonusPct = GetAttr(Attacker, ElementHarmAttr(E)) + GetAttr(Attacker, AttributeEnum::ElementHarm);
+            // 元素增伤只有“元素伤害%”一项，火、冰、电同时加
+            const int32 BonusPct = GetAttr(Attacker, AttributeEnum::ElementHarm);
             ElementRaw[E] = Flat * Mult * FMath::Max(0.0f, 1.0f + BonusPct / 100.0f);
         }
     }

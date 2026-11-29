@@ -214,7 +214,7 @@
     },
     {
       "ID": 12010,
-      "Name": "钝器伤害",
+      "Name": "钝器伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "巨象之",
@@ -244,7 +244,7 @@
     },
     {
       "ID": 12011,
-      "Name": "锐器伤害",
+      "Name": "锐器伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "花豹之",
@@ -280,26 +280,26 @@
       "PreName": "猛虎之",
       "LastName": "凶猛的",
       "MinValues": [
-        2,
         3,
         4,
         6,
         8,
         10,
-        12,
-        14,
-        16
+        13,
+        16,
+        19,
+        22
       ],
       "MaxValues": [
-        4,
-        6,
+        5,
         8,
         11,
-        14,
-        17,
-        20,
+        15,
+        19,
         23,
-        26
+        27,
+        31,
+        35
       ]
     },
     {
@@ -694,7 +694,7 @@
     },
     {
       "ID": 12026,
-      "Name": "火焰伤害",
+      "Name": "火焰伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "烈焰之",
@@ -724,7 +724,7 @@
     },
     {
       "ID": 12027,
-      "Name": "冰霜伤害",
+      "Name": "冰霜伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "冰川之",
@@ -754,7 +754,7 @@
     },
     {
       "ID": 12028,
-      "Name": "闪电伤害",
+      "Name": "闪电伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "风暴之",
@@ -790,26 +790,26 @@
       "PreName": "秘法之",
       "LastName": "元素的",
       "MinValues": [
-        2,
         3,
         4,
         6,
         8,
         10,
-        12,
-        14,
-        16
+        13,
+        16,
+        19,
+        22
       ],
       "MaxValues": [
-        4,
-        6,
+        5,
         8,
         11,
-        14,
-        17,
-        20,
+        15,
+        19,
         23,
-        26
+        27,
+        31,
+        35
       ]
     },
     {
@@ -1444,7 +1444,7 @@
     },
     {
       "ID": 1010,
-      "Name": "钝器伤害",
+      "Name": "钝器伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "巨象之",
@@ -1474,7 +1474,7 @@
     },
     {
       "ID": 1011,
-      "Name": "锐器伤害",
+      "Name": "锐器伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "花豹之",
@@ -1510,26 +1510,26 @@
       "PreName": "猛虎之",
       "LastName": "凶猛的",
       "MinValues": [
-        2,
         3,
         4,
         6,
         8,
         10,
-        12,
-        14,
-        16
+        13,
+        16,
+        19,
+        22
       ],
       "MaxValues": [
-        4,
-        6,
+        5,
         8,
         11,
-        14,
-        17,
-        20,
+        15,
+        19,
         23,
-        26
+        27,
+        31,
+        35
       ]
     },
     {
@@ -1924,7 +1924,7 @@
     },
     {
       "ID": 1026,
-      "Name": "火焰伤害",
+      "Name": "火焰伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "烈焰之",
@@ -1954,7 +1954,7 @@
     },
     {
       "ID": 1027,
-      "Name": "冰霜伤害",
+      "Name": "冰霜伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "冰川之",
@@ -1984,7 +1984,7 @@
     },
     {
       "ID": 1028,
-      "Name": "闪电伤害",
+      "Name": "闪电伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "风暴之",
@@ -2020,26 +2020,26 @@
       "PreName": "秘法之",
       "LastName": "元素的",
       "MinValues": [
-        2,
         3,
         4,
         6,
         8,
         10,
-        12,
-        14,
-        16
+        13,
+        16,
+        19,
+        22
       ],
       "MaxValues": [
-        4,
-        6,
+        5,
         8,
         11,
-        14,
-        17,
-        20,
+        15,
+        19,
         23,
-        26
+        27,
+        31,
+        35
       ]
     },
     {
@@ -2674,7 +2674,7 @@
     },
     {
       "ID": 2010,
-      "Name": "钝器伤害",
+      "Name": "钝器伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "巨象之",
@@ -2704,7 +2704,7 @@
     },
     {
       "ID": 2011,
-      "Name": "锐器伤害",
+      "Name": "锐器伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "花豹之",
@@ -2740,26 +2740,26 @@
       "PreName": "猛虎之",
       "LastName": "凶猛的",
       "MinValues": [
-        2,
         3,
         4,
         6,
         8,
         10,
-        12,
-        14,
-        16
+        13,
+        16,
+        19,
+        22
       ],
       "MaxValues": [
-        4,
-        6,
+        5,
         8,
         11,
-        14,
-        17,
-        20,
+        15,
+        19,
         23,
-        26
+        27,
+        31,
+        35
       ]
     },
     {
@@ -3154,7 +3154,7 @@
     },
     {
       "ID": 2026,
-      "Name": "火焰伤害",
+      "Name": "火焰伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "烈焰之",
@@ -3184,7 +3184,7 @@
     },
     {
       "ID": 2027,
-      "Name": "冰霜伤害",
+      "Name": "冰霜伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "冰川之",
@@ -3214,7 +3214,7 @@
     },
     {
       "ID": 2028,
-      "Name": "闪电伤害",
+      "Name": "闪电伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "风暴之",
@@ -3250,26 +3250,26 @@
       "PreName": "秘法之",
       "LastName": "元素的",
       "MinValues": [
-        2,
         3,
         4,
         6,
         8,
         10,
-        12,
-        14,
-        16
+        13,
+        16,
+        19,
+        22
       ],
       "MaxValues": [
-        4,
-        6,
+        5,
         8,
         11,
-        14,
-        17,
-        20,
+        15,
+        19,
         23,
-        26
+        27,
+        31,
+        35
       ]
     },
     {
@@ -3904,8 +3904,8 @@
     },
     {
       "ID": 3010,
-      "Name": "钝器伤害",
-      "bEnable": true,
+      "Name": "钝器伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "巨象之",
       "LastName": "重击的",
@@ -3934,8 +3934,8 @@
     },
     {
       "ID": 3011,
-      "Name": "锐器伤害",
-      "bEnable": true,
+      "Name": "锐器伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "花豹之",
       "LastName": "突刺的",
@@ -3970,26 +3970,26 @@
       "PreName": "猛虎之",
       "LastName": "凶猛的",
       "MinValues": [
-        2,
         3,
         4,
         6,
         8,
         10,
-        12,
-        14,
-        16
+        13,
+        16,
+        19,
+        22
       ],
       "MaxValues": [
-        4,
-        6,
+        5,
         8,
         11,
-        14,
-        17,
-        20,
+        15,
+        19,
         23,
-        26
+        27,
+        31,
+        35
       ]
     },
     {
@@ -4384,8 +4384,8 @@
     },
     {
       "ID": 3026,
-      "Name": "火焰伤害",
-      "bEnable": true,
+      "Name": "火焰伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "烈焰之",
       "LastName": "炽热的",
@@ -4414,8 +4414,8 @@
     },
     {
       "ID": 3027,
-      "Name": "冰霜伤害",
-      "bEnable": true,
+      "Name": "冰霜伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "冰川之",
       "LastName": "凛冽的",
@@ -4444,8 +4444,8 @@
     },
     {
       "ID": 3028,
-      "Name": "闪电伤害",
-      "bEnable": true,
+      "Name": "闪电伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "风暴之",
       "LastName": "雷霆的",
@@ -4480,26 +4480,26 @@
       "PreName": "秘法之",
       "LastName": "元素的",
       "MinValues": [
-        2,
         3,
         4,
         6,
         8,
         10,
-        12,
-        14,
-        16
+        13,
+        16,
+        19,
+        22
       ],
       "MaxValues": [
-        4,
-        6,
+        5,
         8,
         11,
-        14,
-        17,
-        20,
+        15,
+        19,
         23,
-        26
+        27,
+        31,
+        35
       ]
     },
     {
@@ -5134,7 +5134,7 @@
     },
     {
       "ID": 4010,
-      "Name": "钝器伤害",
+      "Name": "钝器伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "巨象之",
@@ -5164,7 +5164,7 @@
     },
     {
       "ID": 4011,
-      "Name": "锐器伤害",
+      "Name": "锐器伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "花豹之",
@@ -5200,26 +5200,26 @@
       "PreName": "猛虎之",
       "LastName": "凶猛的",
       "MinValues": [
-        2,
         3,
         4,
         6,
         8,
         10,
-        12,
-        14,
-        16
+        13,
+        16,
+        19,
+        22
       ],
       "MaxValues": [
-        4,
-        6,
+        5,
         8,
         11,
-        14,
-        17,
-        20,
+        15,
+        19,
         23,
-        26
+        27,
+        31,
+        35
       ]
     },
     {
@@ -5614,7 +5614,7 @@
     },
     {
       "ID": 4026,
-      "Name": "火焰伤害",
+      "Name": "火焰伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "烈焰之",
@@ -5644,7 +5644,7 @@
     },
     {
       "ID": 4027,
-      "Name": "冰霜伤害",
+      "Name": "冰霜伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "冰川之",
@@ -5674,7 +5674,7 @@
     },
     {
       "ID": 4028,
-      "Name": "闪电伤害",
+      "Name": "闪电伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "风暴之",
@@ -5710,26 +5710,26 @@
       "PreName": "秘法之",
       "LastName": "元素的",
       "MinValues": [
-        2,
         3,
         4,
         6,
         8,
         10,
-        12,
-        14,
-        16
+        13,
+        16,
+        19,
+        22
       ],
       "MaxValues": [
-        4,
-        6,
+        5,
         8,
         11,
-        14,
-        17,
-        20,
+        15,
+        19,
         23,
-        26
+        27,
+        31,
+        35
       ]
     },
     {
@@ -6364,7 +6364,7 @@
     },
     {
       "ID": 11010,
-      "Name": "钝器伤害",
+      "Name": "钝器伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "巨象之",
@@ -6394,7 +6394,7 @@
     },
     {
       "ID": 11011,
-      "Name": "锐器伤害",
+      "Name": "锐器伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "花豹之",
@@ -6430,26 +6430,26 @@
       "PreName": "猛虎之",
       "LastName": "凶猛的",
       "MinValues": [
-        2,
         3,
         4,
         6,
         8,
         10,
-        12,
-        14,
-        16
+        13,
+        16,
+        19,
+        22
       ],
       "MaxValues": [
-        4,
-        6,
+        5,
         8,
         11,
-        14,
-        17,
-        20,
+        15,
+        19,
         23,
-        26
+        27,
+        31,
+        35
       ]
     },
     {
@@ -6844,7 +6844,7 @@
     },
     {
       "ID": 11026,
-      "Name": "火焰伤害",
+      "Name": "火焰伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "烈焰之",
@@ -6874,7 +6874,7 @@
     },
     {
       "ID": 11027,
-      "Name": "冰霜伤害",
+      "Name": "冰霜伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "冰川之",
@@ -6904,7 +6904,7 @@
     },
     {
       "ID": 11028,
-      "Name": "闪电伤害",
+      "Name": "闪电伤害（停用）",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "风暴之",
@@ -6940,26 +6940,26 @@
       "PreName": "秘法之",
       "LastName": "元素的",
       "MinValues": [
-        2,
         3,
         4,
         6,
         8,
         10,
-        12,
-        14,
-        16
+        13,
+        16,
+        19,
+        22
       ],
       "MaxValues": [
-        4,
-        6,
+        5,
         8,
         11,
-        14,
-        17,
-        20,
+        15,
+        19,
         23,
-        26
+        27,
+        31,
+        35
       ]
     },
     {
@@ -7594,8 +7594,8 @@
     },
     {
       "ID": 5010,
-      "Name": "钝器伤害",
-      "bEnable": true,
+      "Name": "钝器伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "巨象之",
       "LastName": "重击的",
@@ -7624,8 +7624,8 @@
     },
     {
       "ID": 5011,
-      "Name": "锐器伤害",
-      "bEnable": true,
+      "Name": "锐器伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "花豹之",
       "LastName": "突刺的",
@@ -7660,26 +7660,26 @@
       "PreName": "猛虎之",
       "LastName": "凶猛的",
       "MinValues": [
-        2,
         3,
         4,
         6,
         8,
         10,
-        12,
-        14,
-        16
+        13,
+        16,
+        19,
+        22
       ],
       "MaxValues": [
-        4,
-        6,
+        5,
         8,
         11,
-        14,
-        17,
-        20,
+        15,
+        19,
         23,
-        26
+        27,
+        31,
+        35
       ]
     },
     {
@@ -8074,8 +8074,8 @@
     },
     {
       "ID": 5026,
-      "Name": "火焰伤害",
-      "bEnable": true,
+      "Name": "火焰伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "烈焰之",
       "LastName": "炽热的",
@@ -8104,8 +8104,8 @@
     },
     {
       "ID": 5027,
-      "Name": "冰霜伤害",
-      "bEnable": true,
+      "Name": "冰霜伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "冰川之",
       "LastName": "凛冽的",
@@ -8134,8 +8134,8 @@
     },
     {
       "ID": 5028,
-      "Name": "闪电伤害",
-      "bEnable": true,
+      "Name": "闪电伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "风暴之",
       "LastName": "雷霆的",
@@ -8170,26 +8170,26 @@
       "PreName": "秘法之",
       "LastName": "元素的",
       "MinValues": [
-        2,
         3,
         4,
         6,
         8,
         10,
-        12,
-        14,
-        16
+        13,
+        16,
+        19,
+        22
       ],
       "MaxValues": [
-        4,
-        6,
+        5,
         8,
         11,
-        14,
-        17,
-        20,
+        15,
+        19,
         23,
-        26
+        27,
+        31,
+        35
       ]
     },
     {
@@ -8824,8 +8824,8 @@
     },
     {
       "ID": 8010,
-      "Name": "钝器伤害",
-      "bEnable": true,
+      "Name": "钝器伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "巨象之",
       "LastName": "重击的",
@@ -8854,8 +8854,8 @@
     },
     {
       "ID": 8011,
-      "Name": "锐器伤害",
-      "bEnable": true,
+      "Name": "锐器伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "花豹之",
       "LastName": "突刺的",
@@ -8890,26 +8890,26 @@
       "PreName": "猛虎之",
       "LastName": "凶猛的",
       "MinValues": [
-        2,
         3,
         4,
         6,
         8,
         10,
-        12,
-        14,
-        16
+        13,
+        16,
+        19,
+        22
       ],
       "MaxValues": [
-        4,
-        6,
+        5,
         8,
         11,
-        14,
-        17,
-        20,
+        15,
+        19,
         23,
-        26
+        27,
+        31,
+        35
       ]
     },
     {
@@ -9304,8 +9304,8 @@
     },
     {
       "ID": 8026,
-      "Name": "火焰伤害",
-      "bEnable": true,
+      "Name": "火焰伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "烈焰之",
       "LastName": "炽热的",
@@ -9334,8 +9334,8 @@
     },
     {
       "ID": 8027,
-      "Name": "冰霜伤害",
-      "bEnable": true,
+      "Name": "冰霜伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "冰川之",
       "LastName": "凛冽的",
@@ -9364,8 +9364,8 @@
     },
     {
       "ID": 8028,
-      "Name": "闪电伤害",
-      "bEnable": true,
+      "Name": "闪电伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "风暴之",
       "LastName": "雷霆的",
@@ -9400,26 +9400,26 @@
       "PreName": "秘法之",
       "LastName": "元素的",
       "MinValues": [
-        2,
         3,
         4,
         6,
         8,
         10,
-        12,
-        14,
-        16
+        13,
+        16,
+        19,
+        22
       ],
       "MaxValues": [
-        4,
-        6,
+        5,
         8,
         11,
-        14,
-        17,
-        20,
+        15,
+        19,
         23,
-        26
+        27,
+        31,
+        35
       ]
     },
     {
@@ -10054,8 +10054,8 @@
     },
     {
       "ID": 7010,
-      "Name": "钝器伤害",
-      "bEnable": true,
+      "Name": "钝器伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "巨象之",
       "LastName": "重击的",
@@ -10084,8 +10084,8 @@
     },
     {
       "ID": 7011,
-      "Name": "锐器伤害",
-      "bEnable": true,
+      "Name": "锐器伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "花豹之",
       "LastName": "突刺的",
@@ -10115,31 +10115,31 @@
     {
       "ID": 7012,
       "Name": "物理伤害",
-      "bEnable": false,
+      "bEnable": true,
       "bPercentData": true,
       "PreName": "猛虎之",
       "LastName": "凶猛的",
       "MinValues": [
-        2,
         3,
         4,
         6,
         8,
         10,
-        12,
-        14,
-        16
+        13,
+        16,
+        19,
+        22
       ],
       "MaxValues": [
-        4,
-        6,
+        5,
         8,
         11,
-        14,
-        17,
-        20,
+        15,
+        19,
         23,
-        26
+        27,
+        31,
+        35
       ]
     },
     {
@@ -10534,8 +10534,8 @@
     },
     {
       "ID": 7026,
-      "Name": "火焰伤害",
-      "bEnable": true,
+      "Name": "火焰伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "烈焰之",
       "LastName": "炽热的",
@@ -10564,8 +10564,8 @@
     },
     {
       "ID": 7027,
-      "Name": "冰霜伤害",
-      "bEnable": true,
+      "Name": "冰霜伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "冰川之",
       "LastName": "凛冽的",
@@ -10594,8 +10594,8 @@
     },
     {
       "ID": 7028,
-      "Name": "闪电伤害",
-      "bEnable": true,
+      "Name": "闪电伤害（停用）",
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "风暴之",
       "LastName": "雷霆的",
@@ -10625,31 +10625,31 @@
     {
       "ID": 7029,
       "Name": "元素伤害",
-      "bEnable": false,
+      "bEnable": true,
       "bPercentData": true,
       "PreName": "秘法之",
       "LastName": "元素的",
       "MinValues": [
-        2,
         3,
         4,
         6,
         8,
         10,
-        12,
-        14,
-        16
+        13,
+        16,
+        19,
+        22
       ],
       "MaxValues": [
-        4,
-        6,
+        5,
         8,
         11,
-        14,
-        17,
-        20,
+        15,
+        19,
         23,
-        26
+        27,
+        31,
+        35
       ]
     },
     {

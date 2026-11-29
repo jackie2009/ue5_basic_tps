@@ -51,8 +51,8 @@ enum class EItemAffixAttr : uint8
 	Critical = 7 UMETA(DisplayName = "暴击率%"),
 	Block = 8 UMETA(DisplayName = "格挡几率%"),
 	Proficient = 9 UMETA(DisplayName = "熟练（停用）"),
-	BluntHarm = 10 UMETA(DisplayName = "钝器伤害%"),
-	SharpHarm = 11 UMETA(DisplayName = "锐器伤害%"),
+	BluntHarm = 10 UMETA(DisplayName = "钝器伤害（停用）"),     // 钝器/锐器只是武器类型标签，增伤统一走物理伤害%
+	SharpHarm = 11 UMETA(DisplayName = "锐器伤害（停用）"),
 	PhysicalHarm = 12 UMETA(DisplayName = "物理伤害%"),
 	LightningDefence = 13 UMETA(DisplayName = "闪电抗性%"),
 	ElementLightning = 14 UMETA(DisplayName = "附加闪电伤害"),
@@ -67,9 +67,9 @@ enum class EItemAffixAttr : uint8
 	FireDefence = 23 UMETA(DisplayName = "火焰抗性%"),
 	IceDefence = 24 UMETA(DisplayName = "冰霜抗性%"),
 	CriticalDamage = 25 UMETA(DisplayName = "暴击伤害%"),
-	FireHarm = 26 UMETA(DisplayName = "火焰伤害%"),
-	IceHarm = 27 UMETA(DisplayName = "冰霜伤害%"),
-	LightningHarm = 28 UMETA(DisplayName = "闪电伤害%"),
+	FireHarm = 26 UMETA(DisplayName = "火焰伤害（停用）"),      // 元素增伤统一走元素伤害%
+	IceHarm = 27 UMETA(DisplayName = "冰霜伤害（停用）"),
+	LightningHarm = 28 UMETA(DisplayName = "闪电伤害（停用）"),
 	ElementHarm = 29 UMETA(DisplayName = "元素伤害%"),
 	AllResist = 30 UMETA(DisplayName = "全元素抗性%"),
 	StatusResist = 31 UMETA(DisplayName = "状态抵抗%"),

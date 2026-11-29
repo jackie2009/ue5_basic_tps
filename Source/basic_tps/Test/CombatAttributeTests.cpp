@@ -165,14 +165,13 @@ bool FCombatDamageFormulaByType::RunTest(const FString& Parameters)
 	Enemy->CharacterDataComp->Level = 1;
 	SetAttr(Enemy, AttributeEnum::Defence, 0);
 
-	// 3. 子类型加成与物理加成相加：钝器 20% + 物理 15% = 35%（锐器加成不生效）
+	// 3. 物理增伤只有物理伤害%：50 ×（1 + 36%）= 68；钝器/锐器伤害%已停用，设了也不生效
 	Hero->CharacterDataComp->WeaponPhysType = static_cast<int32>(EWeaponPhysType::Blunt);
-	SetAttr(Hero, AttributeEnum::BluntHarm, 20);
-	SetAttr(Hero, AttributeEnum::PhysicalHarm, 15);
+	SetAttr(Hero, AttributeEnum::PhysicalHarm, 36);
+	SetAttr(Hero, AttributeEnum::BluntHarm, 100);
 	SetAttr(Hero, AttributeEnum::SharpHarm, 100);
-	TestEqual(TEXT("Blunt% + Physical% are additive"), Hit(Hero, Enemy, Physical, { 100, 0 }).DamageBeforeCommit, 68);
-	// 固定锐器技能：锐器 100% + 物理 15%
-	TestEqual(TEXT("PhysicalSharp skill uses Sharp%"), Hit(Hero, Enemy, PhysicalSharp, { 100, 0 }).DamageBeforeCommit, 108);
+	TestEqual(TEXT("Physical% applies, blunt% is retired"), Hit(Hero, Enemy, Physical, { 100, 0 }).DamageBeforeCommit, 68);
+	TestEqual(TEXT("PhysicalSharp skill uses the same Physical%"), Hit(Hero, Enemy, PhysicalSharp, { 100, 0 }).DamageBeforeCommit, 68);
 	SetAttr(Hero, AttributeEnum::BluntHarm, 0);
 	SetAttr(Hero, AttributeEnum::PhysicalHarm, 0);
 	SetAttr(Hero, AttributeEnum::SharpHarm, 0);
@@ -185,10 +184,10 @@ bool FCombatDamageFormulaByType::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Weapon damage + attack power"), Hit(Hero, Enemy, Physical, { 100, 0 }).DamageBeforeCommit, 80);
 	Hero->CharacterDataComp->WeaponDamageMin = Hero->CharacterDataComp->WeaponDamageMax = 0;
 
-	// 6. 元素技能：（附加火焰 20 + 技能 100）×（1 + 火焰 10% + 元素 10%）= 144；抗性 90 封顶 75% → 36
+	// 6. 元素技能：（附加火焰 20 + 技能 100）×（1 + 元素 20%）= 144（火焰伤害%已停用，不生效）；抗性 90 封顶 75% → 36
 	SetAttr(Hero, AttributeEnum::ElementFire, 20);
-	SetAttr(Hero, AttributeEnum::FireHarm, 10);
-	SetAttr(Hero, AttributeEnum::ElementHarm, 10);
+	SetAttr(Hero, AttributeEnum::FireHarm, 100);
+	SetAttr(Hero, AttributeEnum::ElementHarm, 20);
 	SetAttr(Enemy, AttributeEnum::FireDefence, 90);
 	FCombatResult FireRes = Hit(Hero, Enemy, Fire, { 100, 100 });
 	TestEqual(TEXT("Fire skill ignores attack power"), FireRes.AttackPoint, 0);
@@ -403,8 +402,8 @@ bool FCombatEquipmentSummary::RunTest(const FString& Parameters)
 	};
 
 	FItemInstance Replaced;
-	// 佣兵巨剑 4-14（锐器），武器伤害强化 +50%，钝器伤害 +10%
-	Equipment->Equip(MakeItem(201, { FIntPoint(7020, 50), FIntPoint(7010, 10) }), EEquipSlot::MainHand, Replaced);
+	// 佣兵巨剑 4-14（锐器），武器伤害强化 +50%，物理伤害 +10%
+	Equipment->Equip(MakeItem(201, { FIntPoint(7020, 50), FIntPoint(7012, 10) }), EEquipSlot::MainHand, Replaced);
 	// 皮盔 Ac 4，防御强化 +100%，生命 +30
 	Equipment->Equip(MakeItem(402, { FIntPoint(1021, 100), FIntPoint(1001, 30) }), EEquipSlot::Head, Replaced);
 	// 小木盾 Ac 2，格挡 12
@@ -416,7 +415,7 @@ bool FCombatEquipmentSummary::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Weapon max x (1 + 50%)"), S.WeaponDamageMax, 21);
 	TestEqual(TEXT("Weapon is sharp"), S.WeaponPhysType, static_cast<int32>(EWeaponPhysType::Sharp));
 	TestEqual(TEXT("Local percent does not leak into attributes"), S.Get(EItemAffixAttr::WeaponDamagePercent), 0);
-	TestEqual(TEXT("Blunt% counted"), S.Get(EItemAffixAttr::BluntHarm), 10);
+	TestEqual(TEXT("Physical% counted"), S.Get(EItemAffixAttr::PhysicalHarm), 10);
 	TestEqual(TEXT("HP from helm"), S.Get(EItemAffixAttr::HpMax), 30);
 	TestEqual(TEXT("Defence = helm 4x2 + shield 2"), S.Get(EItemAffixAttr::Defence), 10);
 	TestEqual(TEXT("Block from shield"), S.Get(EItemAffixAttr::Block), 12);

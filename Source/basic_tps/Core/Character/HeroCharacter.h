@@ -7,6 +7,7 @@
 
 #include "CombatCharacter.h"
 #include "basic_tps/Core/Data/HeroStaminaTypes.h"
+#include "Stats/CharacterStatsProvider.h"
 
 #include "HeroCharacter.generated.h"
 
@@ -23,7 +24,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHeroRageChanged, float, NewRage,
 struct FSkillBaseVo;
 
 UCLASS()
-class BASIC_TPS_API AHeroCharacter : public ACombatCharacter
+class BASIC_TPS_API AHeroCharacter : public ACombatCharacter, public ICharacterStatsProvider
 {
 	GENERATED_BODY()
 
@@ -199,6 +200,9 @@ public:
 	/** 装备栏变化时重算英雄属性（自动绑定玩家控制器上的装备栏，也可手动调用） */
 	UFUNCTION(BlueprintCallable, Category = "Combat|Attributes")
 	void RefreshEquipmentAttributes();
+
+	/** 背包界面左侧属性面板的数据：当前总属性 + 状态，按分类整理（实现在 HeroCharacterStats.cpp） */
+	virtual void GetCharacterStatSections(TArray<FCharacterStatSection>& OutSections) override;
 
 	// ==================== 技能键位配置（供 HUD 动态读取技能名） ====================
 

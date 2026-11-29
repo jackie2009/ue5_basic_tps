@@ -7,6 +7,7 @@
 #include "Inventory/InventoryGridComponent.h"
 #include "Logic/InventoryInteraction.h"
 #include "Widgets/BagPanelWidget.h"
+#include "Widgets/CharacterStatsPanelWidget.h"
 #include "Widgets/EquipPanelWidget.h"
 #include "Widgets/InventoryGridWidget.h"
 #include "Widgets/ItemIconWidget.h"
@@ -46,6 +47,7 @@ void UInventoryScreenWidget::Apply()
 	if (!Interaction) return;
 	if (EquipPanel) EquipPanel->Setup(Equipment, Interaction);
 	if (BagPanel) BagPanel->Setup(Bag, Interaction);
+	if (StatsPanel) StatsPanel->Setup(Equipment);
 	HandleCarryChanged();
 	HandleHoveredChanged(Interaction->GetHovered());
 }
