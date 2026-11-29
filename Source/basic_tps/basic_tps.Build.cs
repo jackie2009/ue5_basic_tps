@@ -19,6 +19,11 @@ public class basic_tps : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "AIModule" });
 
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.AddRange(new string[] { "UnrealEd", "BlueprintGraph", "Kismet" });
+		}
+
 		// Uncomment if you are using Slate UI
 		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
 		
