@@ -25,15 +25,9 @@
 // 伤害公式见《游戏设计/04_战斗属性与伤害公式_概念设计.md》第六节：
 // 物理 =（武器伤害随机 + 攻击力随机 + 技能固定伤害）× 技能倍率 ×（1 + 物理伤害%）
 // 元素 =（附加该元素伤害 + 技能自带该元素伤害）× 技能倍率 ×（1 + 元素伤害%）
+// 火焰不进这一下的伤害：减抗后全部转成灼烧（持续 3 秒，0.5 秒一跳），详见 06 文档
 // 整体 × 暴击系数（1.5 + 暴击伤害%）× 体力区倍率 × 中毒倍率（后两者乘积不低于 0.5）
 // 物理吃护甲：护甲 ÷（护甲 + K），K = 4 + 7 × 区域等级；元素吃抗性（上限 75%）
-
-// 测试用：Combat.ForceElementTrigger 1 → 元素状态几率一律按 100% 判定（毒仍需要攻击方有命中施毒几率）
-static TAutoConsoleVariable<int32> CVarForceElementTrigger(
-	TEXT("Combat.ForceElementTrigger"),
-	0,
-	TEXT("1 = 灼烧、冰缓、连锁的触发几率按 100% 判定（测试元素 Buff 用）"),
-	ECVF_Cheat);
 
 namespace CombatCalcInternal
 {
@@ -83,11 +77,6 @@ namespace CombatCalcInternal
 		return Percent >= 100.0f || (Percent > 0.0f && FMath::FRand() * 100.0f < Percent);
 	}
 
-	/** 元素状态几率（受 Combat.ForceElementTrigger 影响） */
-	static bool RollElementPercent(float Percent)
-	{
-		return CVarForceElementTrigger.GetValueOnGameThread() != 0 || RollPercent(Percent);
-	}
 
 	/** 受击方“状态抵抗%”缩短持续时间 */
 	static float ResistedDuration(const ACombatCharacter* Victim, float Duration)
@@ -114,27 +103,31 @@ namespace CombatCalcInternal
 		const ACombatCharacter* Victim = Result.Victim;
 		FCombatCalcDetail& C = Result.Calc;
 
-		// 这一下实际打出的各元素伤害：按核心公式里的占比，把扣血前的最终伤害分给物理和三种元素
-		const float CoreTotal = C.PhysicalDamage + C.ElementDamage[0] + C.ElementDamage[1] + C.ElementDamage[2];
+		// 这一下实际打出的冰霜 / 闪电伤害：按核心公式里的占比，把扣血前的最终伤害分给物理、冰、电（火焰不在这一下里）
+		const float CoreTotal = C.PhysicalDamage + C.ElementDamage[DamageElementEnum::Ice] + C.ElementDamage[DamageElementEnum::Lightning];
 		const float Scale = CoreTotal > 0.0f ? C.DamageBeforeCommit / CoreTotal : 0.0f;
-		const float FireDealt = C.ElementDamage[DamageElementEnum::Fire] * Scale;
 		const float IceDealt = C.ElementDamage[DamageElementEnum::Ice] * Scale;
 		const float LightningDealt = C.ElementDamage[DamageElementEnum::Lightning] * Scale;
 
-		// 火焰 → 灼烧：每次扣血 = 总灼烧伤害 × 间隔 ÷ 持续时间
-		if (bVictimAlive && FireDealt > 0.0f && RollElementPercent(Cfg->BurnChance))
+		// 火焰 → 灼烧（= 暗黑2的毒）：有火焰伤害就必定触发；持续时间内总伤害 = 减抗后的火焰伤害（不吃暴击、体力区、格挡）。
+		// 按 0.5 秒一跳：持续时间取整到整跳，每跳扣血 = 总伤害 ÷ 跳数。
+		// 每跳至少 1 点：总伤害不够分（例如 3 点）就减少跳数，提前结束（3 点 = 3 跳、1.5 秒）
+		const float FireTotal = C.ElementDamage[DamageElementEnum::Fire];
+		if (bVictimAlive && FireTotal > 0.0f)
 		{
 			const float Duration = ResistedDuration(Victim, Cfg->BurnDuration);
 			if (Duration > 0.0f)
 			{
-				const float Total = FireDealt * Cfg->BurnDamagePercent / 100.0f;
-				const float Ticks = FMath::Max(1.0f, Duration / FMath::Max(0.1f, Cfg->BurnTickInterval));
-				SetProc(Result, EElementProc::Burn, Duration, FMath::Max(1, FMath::RoundToInt(Total / Ticks)));
+				const float Interval = UBuffComponent::IntervalTickSeconds;
+				const int32 Total = FMath::Max(1, FMath::RoundToInt(FireTotal));
+				const int32 MaxTicks = FMath::Max(1, FMath::FloorToInt(Duration / Interval + 1e-3f));
+				const int32 Ticks = FMath::Min(MaxTicks, Total);
+				SetProc(Result, EElementProc::Burn, Ticks * Interval, FMath::Max(1, FMath::RoundToInt(static_cast<float>(Total) / Ticks)));
 			}
 		}
 
-		// 冰霜 → 冰缓；一下冰伤达到目标最大生命一定比例时直接冻结（限速 1.0），Boss 不冻结
-		if (bVictimAlive && IceDealt > 0.0f && RollElementPercent(Cfg->ChillChance))
+		// 冰霜 → 冰缓（有冰霜就必定触发）；一下冰伤达到目标最大生命一定比例时直接冻结（限速 1.0），Boss 不冻结
+		if (bVictimAlive && IceDealt > 0.0f)
 		{
 			const bool bBoss = Victim && Victim->CharacterDataComp && Victim->CharacterDataComp->bIsBoss;
 			const int32 MaxHP = (Victim && Victim->CharacterDataComp) ? FMath::Max(1, Victim->CharacterDataComp->GetMaxHP()) : 1;
@@ -146,8 +139,8 @@ namespace CombatCalcInternal
 			}
 		}
 
-		// 闪电 → 连锁（不是受击方身上的状态，目标死了也能跳）
-		if (LightningDealt > 0.0f && RollElementPercent(Cfg->ChainChance))
+		// 闪电 → 连锁（有闪电就必定触发；不是受击方身上的状态，目标死了也能跳）
+		if (LightningDealt > 0.0f)
 		{
 			SetProc(Result, EElementProc::Chain, 0.0f, LightningDealt);
 		}
@@ -216,12 +209,6 @@ int32 UCombatCalculator::TriggerLightningChain(ACombatCharacter* Attacker, AComb
 FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACombatCharacter* Defencer, const FEffectContext &  EffectContext)
 {
     auto  & SkillVo= *EffectContext.SkillBaseVo;
-    float  WeightAfterFadeoff=1.0f;
-    
-    if (EffectContext.SkillLogic!=nullptr&&EffectContext.SkillLogic->bEnableFalloff)
-    {
-        WeightAfterFadeoff=EffectContext.SkillLogic->CalWeightAfterFalloff(EffectContext.distanceToEffect/100.0f);
-    }
 
     FCombatResult Result; // 创建结果对象
     if (!Attacker) return Result;
@@ -235,7 +222,6 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
     // 技能表：Power[0] = 技能倍率 %（不填按 100%），Power[1] = 技能自带固定伤害
     Result.Calc.SkillMultiplier = SkillVo.Power.Num() > 0 ? FMath::Max(0, SkillVo.Power[0]) / 100.0f : 1.0f;
     Result.SkillBaseHarm = SkillVo.Power.Num() > 1 ? SkillVo.Power[1] : 0;
-    Result.WeightAfterFadeoff=WeightAfterFadeoff;
     // 设置 基础伤害 与创建buff 等具体逻辑蓝图执行
     // 是否带装备附加元素伤害：取技能逻辑上的勾选
     Result.Calc.bUseGearElements = IsValid(EffectContext.SkillLogic) ? EffectContext.SkillLogic->bUseGearElements : true;
@@ -288,11 +274,6 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
         Result.Victim->BuffComp->AdjustFinalDamage(Result);
     }
 
-    // 距离衰减；有伤害时最低 1 点
-    if (Result.FinalDamage > 0)
-    {
-        Result.FinalDamage = FMath::Max(1, FMath::RoundToInt32(Result.FinalDamage * WeightAfterFadeoff));
-    }
     Result.Calc.DamageBeforeCommit = Result.FinalDamage;
 
     // 阶段 V：伤害应用与分流 (Damage Application)
@@ -432,11 +413,15 @@ void  UCombatCalculator::EvaluateCoreFormula( FCombatResult& Result)
     C.PhysicalDamage = FMath::Max(0, Result.AttackPoint) * (1.0f - ArmorReduction);
     C.DamageValue = C.PhysicalDamage;
 
-    // 元素：×（1 − 抗性/100），抗性最多算 75%
+    // 元素：×（1 − 抗性/100），抗性最多算 75%。
+    // 火焰不算进这一下的伤害，全部转成灼烧（后处理里判定）；冰霜、闪电算进这一下
     for (int32 E = 0; E < DamageElementEnum::Count; ++E)
     {
         C.ElementDamage[E] = FMath::Max(0.0f, C.ElementRaw[E]) * (1.0f - FMath::Clamp(C.ElementResist[E], -100.0f, 75.0f) / 100.0f);
-        C.DamageValue += C.ElementDamage[E];
+        if (E != DamageElementEnum::Fire)
+        {
+            C.DamageValue += C.ElementDamage[E];
+        }
     }
     Result.Damage = Result.FinalDamage = C.DamageValue > 0.0f ? FMath::Max(1, FMath::RoundToInt32(C.DamageValue)) : 0;
 }
@@ -503,7 +488,14 @@ void UCombatCalculator::PostDamageProcess( FCombatResult& Result, bool bVictimAl
     ACombatCharacter* Victim = Result.Victim;
 
     if (!IsValid(Attacker) || !IsValid(Victim) || Victim == Attacker || Result.bIsMiss || Result.Calc.bIsExtraDamage) return;
-    if (!bVictimAliveBeforeHit || Result.FinalDamage <= 0) return;
+    if (!bVictimAliveBeforeHit) return;
+
+    // 只有火焰的一下没有直接伤害（全部转成灼烧）：不产怒气、不回血，但照样判定灼烧
+    if (Result.FinalDamage <= 0)
+    {
+        EvaluateElementTriggers(Result, Victim->IsAlive());
+        return;
+    }
 
     // 1. 英雄普通攻击有效命中存活目标时积累怒气（附加伤害不产怒气）
     if (AHeroCharacter* HeroAttacker = Cast<AHeroCharacter>(Attacker))

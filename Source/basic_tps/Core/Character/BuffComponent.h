@@ -26,6 +26,9 @@ class  BASIC_TPS_API UBuffComponent : public UCharacterComponent {
 	GENERATED_BODY()
 
 public:
+	/** 所有 Buff 周期作用（OnIntervalTick）的间隔：0.5 秒。持续 3 秒的 Buff 正好作用 6 次 */
+	static constexpr float IntervalTickSeconds = 0.5f;
+
 	UBuffComponent();
 	UPROPERTY(BlueprintReadOnly)
 	FCombatResult    TempCombatResult;

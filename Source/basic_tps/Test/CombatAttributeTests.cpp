@@ -129,7 +129,6 @@ static FCombatResult Hit(ACombatCharacter* Attacker, ACombatCharacter* Victim, i
 	Ctx.Instigator = Attacker;
 	Ctx.TargetActor = Victim;
 	Ctx.SkillBaseVo = &Vo;
-	Ctx.distanceToEffect = 0.0f;
 	return UCombatCalculator::DamagePipeline(Attacker, Victim, Ctx);
 }
 
@@ -180,23 +179,23 @@ bool FCombatDamageFormulaByType::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Weapon damage + attack power"), Hit(Hero, Enemy, Physical, { 100, 0 }).Calc.DamageBeforeCommit, 80);
 	Hero->CharacterDataComp->WeaponDamageMin = Hero->CharacterDataComp->WeaponDamageMax = 0;
 
-	// 6. 元素技能：（附加火焰 20 + 技能 100）×（1 + 元素 20%）= 144（火焰伤害%已停用，不生效）；抗性 90 封顶 75% → 36
-	SetAttr(Hero, AttributeEnum::ElementFire, 20);
-	SetAttr(Hero, AttributeEnum::FireHarm, 100);
+	// 6. 元素技能（用冰霜测；火焰不进这一下，见元素状态测试）：（附加冰霜 20 + 技能 100）×（1 + 元素 20%）= 144（冰霜伤害%已停用，不生效）；抗性 90 封顶 75% → 36
+	SetAttr(Hero, AttributeEnum::ElementIce, 20);
+	SetAttr(Hero, AttributeEnum::IceHarm, 100);
 	SetAttr(Hero, AttributeEnum::ElementHarm, 20);
-	SetAttr(Enemy, AttributeEnum::FireDefence, 90);
-	FCombatResult FireRes = Hit(Hero, Enemy, Fire, { 100, 100 });
-	TestEqual(TEXT("Fire skill ignores attack power"), FireRes.AttackPoint, 0);
-	TestEqual(TEXT("Fire resist capped at 75%"), FireRes.Calc.DamageBeforeCommit, 36);
+	SetAttr(Enemy, AttributeEnum::IceDefence, 90);
+	FCombatResult IceRes = Hit(Hero, Enemy, Ice, { 100, 100 });
+	TestEqual(TEXT("Ice skill ignores attack power"), IceRes.AttackPoint, 0);
+	TestEqual(TEXT("Ice resist capped at 75%"), IceRes.Calc.DamageBeforeCommit, 36);
 	// 全元素抗性与单项抗性相加：30 + 20 = 50% → 72
-	SetAttr(Enemy, AttributeEnum::FireDefence, 30);
+	SetAttr(Enemy, AttributeEnum::IceDefence, 30);
 	SetAttr(Enemy, AttributeEnum::AllResist, 20);
-	TestEqual(TEXT("All resist adds to fire resist"), Hit(Hero, Enemy, Fire, { 100, 100 }).Calc.DamageBeforeCommit, 72);
+	TestEqual(TEXT("All resist adds to ice resist"), Hit(Hero, Enemy, Ice, { 100, 100 }).Calc.DamageBeforeCommit, 72);
 	// 护甲不减元素伤害
-	SetAttr(Enemy, AttributeEnum::FireDefence, 0);
+	SetAttr(Enemy, AttributeEnum::IceDefence, 0);
 	SetAttr(Enemy, AttributeEnum::AllResist, 0);
 	SetAttr(Enemy, AttributeEnum::Defence, 1000);
-	TestEqual(TEXT("Armor does not reduce elemental damage"), Hit(Hero, Enemy, Fire, { 100, 100 }).Calc.DamageBeforeCommit, 144);
+	TestEqual(TEXT("Armor does not reduce elemental damage"), Hit(Hero, Enemy, Ice, { 100, 100 }).Calc.DamageBeforeCommit, 144);
 	SetAttr(Enemy, AttributeEnum::Defence, 0);
 	Scene.ResetAttrs(Enemy, 1000);
 
@@ -260,12 +259,9 @@ bool FCombatElementStatusAndChain::RunTest(const FString& Parameters)
 	// C++ 只做判定：是否触发、持续时间、Buff 的值；不施加任何状态。测试时把规则设成固定值，结束后还原。
 	UCombatElementSettings* Cfg = GetMutableDefault<UCombatElementSettings>();
 	// UObject 不能拷贝，逐项记下原值
-	const TArray<float> SavedFloats = { Cfg->BurnChance, Cfg->BurnDamagePercent, Cfg->BurnDuration, Cfg->BurnTickInterval, Cfg->ChillChance, Cfg->ChillSlow, Cfg->ChillDuration, Cfg->FreezeHpPercent, Cfg->FreezeDuration, Cfg->ChainChance, Cfg->PoisonDuration };
+	const TArray<float> SavedFloats = { Cfg->BurnDuration, Cfg->ChillSlow, Cfg->ChillDuration, Cfg->FreezeHpPercent, Cfg->FreezeDuration, Cfg->PoisonDuration };
 	const int32 SavedPoisonReduce = Cfg->PoisonOutputReduce;
-	Cfg->BurnChance = Cfg->ChillChance = Cfg->ChainChance = 100.0f;
-	Cfg->BurnDamagePercent = 50.0f;
 	Cfg->BurnDuration = 3.0f;
-	Cfg->BurnTickInterval = 1.0f;
 	Cfg->ChillSlow = 0.3f;
 	Cfg->ChillDuration = 3.0f;
 	Cfg->FreezeHpPercent = 15.0f;
@@ -278,28 +274,46 @@ bool FCombatElementStatusAndChain::RunTest(const FString& Parameters)
 	auto Val = [](const FCombatResult& R, EElementProc T) { float D, V; R.GetElementProc(T, D, V); return V; };
 	const EElementProc BurnP = EElementProc::Burn, ChillP = EElementProc::Chill, ChainP = EElementProc::Chain, PoisonP = EElementProc::Poison;
 
-	// 1. 火焰 → 灼烧：总灼烧 = 100 × 50% = 50，3 秒每秒一次 → 每次 17；C++ 不会自己扣灼烧血
+	// 1. 火焰 → 灼烧（= 暗黑2的毒）：火焰不进这一下；必定触发；3 秒 / 0.5 秒一跳 = 6 跳，总伤害 = 火焰 100 → 每跳 17
 	ACombatCharacter* BurnTarget = Scene.SpawnEnemy(FVector(200, 0, 0), 1000);
 	FCombatResult FireHit = Hit(Hero, BurnTarget, Fire, { 100, 100 });
-	TestEqual(TEXT("Fire hit deals 100"), BurnTarget->CharacterDataComp->GetCurrentHP(), 900);
-	TestTrue(TEXT("Burn triggered"), On(FireHit, BurnP));
+	TestEqual(TEXT("Fire is not part of the hit"), BurnTarget->CharacterDataComp->GetCurrentHP(), 1000);
+	TestTrue(TEXT("Burn always triggers"), On(FireHit, BurnP));
 	TestTrue(TEXT("Burn duration 3s"), FMath::IsNearlyEqual(Dur(FireHit, BurnP), 3.0f, 1e-3f));
-	TestTrue(TEXT("Burn damage per tick"), FMath::IsNearlyEqual(Val(FireHit, BurnP), 17.0f, 1e-3f));
+	TestTrue(TEXT("Burn per tick = 100 / 6"), FMath::IsNearlyEqual(Val(FireHit, BurnP), 17.0f, 1e-3f));
 	TestFalse(TEXT("Fire hit does not chill"), On(FireHit, ChillP));
 	Scene.Advance(3.3f);
-	TestEqual(TEXT("C++ does not apply burn by itself"), BurnTarget->CharacterDataComp->GetCurrentHP(), 900);
+	TestEqual(TEXT("C++ does not apply burn by itself"), BurnTarget->CharacterDataComp->GetCurrentHP(), 1000);
 
-	// 状态抵抗 50% → 持续时间减半，总伤害不变 → 每次 33
+	// 火抗 40% → 总灼烧 60 → 每跳 10
+	SetAttr(BurnTarget, AttributeEnum::FireDefence, 40);
+	TestTrue(TEXT("Fire resist lowers burn"), FMath::IsNearlyEqual(Val(Hit(Hero, BurnTarget, Fire, { 100, 100 }), BurnP), 10.0f, 1e-3f));
+	SetAttr(BurnTarget, AttributeEnum::FireDefence, 0);
+
+	// 状态抵抗 50% → 1.5 秒 = 3 跳，总伤害不变 → 每跳 33；状态抵抗 100% → 不灼烧
 	SetAttr(BurnTarget, AttributeEnum::StatusResist, 50);
 	FCombatResult Resisted = Hit(Hero, BurnTarget, Fire, { 100, 100 });
 	TestTrue(TEXT("Status resist shortens burn"), FMath::IsNearlyEqual(Dur(Resisted, BurnP), 1.5f, 1e-3f));
 	TestTrue(TEXT("Shorter burn hits harder per tick"), FMath::IsNearlyEqual(Val(Resisted, BurnP), 33.0f, 1e-3f));
+	SetAttr(BurnTarget, AttributeEnum::StatusResist, 100);
+	TestFalse(TEXT("100% status resist blocks burn"), On(Hit(Hero, BurnTarget, Fire, { 100, 100 }), BurnP));
 	SetAttr(BurnTarget, AttributeEnum::StatusResist, 0);
 
-	// 几率 0 → 不触发
-	Cfg->BurnChance = 0.0f;
-	TestFalse(TEXT("0% chance never burns"), On(Hit(Hero, BurnTarget, Fire, { 100, 100 }), BurnP));
-	Cfg->BurnChance = 100.0f;
+	// 总量不够每跳 1 点就提前结束：火焰 4 → 4 跳、2 秒，每跳 1；火焰 30 → 6 跳、每跳 5
+	TestTrue(TEXT("Small burn ends early"), FMath::IsNearlyEqual(Dur(Hit(Hero, BurnTarget, Fire, { 100, 4 }), BurnP), 2.0f, 1e-3f));
+	TestTrue(TEXT("Small burn 1 per tick"), FMath::IsNearlyEqual(Val(Hit(Hero, BurnTarget, Fire, { 100, 4 }), BurnP), 1.0f, 1e-3f));
+	TestTrue(TEXT("Burn 30 = 6 ticks x 5"), FMath::IsNearlyEqual(Val(Hit(Hero, BurnTarget, Fire, { 100, 30 }), BurnP), 5.0f, 1e-3f));
+
+	// 物理武器带附加火焰：这一下只有物理 50，火焰 60 全部进灼烧 → 每跳 10
+	SetAttr(Hero, AttributeEnum::AttackLow, 50);
+	SetAttr(Hero, AttributeEnum::AttackHigh, 50);
+	SetAttr(Hero, AttributeEnum::ElementFire, 60);
+	FCombatResult FireWeapon = Hit(Hero, BurnTarget, Physical, { 100, 0 });
+	TestEqual(TEXT("Weapon fire is not added to the hit"), FireWeapon.Calc.DamageBeforeCommit, 50);
+	TestTrue(TEXT("Weapon fire becomes burn"), FMath::IsNearlyEqual(Val(FireWeapon, BurnP), 10.0f, 1e-3f));
+	SetAttr(Hero, AttributeEnum::AttackLow, 0);
+	SetAttr(Hero, AttributeEnum::AttackHigh, 0);
+	SetAttr(Hero, AttributeEnum::ElementFire, 0);
 
 	// 2. 冰霜 → 冰缓 0.3 / 3 秒；一下打掉 15% 最大生命 → 冻结 1.0 / 1.5 秒；Boss 不冻结
 	ACombatCharacter* IceTarget = Scene.SpawnEnemy(FVector(200, 300, 0), 1000);
@@ -349,17 +363,12 @@ bool FCombatElementStatusAndChain::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Blunt hit never poisons"), On(Hit(Spider, Hero, Physical, { 100, 0 }), PoisonP));
 
 	// 还原项目设置
-	Cfg->BurnChance = SavedFloats[0];
-	Cfg->BurnDamagePercent = SavedFloats[1];
-	Cfg->BurnDuration = SavedFloats[2];
-	Cfg->BurnTickInterval = SavedFloats[3];
-	Cfg->ChillChance = SavedFloats[4];
-	Cfg->ChillSlow = SavedFloats[5];
-	Cfg->ChillDuration = SavedFloats[6];
-	Cfg->FreezeHpPercent = SavedFloats[7];
-	Cfg->FreezeDuration = SavedFloats[8];
-	Cfg->ChainChance = SavedFloats[9];
-	Cfg->PoisonDuration = SavedFloats[10];
+	Cfg->BurnDuration = SavedFloats[0];
+	Cfg->ChillSlow = SavedFloats[1];
+	Cfg->ChillDuration = SavedFloats[2];
+	Cfg->FreezeHpPercent = SavedFloats[3];
+	Cfg->FreezeDuration = SavedFloats[4];
+	Cfg->PoisonDuration = SavedFloats[5];
 	Cfg->PoisonOutputReduce = SavedPoisonReduce;
 	return true;
 }

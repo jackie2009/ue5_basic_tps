@@ -235,8 +235,6 @@ struct FCombatResult
 	 
 	 
 	int SkillBaseHarm = 0; // 技能自带固定伤害（技能表 Power[1]）
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float WeightAfterFadeoff = 1.0f;
 
 	 
 	//这次伤害计算结束 给目标挂上去的  buff 持续时间>0，

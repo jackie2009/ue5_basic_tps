@@ -30,7 +30,7 @@ void UBuffComponent::AddBuff(UBuffLogicBase *NewBuff) {
 
     // 1. 初始化时间
     auto StartTime = GetWorld()->GetTimeSeconds();
-    NewBuff->NextEffectTime = StartTime + NewBuff->tick;
+    NewBuff->NextEffectTime = StartTime + IntervalTickSeconds;
     NewBuff->DieTime = (NewBuff->Duration > 0) ? (StartTime + NewBuff->Duration) : MAX_FLT;
 
     // 2. 同组覆盖逻辑  
@@ -117,19 +117,24 @@ void UBuffComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorC
     float CurrentTime = GetWorld()->GetTimeSeconds();
 
     for (int32 i = BuffList.Num() - 1; i >= 0; --i) {
-        // 过期移除
-        if (CurrentTime > BuffList[i]->DieTime) {
-            RemoveBuff(i);
-            continue;
+        if (!BuffList.IsValidIndex(i)) continue;
+        UBuffLogicBase* Buff = BuffList[i];
+
+        // 周期作用：每 0.5 秒一次，按固定节拍补齐，到期前该作用的次数一次不少（持续 3 秒 = 6 次）
+        if (Buff->bIntervalTick) {
+            const float LastTickTime = FMath::Min(CurrentTime, Buff->DieTime + 1e-3f);
+            while (Buff->NextEffectTime <= LastTickTime) {
+                Buff->NextEffectTime += IntervalTickSeconds;
+                Buff->OnIntervalTick();
+                if (bIsOwnerDead) return;  // 死亡跳出
+                if (!BuffList.IsValidIndex(i) || BuffList[i] != Buff) break;  // 蓝图里把自己移除了
+            }
+            if (!BuffList.IsValidIndex(i) || BuffList[i] != Buff) continue;
         }
 
-        // 处理 DoT 周期 (每 X 秒一次)
-        if (BuffList[i]->tick >0) {
-            if (CurrentTime >= BuffList[i]->NextEffectTime) {
-                BuffList[i]->OnIntervalTick();
-                if (bIsOwnerDead)return;  // 死亡跳出 
-                BuffList[i]->NextEffectTime = CurrentTime + BuffList[i]->tick;
-            }
+        // 过期移除
+        if (CurrentTime > Buff->DieTime) {
+            RemoveBuff(i);
         }
     }
 }

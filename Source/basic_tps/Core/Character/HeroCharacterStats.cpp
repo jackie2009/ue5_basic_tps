@@ -119,7 +119,7 @@ void AHeroCharacter::GetCharacterStatSections(TArray<FCharacterStatSection>& Out
 			const int32 Value = FMath::RoundToInt(FMath::Max(0, Attr(FlatAttr)) * ElementScale);
 			S.Lines.Emplace(Name, FString::Printf(TEXT("%d"), Value), Value == 0 ? EmZero : EmNormal);
 		};
-		AddElement(TEXT("火焰伤害"), AttributeEnum::ElementFire);
+		AddElement(TEXT("灼烧伤害"), AttributeEnum::ElementFire);
 		AddElement(TEXT("冰霜伤害"), AttributeEnum::ElementIce);
 		AddElement(TEXT("闪电伤害"), AttributeEnum::ElementLightning);
 		AddFlat(S.Lines, TEXT("硬直力"), Attr(AttributeEnum::Stagger));
