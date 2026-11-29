@@ -8,6 +8,9 @@
 #include "basic_tps/Core/Character/HeroCharacter.h"
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 #include "Kismet/GameplayStatics.h"
+#include "Equipment/EquipmentComponent.h"
+#include "GameFramework/Controller.h"
+#include "Stats/EquipmentStatsLibrary.h"
 
 
 UHeroDataComponent::UHeroDataComponent()
@@ -54,28 +57,49 @@ void UHeroDataComponent::UpdateLevel(int32 level)
 
 void UHeroDataComponent::CalBaseAttributes()
 {
-	// 1. 数据源校验
-	if (!levelBaseVo) return;
 	auto* BaseDataComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
-
-	// 2. 必须对目标组件进行有效性检查，防止在某些极端生命周期下崩溃
 	if (!BaseDataComp) return;
 
-	// 3. 重置数据
-	FMemory::Memzero(BaseDataComp->Attributes, sizeof(BaseDataComp->Attributes));
-
-	// 4. 同步属性
-	const int32 CopyCount = FMath::Min((int32)AttributeEnum::MAX - 1, levelBaseVo->Attributes.Num());
-
-	for (int32 i = 0; i < CopyCount; ++i)
+	// 1. 表格基础属性：Attributes 数组第 i 位 = 属性 i+1（统一属性 ID 表）
+	int32 NewBase[AttributeEnum::MAX];
+	FMemory::Memzero(NewBase, sizeof(NewBase));
+	if (levelBaseVo)
 	{
-		BaseDataComp->Attributes[i + 1] = levelBaseVo->Attributes[i];
+		const int32 CopyCount = FMath::Min((int32)AttributeEnum::MAX - 1, levelBaseVo->Attributes.Num());
+		for (int32 i = 0; i < CopyCount; ++i)
+		{
+			NewBase[i + 1] = levelBaseVo->Attributes[i];
+		}
 	}
 
-	// 5. 英雄能量(MP)作为体力使用，总上限由英雄四段体力区域数组总和决定
+	// 2. 装备属性（装备栏挂在玩家控制器上，由 ItemSystemUI 创建）
+	FEquipmentStatSummary Equip;
+	if (const APawn* OwnerPawn = Cast<APawn>(GetOwner()))
+	{
+		if (const AController* Controller = OwnerPawn->GetController())
+		{
+			if (const UEquipmentComponent* Equipment = Controller->FindComponentByClass<UEquipmentComponent>())
+			{
+				Equip = UEquipmentStatsLibrary::Summarize(Equipment);
+			}
+		}
+	}
+	const int32 EquipCount = FMath::Min((int32)AttributeEnum::MAX, Equip.Attributes.Num());
+	for (int32 i = 0; i < EquipCount; ++i)
+	{
+		NewBase[i] += Equip.Attributes[i];
+	}
+
+	BaseDataComp->ApplyBaseAttributes(NewBase, AttributeEnum::MAX);
+	BaseDataComp->WeaponDamageMin = Equip.WeaponDamageMin;
+	BaseDataComp->WeaponDamageMax = Equip.WeaponDamageMax;
+	BaseDataComp->WeaponPhysType = Equip.WeaponPhysType;
+
+	// 3. 英雄能量(MP)作为体力使用：总上限由四段体力区决定（活力区 / 无力区容量受装备影响）；怒气上限受装备影响
 	if (AHeroCharacter* Hero = Cast<AHeroCharacter>(GetOwner()))
 	{
 		Hero->SyncStaminaZoneConfig();
+		Hero->SetCurrentRage(Hero->GetCurrentRage());
 	}
 }
 

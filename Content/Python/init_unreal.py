@@ -13,6 +13,12 @@ def _register_project_toolsets(_delta_seconds):
         unreal.log("[basic_tps] AnimGraph toolset registered")
     except Exception as exc:  # noqa: BLE001
         unreal.log_warning(f"[basic_tps] AnimGraph toolset registration failed: {exc}")
+    try:
+        import basic_tps_asset_tools
+        basic_tps_asset_tools.register()
+        unreal.log("[basic_tps] Asset toolset registered")
+    except Exception as exc:  # noqa: BLE001
+        unreal.log_warning(f"[basic_tps] Asset toolset registration failed: {exc}")
 
 
 # Deferred one tick so engine plugin packages such as toolset_registry are importable.

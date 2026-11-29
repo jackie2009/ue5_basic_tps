@@ -25,7 +25,7 @@ private:
 public:
    
      
-    FMonsterBaseVo *baseVo;
+    FMonsterBaseVo *baseVo = nullptr;
     void InitWithBaseID(int32 BaseID);
     virtual void CalBaseAttributes() override;
 

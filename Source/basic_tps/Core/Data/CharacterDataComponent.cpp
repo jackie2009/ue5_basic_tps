@@ -10,6 +10,8 @@ UCharacterDataComponent::UCharacterDataComponent()
 {
  
 	PrimaryComponentTick.bCanEverTick = false;
+	FMemory::Memzero(Attributes, sizeof(Attributes));
+	FMemory::Memzero(BaseAttributes, sizeof(BaseAttributes));
 	Attributes[AttributeEnum::HP]=1;
 	SetCurrentHP(Attributes[AttributeEnum::HP]);
  
@@ -96,4 +98,23 @@ int32 UCharacterDataComponent::AddAttribute(int32 AttributeID,int32 value)
 		return Attributes[AttributeID];
 	}
 	return 0;
+}
+
+void UCharacterDataComponent::ApplyBaseAttributes(const int32* NewBase, int32 Count)
+{
+	if (!NewBase) return;
+	const int32 OldMaxHP = GetMaxHP();
+	const int32 N = FMath::Clamp(Count, 0, (int32)AttributeEnum::MAX);
+	for (int32 i = 0; i < AttributeEnum::MAX; ++i)
+	{
+		const int32 NewValue = i < N ? NewBase[i] : 0;
+		Attributes[i] += NewValue - BaseAttributes[i];
+		BaseAttributes[i] = NewValue;
+	}
+	const int32 NewMaxHP = GetMaxHP();
+	if (NewMaxHP > OldMaxHP)
+	{
+		Hp += NewMaxHP - OldMaxHP;
+	}
+	Hp = FMath::Clamp(Hp, 0, NewMaxHP);
 }

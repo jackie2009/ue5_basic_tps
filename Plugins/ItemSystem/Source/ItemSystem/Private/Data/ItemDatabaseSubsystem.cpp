@@ -106,6 +106,7 @@ void UItemDatabaseSubsystem::LoadCsv(const FString& FilePath)
 	const int32 cDc = Col(TEXT("Dc"));
 	const int32 cDc2 = Col(TEXT("Dc2"));
 	const int32 cBlock = Col(TEXT("Block"));
+	const int32 cPhysType = Col(TEXT("PhysType"));
 	const int32 cW = Col(TEXT("CellSizeX"));
 	const int32 cH = Col(TEXT("CellSizeY"));
 	const int32 cIcon = Col(TEXT("Icon"));
@@ -140,6 +141,7 @@ void UItemDatabaseSubsystem::LoadCsv(const FString& FilePath)
 		Row.Dc = Int(cDc);
 		Row.Dc2 = Int(cDc2);
 		Row.Block = Int(cBlock);
+		Row.PhysType = cPhysType >= 0 ? FMath::Clamp(Int(cPhysType, 0), 0, 2) : 0;
 		Row.CellSizeX = Int(cW, 1);
 		Row.CellSizeY = Int(cH, 1);
 		Row.Icon = Str(cIcon);
@@ -255,6 +257,25 @@ UTexture2D* UItemDatabaseSubsystem::GetIcon(int32 BaseID)
 	return Tex;
 }
 
+UTexture2D* UItemDatabaseSubsystem::GetUITexture(const FString& RelativePath)
+{
+	if (TObjectPtr<UTexture2D>* Cached = UITextureCache.Find(RelativePath))
+	{
+		return *Cached;
+	}
+	UTexture2D* Tex = nullptr;
+	if (!ContentDir.IsEmpty() && !RelativePath.IsEmpty())
+	{
+		Tex = FImageUtils::ImportFileAsTexture2D(FPaths::Combine(ContentDir, RelativePath));
+		if (!Tex)
+		{
+			UE_LOG(LogItemDatabase, Warning, TEXT("界面贴图加载失败: %s"), *RelativePath);
+		}
+	}
+	UITextureCache.Add(RelativePath, Tex);
+	return Tex;
+}
+
 FItemInstance UItemDatabaseSubsystem::CreateInstance(int32 BaseID) const
 {
 	const FItemBaseRow* Row = Find(BaseID);
@@ -321,7 +342,7 @@ int32 UItemDatabaseSubsystem::RollSingleAffixValue(
 	if (Affix.MinValues.Num() < 2 || Affix.MaxValues.Num() < 2) return 0;
 
 	int32 EffectiveLevel = FMath::Max(0, ItemLevel);
-	if (Affix.GetAttrID() == static_cast<int32>(EItemAffixAttr::AttackPercent) && AttackPercentAffixMaxLevel > 0)
+	if (Affix.GetAttrID() == static_cast<int32>(EItemAffixAttr::WeaponDamagePercent) && AttackPercentAffixMaxLevel > 0)
 	{
 		EffectiveLevel = FMath::Min(EffectiveLevel, AttackPercentAffixMaxLevel);
 	}
@@ -383,7 +404,7 @@ void UItemDatabaseSubsystem::RollAffixesForInstance(const FItemBaseRow& Row, FIt
 	const int32 PropCount = bIsUnique ? 4 : 3;
 	const int32 Scale = bIsUnique ? (Row.HiQualityScale > 100 ? Row.HiQualityScale : 125) : 100;
 
-	const int32 GuaranteedWeaponKey = Row.EquipType * 1000 + static_cast<int32>(EItemAffixAttr::AttackPercent);
+	const int32 GuaranteedWeaponKey = Row.EquipType * 1000 + static_cast<int32>(EItemAffixAttr::WeaponDamagePercent);
 	const FRandomAffixRow* GuaranteedWeaponAffix = Row.IsWeapon() ? FindAffix(GuaranteedWeaponKey) : nullptr;
 	const bool bGuaranteeWeaponAtk = GuaranteedWeaponAffix && GuaranteedWeaponAffix->bEnable;
 
@@ -488,6 +509,10 @@ FString UItemDatabaseSubsystem::FormatItemTooltip(const FItemInstance& Item) con
 
 	if (Row->Ac > 0) Info += FString::Printf(TEXT("    防御 %d"), Row->Ac);
 	if (Row->Dc2 > 0) Info += FString::Printf(TEXT("    攻击 %d-%d"), Row->Dc, Row->Dc2);
+	if (Row->IsWeapon() && Row->PhysType > 0)
+	{
+		Info += Row->PhysType == static_cast<int32>(EWeaponPhysType::Blunt) ? TEXT("    钝器") : TEXT("    锐器");
+	}
 	if (Row->Block > 0) Info += FString::Printf(TEXT("    格挡 %d"), Row->Block);
 	Info += FString::Printf(TEXT("    占格 %dx%d"), Row->GetCellSize().X, Row->GetCellSize().Y);
 

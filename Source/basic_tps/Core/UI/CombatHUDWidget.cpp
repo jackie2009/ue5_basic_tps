@@ -1109,7 +1109,7 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 	}
 
 	// 2. 怒气火焰（区分整体激活可用点与积累进度）
-	UpdateRageFlameDisplay(InHero->GetCurrentRage(), InHero->MaxRageCharges);
+	UpdateRageFlameDisplay(InHero->GetCurrentRage(), InHero->GetMaxRageCharges());
 
 	// 3. 四段动态比例体力条
 	const TArray<int32> ZoneCaps = InHero->GetNormalizedStaminaZoneCapacities();

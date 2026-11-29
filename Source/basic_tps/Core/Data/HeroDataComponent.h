@@ -27,7 +27,7 @@ public:
 	// 外部 C++ 调这个，FORCEINLINE 保证性能几乎等同于直接访问变量
 	FORCEINLINE int32 GetExp() const { return Exp; }
 
-	FRoleLevelBaseVo* levelBaseVo;
+	FRoleLevelBaseVo* levelBaseVo = nullptr;
 	UFUNCTION(BlueprintCallable, Category = "CharacterData")
 	void UpdateLevel(int32 level);
 

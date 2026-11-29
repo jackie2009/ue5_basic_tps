@@ -26,7 +26,24 @@ public:
 	static void EvaluateCoreFormula( FCombatResult& Result);
 	static void AdjustFinalDamage( FCombatResult& Result);
 	static void CommitActualDamage( FCombatResult& Result);
-	static void PostDamageProcess( FCombatResult& Result);
+	static void PostDamageProcess( FCombatResult& Result, bool bVictimAliveBeforeHit = true);
+
+	/**
+	 * 附加伤害（闪电连锁、灼烧）：不走完整伤害流程，不产怒气、不回血、不再触发状态。
+	 * Element 为 DamageElementEnum 下标时按受击方对应抗性减免；-1 表示不减免（例如已减免过的灼烧）。
+	 * 返回真实扣掉的血量。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Combat")
+	static int32 ApplyExtraDamage(ACombatCharacter* Attacker, ACombatCharacter* Victim, int32 Element, float RawDamage);
+
+	/** 受击方对某元素的有效抗性：对应抗性 + 全元素抗性，限制在 −100 ~ 75 */
+	static float GetEffectiveResist(const ACombatCharacter* Victim, int32 Element);
+
+	/** 护甲公式的 K：4 + 7 × 区域等级 */
+	static float GetArmorK(int32 EncounterLevel);
+
+	/** 输出倍率下限：体力区倍率 × 中毒倍率 不低于这个值（防恶性循环） */
+	static constexpr float MinOutputMultiplier = 0.5f;
 
 	/**  伤害流程总入口，包含 预处理 基础伤害 后处理等 全套计算的流水线。普通的持续性buff放这个后面添加
 	 */

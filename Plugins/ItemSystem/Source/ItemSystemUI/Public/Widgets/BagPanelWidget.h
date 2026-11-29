@@ -9,7 +9,7 @@ class UInventoryGridWidget;
 class UInventoryGridComponent;
 class UInventoryInteraction;
 
-/** 背包面板（对应 Unity BagPanel）。WBP 需要控件：Grid(InventoryGridWidget)，可选 TitleText(TextBlock)。 */
+/** 背包面板（对应 Unity BagPanel）。WBP 需要控件：Grid(InventoryGridWidget)，可选 TitleText(TextBlock)、GoldText(TextBlock，有它时金币单独显示，标题只写“背包”)。 */
 UCLASS(Abstract)
 class ITEMSYSTEMUI_API UBagPanelWidget : public UUserWidget
 {
@@ -23,6 +23,9 @@ public:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> TitleText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> GoldText;
 
 protected:
 	virtual void NativeConstruct() override;

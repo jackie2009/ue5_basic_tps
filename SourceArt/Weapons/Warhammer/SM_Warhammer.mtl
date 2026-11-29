@@ -1,0 +1,7 @@
+newmtl M_Warhammer
+Kd 1 1 1
+Ks 0.5 0.5 0.5
+Ns 50
+map_Kd T_Warhammer_BaseColor.jpg
+map_Bump T_Warhammer_Normal.png
+bump T_Warhammer_Normal.png

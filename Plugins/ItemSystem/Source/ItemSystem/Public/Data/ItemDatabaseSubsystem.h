@@ -42,6 +42,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItemSystem")
 	UTexture2D* GetIcon(int32 BaseID);
 
+	/** 读取插件 Content 下的界面贴图（例如 "UI/UI_Panel.png"），带缓存；找不到返回 nullptr */
+	UFUNCTION(BlueprintCallable, Category = "ItemSystem")
+	UTexture2D* GetUITexture(const FString& RelativePath);
+
 	/** 创建基础实例（按道具 QualityMin 初始化，若 QualityMin >= 1 则自动生成对应随机词缀） */
 	UFUNCTION(BlueprintCallable, Category = "ItemSystem")
 	FItemInstance CreateInstance(int32 BaseID) const;
@@ -93,4 +97,7 @@ private:
 
 	UPROPERTY(Transient)
 	TMap<int32, TObjectPtr<UTexture2D>> IconCache;
+
+	UPROPERTY(Transient)
+	TMap<FString, TObjectPtr<UTexture2D>> UITextureCache;
 };

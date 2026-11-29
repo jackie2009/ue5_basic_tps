@@ -15,6 +15,7 @@ namespace TempWeaponSwap
 		const TCHAR* Path = nullptr;
 		if (BaseID == 201) Path = TEXT("/Game/Items/AdvanceWeaponPack/Blueprints/BP_Sword.BP_Sword_C");
 		if (BaseID == 2010) Path = TEXT("/Game/Items/AdvanceWeaponPack/Blueprints/BP_Axe.BP_Axe_C");
+		if (BaseID == 205) Path = TEXT("/Game/Items/AdvanceWeaponPack/Blueprints/BP_Hammer.BP_Hammer_C");
 		return Path ? LoadClass<AActor>(nullptr, Path) : nullptr;
 	}
 
@@ -22,7 +23,7 @@ namespace TempWeaponSwap
 	{
 		if (!Obj) return false;
 		const FString Name = Obj->GetClass()->GetName();
-		return Name.StartsWith(TEXT("BP_Sword")) || Name.StartsWith(TEXT("BP_Axe"));
+		return Name.StartsWith(TEXT("BP_Sword")) || Name.StartsWith(TEXT("BP_Axe")) || Name.StartsWith(TEXT("BP_Hammer"));
 	}
 
 	int64 ReadInt(const FProperty* Prop, const void* Ptr)

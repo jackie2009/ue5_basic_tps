@@ -14,6 +14,8 @@
 #include "basic_tps/Core/Character/MonsterCharacter.h"
 #include "basic_tps/Core/Loot/LootDropComponent.h"
 #include "basic_tps/Core/Loot/LootPickupActor.h"
+#include "basic_tps/Core/Loot/LootWorldSubsystem.h"
+#include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 
 namespace LootSystemTestHelpers
@@ -71,7 +73,27 @@ bool FLootAffixAndConfigTest::RunTest(const FString& Parameters)
 
 	// 1. 道具表 & 词缀表加载校验
 	TestTrue(TEXT("ItemBase.csv loaded"), DB->GetAllRows().Num() >= 20);
-	TestEqual(TEXT("RandomAffixes.json loaded 242 rows"), DB->GetAllAffixes().Num(), 242);
+	// 9 个部位 × 41 个属性（统一属性 ID 表 1~5、7~43；只有单手武器 + 盾，没有长柄/远程武器槽）
+	TestEqual(TEXT("RandomAffixes.json loaded 369 rows"), DB->GetAllAffixes().Num(), 369);
+	TestNull(TEXT("No polearm affix rows"), DB->FindAffix(9001));
+	if (const FItemBaseRow* Hammer = DB->Find(205))
+	{
+		TestEqual(TEXT("Hammer 205 is a blunt weapon"), Hammer->PhysType, static_cast<int32>(EWeaponPhysType::Blunt));
+	}
+	else
+	{
+		AddError(TEXT("ItemBase.csv is missing hammer 205"));
+	}
+	TestNotNull(TEXT("Weapon has 钝器伤害% affix row (7010)"), DB->FindAffix(7010));
+	TestNotNull(TEXT("Neck has 怒气上限 affix row (8041)"), DB->FindAffix(8041));
+	if (const FRandomAffixRow* Poison = DB->FindAffix(7043))
+	{
+		TestFalse(TEXT("命中施毒几率 is not in the random affix pool"), Poison->bEnable);
+	}
+	if (const FItemBaseRow* Sword = DB->Find(201))
+	{
+		TestEqual(TEXT("Sword 201 is a sharp weapon"), Sword->PhysType, static_cast<int32>(EWeaponPhysType::Sharp));
+	}
 
 	const TArray<FString> ConfigErrors = Loot->ValidateConfigs();
 	TestEqual(TEXT("Loot JSON configs have zero validation errors"), ConfigErrors.Num(), 0);
@@ -95,7 +117,7 @@ bool FLootAffixAndConfigTest::RunTest(const FString& Parameters)
 
 	const FItemInstance RareSword = DB->CreateRolledInstance(201, 2, Rng);
 	TestEqual(TEXT("Rare weapon has 3 affixes"), RareSword.DynamicAttributes.Num(), 3);
-	TestTrue(TEXT("Rare weapon guarantees AttackPercent (7020)"), RareSword.DynamicAttributes.Contains(7020));
+	TestTrue(TEXT("Rare weapon guarantees WeaponDamagePercent (7020)"), RareSword.DynamicAttributes.Contains(7020));
 
 	const FItemInstance UniqueNeck = DB->CreateRolledInstance(32009, 0, Rng);
 	TestEqual(TEXT("Unique item enforces QualityMin=3"), UniqueNeck.Quality, 3);
@@ -187,6 +209,53 @@ bool FLootMonsterDeathAndPickupTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("Bag received dropped gold"), Bag->Gold > 0);
 		}
 	}
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLootPropGmCommandTest, "BasicTPS.Loot.PropGmCommand",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FLootPropGmCommandTest::RunTest(const FString& Parameters)
+{
+	using namespace LootSystemTestHelpers;
+	FLootTestEnv Env;
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	APlayerController* PC = Env.World->SpawnActor<APlayerController>(FVector::ZeroVector, FRotator::ZeroRotator, Params);
+	AHeroCharacter* Hero = Env.World->SpawnActor<AHeroCharacter>(FVector::ZeroVector, FRotator::ZeroRotator, Params);
+	if (PC && Hero)
+	{
+		PC->Possess(Hero);
+	}
+
+	IConsoleObject* PropCmd = IConsoleManager::Get().FindConsoleObject(TEXT("prop"));
+	TestNotNull(TEXT("GM console command 'prop' is registered"), PropCmd);
+	if (!PropCmd || !PropCmd->AsCommand()) return false;
+
+	// 1. prop 205 -> 获得钢制战锤到背包
+	PropCmd->AsCommand()->Execute({ TEXT("205") }, Env.World, *GLog);
+	UInventoryGridComponent* Bag = PC ? PC->FindComponentByClass<UInventoryGridComponent>() : nullptr;
+	TestNotNull(TEXT("Bag created/found on PlayerController"), Bag);
+	if (!Bag) return false;
+	TestEqual(TEXT("Bag has 1 item after 'prop 205'"), Bag->GetEntries().Num(), 1);
+	if (Bag->GetEntries().Num() == 1)
+	{
+		TestEqual(TEXT("Item is Hammer 205"), Bag->GetEntries()[0].Item.BaseID, 205);
+	}
+
+	// 2. prop 201 2 -> 获得稀有品质(2)佣兵巨剑
+	PropCmd->AsCommand()->Execute({ TEXT("201"), TEXT("2") }, Env.World, *GLog);
+	TestEqual(TEXT("Bag has 2 items after 'prop 201 2'"), Bag->GetEntries().Num(), 2);
+	if (Bag->GetEntries().Num() == 2)
+	{
+		TestEqual(TEXT("Second item is Sword 201"), Bag->GetEntries()[1].Item.BaseID, 201);
+		TestEqual(TEXT("Second item has Rare quality"), Bag->GetEntries()[1].Item.Quality, 2);
+	}
+
+	// 3. 无效 BaseID 不应崩溃也不增加物品
+	PropCmd->AsCommand()->Execute({ TEXT("999999") }, Env.World, *GLog);
+	TestEqual(TEXT("Invalid BaseID adds nothing"), Bag->GetEntries().Num(), 2);
 
 	return true;
 }

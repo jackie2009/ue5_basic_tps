@@ -75,9 +75,12 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Loot")
 	FOnLootDropped OnLootDropped;
 
-	/** 手动触发掉落（怪物死亡会自动调用；宝箱开启时可在蓝图调用） */
+	/**
+	 * 手动触发掉落（怪物死亡会自动调用，自动带上玩家英雄的魔法物品找寻% 与金币获取%；宝箱开启时可在蓝图调用）
+	 * GoldFindPercent：金币获取%，基础金币 ×（1 + GoldFindPercent/100）
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Loot")
-	TArray<FLootDropResult> TriggerDrop(float MagicFind = 0.0f, bool bIsFirstKill = false);
+	TArray<FLootDropResult> TriggerDrop(float MagicFind = 0.0f, bool bIsFirstKill = false, float GoldFindPercent = 0.0f);
 
 	/** 工具函数：把一组掉落结果在指定中心点喷泉式生成到地面 */
 	UFUNCTION(BlueprintCallable, Category = "Loot")
@@ -93,7 +96,7 @@ protected:
 
 private:
 	void HandleOwnerDeath(ACombatCharacter* DeadCharacter);
-	void BuildLootContext(float MagicFind, bool bIsFirstKill, FLootContext& OutContext, int32& OutDropId) const;
+	void BuildLootContext(float MagicFind, bool bIsFirstKill, FLootContext& OutContext, int32& OutDropId, float GoldFindPercent = 0.0f) const;
 	FVector FindGroundPoint(const FVector& Origin, float AngleRad, float Radius) const;
 
 	bool bHasDropped = false;

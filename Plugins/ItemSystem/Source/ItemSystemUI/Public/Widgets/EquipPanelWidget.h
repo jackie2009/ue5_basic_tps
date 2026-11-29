@@ -5,13 +5,15 @@
 #include "EquipPanelWidget.generated.h"
 
 class UTextBlock;
+class UGridPanel;
 class UEquipSlotWidget;
 class UEquipmentComponent;
 class UInventoryInteraction;
 
 /**
  * 装备面板（对应 Unity EquipPanel/EquipView）。
- * WBP 需要控件：12 个 EquipSlotWidget（名字见下，EquipSlot 各自设好）+ StatsText(TextBlock)。
+ * WBP 需要控件：10 个 EquipSlotWidget（名字见下，EquipSlot 各自设好）+ StatsText(TextBlock)，
+ * 可选 StatsGrid(GridPanel)：有它时属性按“名称 | 数值 | 名称 | 数值”两列排，StatsText 只显示武器行。
  */
 UCLASS(Abstract)
 class ITEMSYSTEMUI_API UEquipPanelWidget : public UUserWidget
@@ -19,6 +21,8 @@ class ITEMSYSTEMUI_API UEquipPanelWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	UEquipPanelWidget(const FObjectInitializer& ObjectInitializer);
+
 	void Setup(UEquipmentComponent* InEquipment, UInventoryInteraction* InInteraction);
 
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UEquipSlotWidget> Slot_Head;
@@ -29,13 +33,23 @@ public:
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UEquipSlotWidget> Slot_Finger2;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UEquipSlotWidget> Slot_MainHand;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UEquipSlotWidget> Slot_Neck;
-	UPROPERTY(meta = (BindWidget)) TObjectPtr<UEquipSlotWidget> Slot_MainHand2;
-	UPROPERTY(meta = (BindWidget)) TObjectPtr<UEquipSlotWidget> Slot_MainHand3;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UEquipSlotWidget> Slot_SubHand;
 	UPROPERTY(meta = (BindWidget)) TObjectPtr<UEquipSlotWidget> Slot_Belt;
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> StatsText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UGridPanel> StatsGrid;
+
+	UPROPERTY(EditAnywhere, Category = "Stats")
+	FSlateFontInfo StatFont;
+
+	UPROPERTY(EditAnywhere, Category = "Stats")
+	FLinearColor StatNameColor = FLinearColor(0.59f, 0.54f, 0.44f, 1.f);
+
+	UPROPERTY(EditAnywhere, Category = "Stats")
+	FLinearColor StatValueColor = FLinearColor(0.92f, 0.89f, 0.84f, 1.f);
 
 	TArray<UEquipSlotWidget*> GetSlotWidgets() const;
 

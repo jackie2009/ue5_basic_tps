@@ -10,7 +10,9 @@ class FLootPickupInputProcessor;
 /**
  * 场景掉落物管理子系统：
  * 1. 监听 F 键（不侵入项目 Enhanced Input），一键拾取玩家附近最近的地面装备。
- * 2. 提供控制台命令 Loot.SpawnHere <ProfileId> [Level=35] [MF=0] [BaseGold=1000] 方便 PIE 随时测试爆装表现。
+ * 2. 提供控制台命令：
+ *    - Loot.SpawnHere <ProfileId> [Level=35] [MF=0] [BaseGold=1000] 方便 PIE 随时测试爆装表现。
+ *    - prop <BaseID> [Quality] [Count=1] GM 直接发指定道具到玩家背包。
  */
 UCLASS()
 class BASIC_TPS_API ULootWorldSubsystem : public UWorldSubsystem
@@ -30,6 +32,10 @@ public:
 	/** 拾取距离玩家最近的可拾取掉落物（默认半径 260cm） */
 	UFUNCTION(BlueprintCallable, Category = "Loot")
 	bool TryPickupNearestForPlayer(float MaxDistance = 260.0f);
+
+	/** GM 发放指定 BaseID 道具到玩家背包（TargetQuality < 0 时按物品默认 QualityMin 生成） */
+	UFUNCTION(BlueprintCallable, Category = "Loot|GM")
+	bool GiveItemToPlayerBag(int32 BaseID, int32 TargetQuality = -1, int32 Count = 1);
 
 	/** 供输入预处理调用 */
 	bool HandleKeyDown(const FKey& Key, bool bIsRepeat);

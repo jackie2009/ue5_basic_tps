@@ -45,28 +45,23 @@ void UMonsterDataComponent::BeginPlay()
 	if (!BaseDataComp) return;
 	BaseDataComp->displayName=baseVo->Name;
 	BaseDataComp->SetCurrentHP(BaseDataComp->GetMaxHP());
-	GEngine->AddOnScreenDebugMessage(-1, 5, FColor::Green,   TEXT("--------------------------------"));
 }
 void UMonsterDataComponent::CalBaseAttributes()
 {
-	// 2. 缓存 Owner 上的组件。现实工程中，如果这个函数调用频繁，建议把 baseDataComp 变成成员变量并在 BeginPlay 缓存
 	auto* BaseDataComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
-    
-	// 3. 必须对目标组件进行有效性检查，防止在某些极端生命周期下崩溃
-	if (!BaseDataComp) return;
-	 
-	// 4. 重置数据：UE 原生数组或 TArray 建议用更直观的方式
-	// 假设 Attributes 是 int32 Attributes[AttributeEnum::MAX] 
-	FMemory::Memzero(BaseDataComp->Attributes, sizeof(BaseDataComp->Attributes));
-	
-	const int32 CopyCount = FMath::Min((int32)AttributeEnum::MAX, baseVo->Attributes.Num());
-	
+	if (!BaseDataComp || !baseVo) return;
+
+	// Attributes 数组第 i 位 = 属性 i+1（统一属性 ID 表）
+	int32 NewBase[AttributeEnum::MAX];
+	FMemory::Memzero(NewBase, sizeof(NewBase));
+	const int32 CopyCount = FMath::Min((int32)AttributeEnum::MAX - 1, baseVo->Attributes.Num());
 	for (int32 i = 0; i < CopyCount; ++i)
 	{
-		BaseDataComp->Attributes[i+1] = baseVo->Attributes[i];
+		NewBase[i + 1] = baseVo->Attributes[i];
 	}
+	BaseDataComp->ApplyBaseAttributes(NewBase, AttributeEnum::MAX);
 
+	// 怪物等级 = 区域等级（护甲公式 K 用）；nameColor #A335EE = Boss（不会被冻结）
+	BaseDataComp->Level = FMath::Max(1, baseVo->Lvl);
+	BaseDataComp->bIsBoss = baseVo->nameColor.Contains(TEXT("A335EE"), ESearchCase::IgnoreCase);
 }
-
-  
-

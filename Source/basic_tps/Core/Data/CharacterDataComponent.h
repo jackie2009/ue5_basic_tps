@@ -39,6 +39,19 @@ public:
     
     UFUNCTION(BlueprintCallable, Category = "CharacterData")
     int32 AddAttribute(int32 AttributeID,int32 value);
+
+    /** 只读查询（越界返回 0） */
+    int32 GetAttr(int32 AttributeID) const
+    {
+        return (AttributeID >= 0 && AttributeID < AttributeEnum::MAX) ? Attributes[AttributeID] : 0;
+    }
+
+    /**
+     * 写入新的基础属性（表格 + 装备），按“新基础 − 旧基础”的差值调整 Attributes，
+     * 这样 Buff 通过 AddAttribute 加上去的数值不会被覆盖。
+     * 生命上限变大时当前生命同步增加，变小时截到上限。
+     */
+    void ApplyBaseAttributes(const int32* NewBase, int32 Count);
    
    
 private:
@@ -52,6 +65,21 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat")
     FGameplayTagContainer ActionTags;
     int32 Attributes[AttributeEnum::MAX];
+    /** 上一次写入的基础属性（表格 + 装备），用于按差值更新 Attributes */
+    int32 BaseAttributes[AttributeEnum::MAX];
+
+    /** 生效武器的底材伤害（已乘武器伤害强化%），怪物为 0 */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat|Attributes")
+    int32 WeaponDamageMin = 0;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat|Attributes")
+    int32 WeaponDamageMax = 0;
+    /** 生效武器的物理子类型（EWeaponPhysType：0 无，1 钝器，2 锐器） */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat|Attributes")
+    int32 WeaponPhysType = 0;
+
+    /** Boss 不会被冻结（怪物表 nameColor 为 #A335EE 时自动设置） */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
+    bool bIsBoss = false;
       
     UPROPERTY(EditAnywhere,BlueprintReadWrite, Category = "Combat")
     int32 Level = 1;

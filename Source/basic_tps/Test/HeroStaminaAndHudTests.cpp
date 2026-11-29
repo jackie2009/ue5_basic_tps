@@ -279,8 +279,8 @@ bool FHeroRageSystemAndHud::RunTest(const FString& Parameters)
 	FSkillBaseVo NormalAttackVo;
 	NormalAttackVo.ID = 100003;
 	NormalAttackVo.skillVisualDataID = TEXT("weapon");
-	NormalAttackVo.EffectType = SkillEffectTypeEnum::DC;
-	NormalAttackVo.Power = { 20 };
+	NormalAttackVo.EffectType = SkillEffectTypeEnum::Physical;
+	NormalAttackVo.Power = { 100, 20 }; // 倍率 100%，固定伤害 20
 
 	FEffectContext HitCtx;
 	HitCtx.Instigator = Hero;

@@ -53,6 +53,10 @@ void UEquipSlotWidget::Refresh()
 		Icon->SetBrushFromTexture(Tex, false);
 		Icon->SetRenderOpacity(Tex ? 1.f : 0.f);
 	}
+	if (Placeholder)
+	{
+		Placeholder->SetVisibility(Item.IsValid() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+	}
 	if (Label)
 	{
 		Label->SetText(StaticEnum<EEquipSlot>()->GetDisplayNameTextByValue(static_cast<int64>(EquipSlot)));
@@ -78,8 +82,7 @@ void UEquipSlotWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		const FItemInstance Equipped = Equipment->GetItem(EquipSlot);
 		if (Equipped.IsValid() && Equipped.Quality > 0)
 		{
-			Color = UItemDatabaseSubsystem::GetQualityColor(Equipped.Quality);
-			Color.A = 0.35f;
+			Color = FMath::Lerp(NormalColor, UItemDatabaseSubsystem::GetQualityColor(Equipped.Quality), QualityTintStrength);
 		}
 	}
 	Frame->SetBrushColor(Color);

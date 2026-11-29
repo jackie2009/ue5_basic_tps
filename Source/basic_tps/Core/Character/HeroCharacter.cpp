@@ -14,6 +14,10 @@
 #include "basic_tps/Core/TableData/SkillBaseVo.h"
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 #include "Engine/DataTable.h"
+#include "basic_tps/Core/Character/CombatStatusComponent.h"
+#include "basic_tps/Core/Data/CombatTypes.h"
+#include "Equipment/EquipmentComponent.h"
+#include "GameFramework/Controller.h"
 
 
 // Sets default values
@@ -60,6 +64,11 @@ void AHeroCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 			AnimInst->OnMontageEnded.RemoveDynamic(this, &AHeroCharacter::HandleMontageEnded);
 		}
 	}
+	if (UEquipmentComponent* Equipment = BoundEquipment.Get())
+	{
+		Equipment->OnEquipmentChanged.RemoveDynamic(this, &AHeroCharacter::HandleEquipmentChanged);
+	}
+	BoundEquipment.Reset();
 
 	Super::EndPlay(EndPlayReason);
 }
@@ -173,6 +182,10 @@ TArray<int32> AHeroCharacter::GetNormalizedStaminaZoneCapacities() const
 	{
 		Result[i] = StaminaZoneCapacities.IsValidIndex(i) ? FMath::Max(0, StaminaZoneCapacities[i]) : DefaultValues[i];
 	}
+	// 装备：活力区容量 +、无力区容量 −
+	Result[static_cast<int32>(EStaminaZone::Vigorous)] += FMath::Max(0, GetHeroAttr(AttributeEnum::VigorousCapacity));
+	int32& Exhausted = Result[static_cast<int32>(EStaminaZone::Exhausted)];
+	Exhausted = FMath::Max(0, Exhausted - FMath::Max(0, GetHeroAttr(AttributeEnum::ExhaustedCapacityReduce)));
 	return Result;
 }
 
@@ -341,10 +354,14 @@ float AHeroCharacter::GetAttackDamageMultiplierForZone(EStaminaZone Zone) const
 	switch (Zone)
 	{
 	case EStaminaZone::Exhausted:
-		// 正常情况下无力区无法起手攻击；若外部直接触发，按疲劳倍率保底
-		return FatiguedAttackDamageMultiplier;
 	case EStaminaZone::Fatigued:
-		return FatiguedAttackDamageMultiplier;
+	{
+		// 正常情况下无力区无法起手攻击；若外部直接触发，按疲劳倍率保底
+		// 装备“疲劳惩罚减轻%”：惩罚部分（1 − 疲劳倍率）按百分比减少
+		const float Reduce = FMath::Clamp(GetHeroAttr(AttributeEnum::FatiguePenaltyReduce), 0, 100) / 100.0f;
+		const float Penalty = FMath::Max(0.0f, 1.0f - FatiguedAttackDamageMultiplier);
+		return 1.0f - Penalty * (1.0f - Reduce);
+	}
 	case EStaminaZone::Normal:
 		return NormalAttackDamageMultiplier;
 	case EStaminaZone::Vigorous:
@@ -411,7 +428,7 @@ bool AHeroCharacter::TryConsumeDodgeStamina()
 	{
 		return false;
 	}
-	return ConsumeStamina(DodgeStaminaCost, false);
+	return ConsumeStamina(GetAdjustedDodgeStaminaCost(), false);
 }
 
 void AHeroCharacter::AddBonusStamina(int32 Amount)
@@ -461,7 +478,8 @@ bool AHeroCharacter::IsStaminaRegenBlocked() const
 
 void AHeroCharacter::UpdateStaminaRegen(float DeltaTime)
 {
-	if (!IsValid(CharacterDataComp) || StaminaRegenRate <= 0.0f || DeltaTime <= 0.0f)
+	const float RegenRate = GetEffectiveStaminaRegenRate();
+	if (!IsValid(CharacterDataComp) || RegenRate <= 0.0f || DeltaTime <= 0.0f)
 	{
 		return;
 	}
@@ -490,7 +508,7 @@ void AHeroCharacter::UpdateStaminaRegen(float DeltaTime)
 		return;
 	}
 
-	StaminaRegenAccumulator += StaminaRegenRate * DeltaTime;
+	StaminaRegenAccumulator += RegenRate * DeltaTime;
 	if (StaminaRegenAccumulator >= 1.0f)
 	{
 		const int32 WholeGain = FMath::FloorToInt(StaminaRegenAccumulator);
@@ -644,18 +662,18 @@ static float SanitizeHeroRage(float InRage, int32 MaxCharges)
 
 float AHeroCharacter::GetCurrentRage() const
 {
-	return SanitizeHeroRage(CurrentRage, MaxRageCharges);
+	return SanitizeHeroRage(CurrentRage, GetMaxRageCharges());
 }
 
 int32 AHeroCharacter::GetAvailableRageCharges() const
 {
 	const float CleanRage = GetCurrentRage();
-	return FMath::Clamp(FMath::FloorToInt(CleanRage + 1e-4f), 0, FMath::Max(1, MaxRageCharges));
+	return FMath::Clamp(FMath::FloorToInt(CleanRage + 1e-4f), 0, GetMaxRageCharges());
 }
 
 float AHeroCharacter::GetChargingRageProgress() const
 {
-	const int32 MaxC = FMath::Max(1, MaxRageCharges);
+	const int32 MaxC = GetMaxRageCharges();
 	const int32 FullCharges = GetAvailableRageCharges();
 	if (FullCharges >= MaxC)
 	{
@@ -676,7 +694,7 @@ bool AHeroCharacter::HasEnoughRage(int32 Cost) const
 
 void AHeroCharacter::SetCurrentRage(float NewRage)
 {
-	const float Sanitized = SanitizeHeroRage(NewRage, MaxRageCharges);
+	const float Sanitized = SanitizeHeroRage(NewRage, GetMaxRageCharges());
 	if (!FMath::IsNearlyEqual(CurrentRage, Sanitized, 1e-5f))
 	{
 		CurrentRage = Sanitized;
@@ -750,7 +768,9 @@ void AHeroCharacter::OnNormalAttackAccumulateRage()
 {
 	if (NormalAttackRageGain > 0.0f)
 	{
-		AddRage(NormalAttackRageGain);
+		// 装备“怒气获取%”
+		const float GainScale = FMath::Max(0.0f, 1.0f + GetHeroAttr(AttributeEnum::RageGainPercent) / 100.0f);
+		AddRage(NormalAttackRageGain * GainScale);
 	}
 }
 
@@ -778,4 +798,81 @@ void AHeroCharacter::Tick(float DeltaTime)
 	}
 
 	UpdateStaminaRegen(DeltaTime);
+
+	// 装备栏挂在玩家控制器上，打开背包时才会创建：没绑定时每 0.5 秒尝试一次
+	if (!BoundEquipment.IsValid())
+	{
+		EquipmentBindRetryTimer -= DeltaTime;
+		if (EquipmentBindRetryTimer <= 0.0f)
+		{
+			EquipmentBindRetryTimer = 0.5f;
+			TryBindEquipment();
+		}
+	}
+}
+
+// ==================== 装备资源属性 ====================
+
+int32 AHeroCharacter::GetHeroAttr(int32 AttributeID) const
+{
+	return IsValid(CharacterDataComp) ? CharacterDataComp->GetAttr(AttributeID) : 0;
+}
+
+int32 AHeroCharacter::GetMaxRageCharges() const
+{
+	return FMath::Clamp(MaxRageCharges + GetHeroAttr(AttributeEnum::RageMax), 1, 10);
+}
+
+int32 AHeroCharacter::GetAdjustedAttackStaminaCost(int32 BaseCost) const
+{
+	if (BaseCost <= 0) return BaseCost;
+	const float Reduce = FMath::Clamp(GetHeroAttr(AttributeEnum::AttackStaminaCostReduce), 0, 75) / 100.0f;
+	return FMath::Max(1, FMath::RoundToInt(BaseCost * (1.0f - Reduce)));
+}
+
+int32 AHeroCharacter::GetAdjustedDodgeStaminaCost() const
+{
+	if (DodgeStaminaCost <= 0) return DodgeStaminaCost;
+	const float Reduce = FMath::Clamp(GetHeroAttr(AttributeEnum::DodgeStaminaCostReduce), 0, 75) / 100.0f;
+	return FMath::Max(1, FMath::RoundToInt(DodgeStaminaCost * (1.0f - Reduce)));
+}
+
+float AHeroCharacter::GetEffectiveStaminaRegenRate() const
+{
+	float Rate = StaminaRegenRate * FMath::Max(0.0f, 1.0f + GetHeroAttr(AttributeEnum::StaminaRegenPercent) / 100.0f);
+	if (IsValid(StatusComp))
+	{
+		Rate *= StatusComp->GetStaminaRegenMultiplier();
+	}
+	return Rate;
+}
+
+void AHeroCharacter::RefreshEquipmentAttributes()
+{
+	if (IsValid(HeroDataComp))
+	{
+		HeroDataComp->CalBaseAttributes();
+	}
+}
+
+void AHeroCharacter::TryBindEquipment()
+{
+	const AController* MyController = GetController();
+	UEquipmentComponent* Equipment = MyController ? MyController->FindComponentByClass<UEquipmentComponent>() : nullptr;
+	if (!Equipment || BoundEquipment.Get() == Equipment)
+	{
+		return;
+	}
+	if (UEquipmentComponent* Old = BoundEquipment.Get())
+	{
+		Old->OnEquipmentChanged.RemoveDynamic(this, &AHeroCharacter::HandleEquipmentChanged);
+	}
+	BoundEquipment = Equipment;
+	Equipment->OnEquipmentChanged.AddUniqueDynamic(this, &AHeroCharacter::HandleEquipmentChanged);
+	RefreshEquipmentAttributes();
+}
+
+void AHeroCharacter::HandleEquipmentChanged()
+{
+	RefreshEquipmentAttributes();
 }

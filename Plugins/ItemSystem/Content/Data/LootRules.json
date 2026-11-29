@@ -51,7 +51,7 @@
         {
           "Type": "DynamicEquip",
           "Weight": 100,
-          "Slots": [7, 9, 10],
+          "Slots": [7],
           "LevelMinOffset": -8,
           "LevelMaxOffset": 3
         }
@@ -123,7 +123,7 @@
         {
           "Type": "FixedItem",
           "Weight": 25,
-          "ItemID": 2020,
+          "ItemID": 205,
           "ForcedQuality": -1
         }
       ]

@@ -4,7 +4,8 @@
 #include "Engine/DataTable.h"
 #include "ItemSystemTypes.generated.h"
 
-/** 装备槽位。数值与 Unity PropEquipEnum 保持一致（Finger2 = 第二个戒指位）。 */
+/** 装备槽位。数值与 Unity PropEquipEnum 保持一致（Finger2 = 第二个戒指位）。
+ * 本作只有一把单手武器 + 盾：旧版的长柄（9）、远程（10）武器槽已删除，编号空着不复用。 */
 UENUM(BlueprintType)
 enum class EEquipSlot : uint8
 {
@@ -15,10 +16,8 @@ enum class EEquipSlot : uint8
 	Feet = 4 UMETA(DisplayName = "鞋子"),
 	Finger1 = 5 UMETA(DisplayName = "戒指1"),
 	Finger2 = 6 UMETA(DisplayName = "戒指2"),
-	MainHand = 7 UMETA(DisplayName = "单手武器"),
+	MainHand = 7 UMETA(DisplayName = "武器"),
 	Neck = 8 UMETA(DisplayName = "项链"),
-	MainHand2 = 9 UMETA(DisplayName = "长柄武器"),
-	MainHand3 = 10 UMETA(DisplayName = "远程武器"),
 	SubHand = 11 UMETA(DisplayName = "盾牌"),
 	Belt = 12 UMETA(DisplayName = "腰带"),
 	MAX UMETA(Hidden)
@@ -35,34 +34,67 @@ enum class EItemQuality : uint8
 	Set = 4 UMETA(DisplayName = "套装")
 };
 
-/** 随机词缀属性 ID（与旧项目 AttributeEnum 保持一致，AffixKey = EquipType * 1000 + AttrID） */
+/**
+ * 统一属性 ID 表（随机词缀、装备固定属性、角色/怪物属性共用同一套编号）。
+ * 沿用旧 Unity 项目 AttributeEnum 的编号；改名/改用途见《04_战斗属性与伤害公式_概念设计》第二节。
+ * AffixKey = EquipType * 1000 + AttrID。游戏模块的 AttributeEnum 与本枚举数值必须一一对应。
+ */
 UENUM(BlueprintType)
 enum class EItemAffixAttr : uint8
 {
 	None = 0 UMETA(Hidden),
 	HpMax = 1 UMETA(DisplayName = "生命"),
-	MpMax = 2 UMETA(DisplayName = "法力/体力"),
-	AttackLow = 3 UMETA(DisplayName = "最小攻击力"),
-	AttackHigh = 4 UMETA(DisplayName = "最大攻击力"),
-	Defence = 5 UMETA(DisplayName = "防御力"),
-	Critical = 7 UMETA(DisplayName = "暴击"),
-	Block = 8 UMETA(DisplayName = "格挡"),
-	Proficient = 9 UMETA(DisplayName = "熟练"),
-	SwordHarm = 10 UMETA(DisplayName = "单手武器伤害"),
-	SpearHarm = 11 UMETA(DisplayName = "长柄武器伤害"),
-	BowHarm = 12 UMETA(DisplayName = "远程武器伤害"),
-	PoisonDefence = 13 UMETA(DisplayName = "剧毒抗性"),
-	ElementPoison = 14 UMETA(DisplayName = "毒素伤害"),
-	ElementFire = 15 UMETA(DisplayName = "火焰伤害"),
-	ElementIce = 16 UMETA(DisplayName = "寒冰伤害"),
-	MoreMoney = 17 UMETA(DisplayName = "获得更多金币"),
-	Puncture = 18 UMETA(DisplayName = "穿刺"),
-	Stun = 19 UMETA(DisplayName = "击晕"),
-	AttackPercent = 20 UMETA(DisplayName = "攻击强化"),
-	DefencePercent = 21 UMETA(DisplayName = "防御强化"),
-	BlockPercent = 22 UMETA(DisplayName = "格挡强化"),
-	FireDefence = 23 UMETA(DisplayName = "火焰抗性"),
-	IceDefence = 24 UMETA(DisplayName = "寒冰抗性")
+	MpMax = 2 UMETA(DisplayName = "体力上限"),
+	AttackLow = 3 UMETA(DisplayName = "攻击力下限"),
+	AttackHigh = 4 UMETA(DisplayName = "攻击力上限"),
+	Defence = 5 UMETA(DisplayName = "防御"),
+	Critical = 7 UMETA(DisplayName = "暴击率%"),
+	Block = 8 UMETA(DisplayName = "格挡几率%"),
+	Proficient = 9 UMETA(DisplayName = "熟练（停用）"),
+	BluntHarm = 10 UMETA(DisplayName = "钝器伤害%"),
+	SharpHarm = 11 UMETA(DisplayName = "锐器伤害%"),
+	PhysicalHarm = 12 UMETA(DisplayName = "物理伤害%"),
+	LightningDefence = 13 UMETA(DisplayName = "闪电抗性%"),
+	ElementLightning = 14 UMETA(DisplayName = "附加闪电伤害"),
+	ElementFire = 15 UMETA(DisplayName = "附加火焰伤害"),
+	ElementIce = 16 UMETA(DisplayName = "附加冰霜伤害"),
+	MoreMoney = 17 UMETA(DisplayName = "金币获取%"),
+	Puncture = 18 UMETA(DisplayName = "穿刺（停用）"),
+	Stagger = 19 UMETA(DisplayName = "硬直力"),
+	WeaponDamagePercent = 20 UMETA(DisplayName = "武器伤害强化%"),
+	DefencePercent = 21 UMETA(DisplayName = "防御强化%"),
+	BlockPercent = 22 UMETA(DisplayName = "格挡强化%"),
+	FireDefence = 23 UMETA(DisplayName = "火焰抗性%"),
+	IceDefence = 24 UMETA(DisplayName = "冰霜抗性%"),
+	CriticalDamage = 25 UMETA(DisplayName = "暴击伤害%"),
+	FireHarm = 26 UMETA(DisplayName = "火焰伤害%"),
+	IceHarm = 27 UMETA(DisplayName = "冰霜伤害%"),
+	LightningHarm = 28 UMETA(DisplayName = "闪电伤害%"),
+	ElementHarm = 29 UMETA(DisplayName = "元素伤害%"),
+	AllResist = 30 UMETA(DisplayName = "全元素抗性%"),
+	StatusResist = 31 UMETA(DisplayName = "状态抵抗%"),
+	LifeOnHit = 32 UMETA(DisplayName = "命中回血"),
+	LifeOnKill = 33 UMETA(DisplayName = "击杀回血"),
+	StaminaRegenPercent = 34 UMETA(DisplayName = "体力恢复速度%"),
+	AttackStaminaCostReduce = 35 UMETA(DisplayName = "攻击体力消耗降低%"),
+	DodgeStaminaCostReduce = 36 UMETA(DisplayName = "闪避体力消耗降低%"),
+	VigorousCapacity = 37 UMETA(DisplayName = "活力区容量"),
+	ExhaustedCapacityReduce = 38 UMETA(DisplayName = "无力区容量缩减"),
+	FatiguePenaltyReduce = 39 UMETA(DisplayName = "疲劳惩罚减轻%"),
+	RageGainPercent = 40 UMETA(DisplayName = "怒气获取%"),
+	RageMax = 41 UMETA(DisplayName = "怒气上限"),
+	MagicFind = 42 UMETA(DisplayName = "魔法物品找寻%"),
+	PoisonOnHit = 43 UMETA(DisplayName = "命中施毒几率%"),
+	MAX UMETA(Hidden)
+};
+
+/** 武器的物理伤害子类型（ItemBase.csv 的 PhysType 列） */
+UENUM(BlueprintType)
+enum class EWeaponPhysType : uint8
+{
+	None = 0 UMETA(DisplayName = "无"),
+	Blunt = 1 UMETA(DisplayName = "钝器"),
+	Sharp = 2 UMETA(DisplayName = "锐器")
 };
 
 /** 随机词缀配置行（对应旧项目 RandomPropBaseVo，数据放在 Content/Data/RandomAffixes.json） */
@@ -137,6 +169,10 @@ struct ITEMSYSTEM_API FItemBaseRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
 	int32 Block = 0;
 
+	/** 武器的物理伤害子类型：0 = 无，1 = 钝器，2 = 锐器（见 EWeaponPhysType） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
+	int32 PhysType = 0;
+
 	/** 背包占格宽 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
 	int32 CellSizeX = 1;
@@ -173,7 +209,7 @@ struct ITEMSYSTEM_API FItemBaseRow : public FTableRowBase
 	bool bCanWorldDrop = true;
 
 	FIntPoint GetCellSize() const { return FIntPoint(FMath::Max(1, CellSizeX), FMath::Max(1, CellSizeY)); }
-	bool IsWeapon() const { return EquipType == 7 || EquipType == 9 || EquipType == 10; }
+	bool IsWeapon() const { return EquipType == static_cast<int32>(EEquipSlot::MainHand); }
 	bool IsEquipment() const { return EquipType > 0; }
 };
 

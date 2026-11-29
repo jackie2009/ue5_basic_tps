@@ -1,11 +1,14 @@
 #include "basic_tps/Core/Loot/LootWorldSubsystem.h"
 
+#include "Data/ItemDatabaseSubsystem.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "Inventory/InventoryGridComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Loot/LootGeneratorSubsystem.h"
 #include "basic_tps/Core/Loot/LootPickupActor.h"
@@ -174,6 +177,103 @@ void ULootWorldSubsystem::SpawnTestLootAtPlayer(FName ProfileId, int32 MonsterLe
 		*Resolved.ToString(), Results.Num());
 }
 
+bool ULootWorldSubsystem::GiveItemToPlayerBag(int32 BaseID, int32 TargetQuality, int32 Count)
+{
+	UWorld* World = GetWorld();
+	if (!World) return false;
+
+	UItemDatabaseSubsystem* DB = UItemDatabaseSubsystem::Get(World);
+	if (!DB)
+	{
+		UE_LOG(LogLootWorld, Warning, TEXT("[prop] 找不到 UItemDatabaseSubsystem"));
+		return false;
+	}
+
+	const FItemBaseRow* Row = DB->Find(BaseID);
+	if (!Row)
+	{
+		const FString ErrMsg = FString::Printf(TEXT("[prop] 无效道具 BaseID=%d（ItemBase.csv 中不存在）"), BaseID);
+		UE_LOG(LogLootWorld, Warning, TEXT("%s"), *ErrMsg);
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 3.0f, FColor::Red, ErrMsg);
+		}
+		return false;
+	}
+
+	APlayerController* PC = UGameplayStatics::GetPlayerController(World, 0);
+	APawn* PlayerPawn = PC ? static_cast<APawn*>(PC->GetPawn()) : UGameplayStatics::GetPlayerPawn(World, 0);
+
+	UInventoryGridComponent* Bag = nullptr;
+	if (PC)
+	{
+		Bag = PC->FindComponentByClass<UInventoryGridComponent>();
+		if (!Bag)
+		{
+			Bag = NewObject<UInventoryGridComponent>(PC, TEXT("ItemSystem_Bag"));
+			if (Bag)
+			{
+				Bag->RegisterComponent();
+				PC->AddInstanceComponent(Bag);
+			}
+		}
+	}
+	if (!Bag && PlayerPawn)
+	{
+		Bag = PlayerPawn->FindComponentByClass<UInventoryGridComponent>();
+	}
+	if (!Bag)
+	{
+		UE_LOG(LogLootWorld, Warning, TEXT("[prop] 找不到玩家背包组件 UInventoryGridComponent"));
+		return false;
+	}
+
+	const int32 ClampedCount = FMath::Clamp(Count, 1, 20);
+	int32 AddedCount = 0;
+	FItemInstance LastAdded;
+
+	for (int32 i = 0; i < ClampedCount; ++i)
+	{
+		FItemInstance Instance = (TargetQuality >= 0)
+			? DB->CreateInstanceWithQuality(BaseID, FMath::Clamp(TargetQuality, 0, 3))
+			: DB->CreateInstance(BaseID);
+
+		if (!Instance.IsValid())
+		{
+			break;
+		}
+		if (Bag->AddItem(Instance) < 0)
+		{
+			const FString FullMsg = FString::Printf(TEXT("[prop] 背包空间不足，仅发放 %d/%d 件 %s"), AddedCount, ClampedCount, *Row->Name);
+			UE_LOG(LogLootWorld, Warning, TEXT("%s"), *FullMsg);
+			if (GEngine)
+			{
+				GEngine->AddOnScreenDebugMessage(-1, 3.0f, FColor::Red, FullMsg);
+			}
+			return AddedCount > 0;
+		}
+		LastAdded = Instance;
+		++AddedCount;
+	}
+
+	if (AddedCount > 0)
+	{
+		const FString DisplayName = DB->GetItemDisplayName(LastAdded);
+		const FString QualityName = UItemDatabaseSubsystem::GetQualityDisplayName(LastAdded.Quality);
+		const FString OkMsg = (AddedCount > 1)
+			? FString::Printf(TEXT("[prop] 已发放 %d 件 [%s] %s (BaseID=%d) 到背包"), AddedCount, *QualityName, *DisplayName, BaseID)
+			: FString::Printf(TEXT("[prop] 已发放 [%s] %s (BaseID=%d) 到背包"), *QualityName, *DisplayName, BaseID);
+		UE_LOG(LogLootWorld, Display, TEXT("%s"), *OkMsg);
+		if (GEngine)
+		{
+			const FColor MsgColor = UItemDatabaseSubsystem::GetQualityColor(LastAdded.Quality).ToFColor(true);
+			GEngine->AddOnScreenDebugMessage(-1, 3.0f, MsgColor, OkMsg);
+		}
+		return true;
+	}
+	return false;
+}
+
 void ULootWorldSubsystem::RegisterConsoleCommands()
 {
 	UnregisterConsoleCommands();
@@ -191,6 +291,30 @@ void ULootWorldSubsystem::RegisterConsoleCommands()
 			const float MF = Args.Num() >= 3 ? FCString::Atof(*Args[2]) : 0.0f;
 			const int32 Gold = Args.Num() >= 4 ? FCString::Atoi(*Args[3]) : 1000;
 			Self->SpawnTestLootAtPlayer(ProfileId, Lvl, MF, Gold);
+		}),
+		ECVF_Default));
+
+	ConsoleCommands.Add(IConsoleManager::Get().RegisterConsoleCommand(
+		TEXT("prop"),
+		TEXT("GM 获取道具到背包: prop <BaseID> [Quality:0白/1蓝/2黄/3暗金] [Count=1]"),
+		FConsoleCommandWithArgsDelegate::CreateLambda([WeakThis](const TArray<FString>& Args)
+		{
+			ULootWorldSubsystem* Self = WeakThis.Get();
+			if (!Self) return;
+			if (Args.Num() < 1 || !FCString::IsNumeric(*Args[0]))
+			{
+				const FString Usage = TEXT("用法: prop <BaseID> [Quality:0白/1蓝/2黄/3暗金] [Count=1]（例: prop 205 或 prop 201 2）");
+				UE_LOG(LogLootWorld, Warning, TEXT("%s"), *Usage);
+				if (GEngine)
+				{
+					GEngine->AddOnScreenDebugMessage(-1, 4.0f, FColor::Yellow, Usage);
+				}
+				return;
+			}
+			const int32 BaseID = FCString::Atoi(*Args[0]);
+			const int32 Quality = (Args.Num() >= 2 && FCString::IsNumeric(*Args[1])) ? FCString::Atoi(*Args[1]) : -1;
+			const int32 Count = (Args.Num() >= 3 && FCString::IsNumeric(*Args[2])) ? FCString::Atoi(*Args[2]) : 1;
+			Self->GiveItemToPlayerBag(BaseID, Quality, Count);
 		}),
 		ECVF_Default));
 }

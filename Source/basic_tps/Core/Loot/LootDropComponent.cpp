@@ -7,6 +7,10 @@
 #include "basic_tps/Core/Data/MonsterDataComponent.h"
 #include "basic_tps/Core/Loot/LootPickupActor.h"
 #include "basic_tps/Core/TableData/MonsterBaseVo.h"
+#include "basic_tps/Core/Data/CharacterDataComponent.h"
+#include "basic_tps/Core/Data/CombatTypes.h"
+#include "GameFramework/Pawn.h"
+#include "Kismet/GameplayStatics.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLootDropComp, Log, All);
 
@@ -47,10 +51,25 @@ void ULootDropComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 void ULootDropComponent::HandleOwnerDeath(ACombatCharacter* DeadCharacter)
 {
 	if (!bEnableDrop || bHasDropped) return;
-	TriggerDrop(0.0f, false);
+
+	// 玩家英雄的魔法物品找寻% 与金币获取%（装备属性）
+	float MagicFind = 0.0f;
+	float GoldFind = 0.0f;
+	if (const APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0))
+	{
+		if (const ACombatCharacter* Hero = Cast<ACombatCharacter>(PlayerPawn))
+		{
+			if (Hero->CharacterDataComp)
+			{
+				MagicFind = static_cast<float>(FMath::Max(0, Hero->CharacterDataComp->GetAttr(AttributeEnum::MagicFind)));
+				GoldFind = static_cast<float>(FMath::Max(0, Hero->CharacterDataComp->GetAttr(AttributeEnum::MoreMoney)));
+			}
+		}
+	}
+	TriggerDrop(MagicFind, false, GoldFind);
 }
 
-void ULootDropComponent::BuildLootContext(float MagicFind, bool bIsFirstKill, FLootContext& OutContext, int32& OutDropId) const
+void ULootDropComponent::BuildLootContext(float MagicFind, bool bIsFirstKill, FLootContext& OutContext, int32& OutDropId, float GoldFindPercent) const
 {
 	OutContext.MonsterLevel = FMath::Max(1, FallbackMonsterLevel);
 	OutContext.BaseGold = FMath::Max(0, FallbackBaseGold);
@@ -89,9 +108,15 @@ void ULootDropComponent::BuildLootContext(float MagicFind, bool bIsFirstKill, FL
 			}
 		}
 	}
+
+	// 金币获取%
+	if (GoldFindPercent > 0.0f)
+	{
+		OutContext.BaseGold = FMath::RoundToInt(OutContext.BaseGold * (1.0f + GoldFindPercent / 100.0f));
+	}
 }
 
-TArray<FLootDropResult> ULootDropComponent::TriggerDrop(float MagicFind, bool bIsFirstKill)
+TArray<FLootDropResult> ULootDropComponent::TriggerDrop(float MagicFind, bool bIsFirstKill, float GoldFindPercent)
 {
 	TArray<FLootDropResult> Results;
 	if (!bEnableDrop || bHasDropped) return Results;
@@ -106,7 +131,7 @@ TArray<FLootDropResult> ULootDropComponent::TriggerDrop(float MagicFind, bool bI
 
 	FLootContext Ctx;
 	int32 DropId = 0;
-	BuildLootContext(MagicFind, bIsFirstKill, Ctx, DropId);
+	BuildLootContext(MagicFind, bIsFirstKill, Ctx, DropId, GoldFindPercent);
 
 	const FName ResolvedProfile = LootSub->ResolveProfileId(LootProfileId, DropId, Ctx.MonsterTier);
 	LootSub->RollLoot(ResolvedProfile, Ctx, Results);

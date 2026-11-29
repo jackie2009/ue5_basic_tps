@@ -15,6 +15,7 @@ class USkillVisualDataAsset;
 class UHeroDataComponent;
 class UTargetOutlineComponent;
 class USkillLogicBase;
+class UEquipmentComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHeroStaminaZoneChanged, EStaminaZone, PreviousZone, EStaminaZone, NewZone);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHeroRageChanged, float, NewRage, int32, AvailableCharges);
@@ -177,6 +178,28 @@ public:
 	/** 普通攻击触发怒气积累（+NormalAttackRageGain） */
 	void OnNormalAttackAccumulateRage();
 
+	// ==================== 装备资源属性（《04_战斗属性与伤害公式》资源类属性） ====================
+
+	/** 装备加成后的怒气上限：MaxRageCharges + 怒气上限属性，限制在 1~10 */
+	UFUNCTION(BlueprintPure, Category = "Combat|Rage")
+	int32 GetMaxRageCharges() const;
+
+	/** 应用“攻击体力消耗降低%”后的攻击体力消耗（降低最多 75%） */
+	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
+	int32 GetAdjustedAttackStaminaCost(int32 BaseCost) const;
+
+	/** 应用“闪避体力消耗降低%”后的闪避体力消耗（降低最多 75%） */
+	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
+	int32 GetAdjustedDodgeStaminaCost() const;
+
+	/** 实际体力恢复速度：StaminaRegenRate ×（1 + 体力恢复速度%）× 中毒系数 */
+	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
+	float GetEffectiveStaminaRegenRate() const;
+
+	/** 装备栏变化时重算英雄属性（自动绑定玩家控制器上的装备栏，也可手动调用） */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Attributes")
+	void RefreshEquipmentAttributes();
+
 	// ==================== 技能键位配置（供 HUD 动态读取技能名） ====================
 
 	/** Q 键绑定的技能 ID（对应 IA_Skill1，默认 100001 盾牌冲锋） */
@@ -301,6 +324,15 @@ private:
 	void UpdateStaminaRegen(float DeltaTime);
 	void CheckAndBroadcastZoneChange();
 	bool IsDodgeMontage(const UAnimMontage* Montage) const;
+	int32 GetHeroAttr(int32 AttributeID) const;
+	void TryBindEquipment();
+
+	UFUNCTION()
+	void HandleEquipmentChanged();
+
+	/** 已绑定的装备栏（挂在玩家控制器上，打开背包时才会创建，所以在 Tick 里定期尝试绑定） */
+	TWeakObjectPtr<UEquipmentComponent> BoundEquipment;
+	float EquipmentBindRetryTimer = 0.0f;
 
 	UFUNCTION()
 	void HandleMontageStarted(UAnimMontage* Montage);

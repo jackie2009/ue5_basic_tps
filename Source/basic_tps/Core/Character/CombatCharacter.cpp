@@ -4,6 +4,7 @@
 #include "CombatCharacter.h"
 
 #include "BuffComponent.h"
+#include "CombatStatusComponent.h"
 #include "CombatComponent.h"
 #include "SkillComponent.h"
 #include "basic_tps/Core/Targeting/CombatTargetingComponent.h"
@@ -49,6 +50,9 @@ void ACombatCharacter::PreInitializeComponents()
 
 	BuffComp = NewObject<UBuffComponent>(this);
 	BuffComp->RegisterComponent();
+
+	StatusComp = NewObject<UCombatStatusComponent>(this);
+	StatusComp->RegisterComponent();
 }
 
 void ACombatCharacter::PostInitializeComponents()

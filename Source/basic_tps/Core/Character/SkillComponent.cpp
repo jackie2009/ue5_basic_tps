@@ -70,6 +70,11 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Ski
         {
             HeroStaminaCost = HeroAttacker->DefaultAttackStaminaCost;
         }
+        // 装备“攻击体力消耗降低%”只作用于进攻技能
+        if (bIsOffensiveSkill)
+        {
+            HeroStaminaCost = HeroAttacker->GetAdjustedAttackStaminaCost(HeroStaminaCost);
+        }
         if (!bIsOffensiveSkill && HeroStaminaCost > 0 && HeroAttacker->CharacterDataComp->GetCurrentMP() < HeroStaminaCost)
         {
             return false;

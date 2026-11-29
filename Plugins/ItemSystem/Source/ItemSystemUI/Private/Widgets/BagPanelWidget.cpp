@@ -50,7 +50,13 @@ void UBagPanelWidget::HandleGoldChanged(int32 NewGold, int32 Delta)
 
 void UBagPanelWidget::RefreshTitle()
 {
-	if (!TitleText) return;
 	const int32 Gold = Bag ? Bag->Gold : 0;
+	if (GoldText)
+	{
+		GoldText->SetText(FText::FromString(FString::Printf(TEXT("金币  %s"), *FText::AsNumber(Gold).ToString())));
+		if (TitleText) TitleText->SetText(FText::FromString(TEXT("背  包")));
+		return;
+	}
+	if (!TitleText) return;
 	TitleText->SetText(FText::FromString(FString::Printf(TEXT("背包    金币: %d"), Gold)));
 }
