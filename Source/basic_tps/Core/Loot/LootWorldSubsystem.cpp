@@ -177,6 +177,80 @@ void ULootWorldSubsystem::SpawnTestLootAtPlayer(FName ProfileId, int32 MonsterLe
 		*Resolved.ToString(), Results.Num());
 }
 
+UInventoryGridComponent* ULootWorldSubsystem::FindOrCreatePlayerBag() const
+{
+	UWorld* World = GetWorld();
+	if (!World) return nullptr;
+	APlayerController* PC = UGameplayStatics::GetPlayerController(World, 0);
+	APawn* PlayerPawn = PC ? static_cast<APawn*>(PC->GetPawn()) : UGameplayStatics::GetPlayerPawn(World, 0);
+
+	UInventoryGridComponent* Bag = nullptr;
+	if (PC)
+	{
+		Bag = PC->FindComponentByClass<UInventoryGridComponent>();
+		if (!Bag)
+		{
+			Bag = NewObject<UInventoryGridComponent>(PC, TEXT("ItemSystem_Bag"));
+			if (Bag)
+			{
+				Bag->RegisterComponent();
+				PC->AddInstanceComponent(Bag);
+			}
+		}
+	}
+	if (!Bag && PlayerPawn)
+	{
+		Bag = PlayerPawn->FindComponentByClass<UInventoryGridComponent>();
+	}
+	return Bag;
+}
+
+bool ULootWorldSubsystem::GiveElementWeaponToPlayerBag(int32 Fire, int32 Ice, int32 Lightning, int32 BaseID)
+{
+	auto Report = [](const FString& Msg, const FColor& Color)
+	{
+		UE_LOG(LogLootWorld, Display, TEXT("%s"), *Msg);
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(-1, 4.0f, Color, Msg);
+		}
+	};
+
+	UWorld* World = GetWorld();
+	UItemDatabaseSubsystem* DB = World ? UItemDatabaseSubsystem::Get(World) : nullptr;
+	const FItemBaseRow* Row = DB ? DB->Find(BaseID) : nullptr;
+	if (!Row || !Row->IsWeapon())
+	{
+		Report(FString::Printf(TEXT("[prop.elem] BaseID=%d 不是武器"), BaseID), FColor::Red);
+		return false;
+	}
+	UInventoryGridComponent* Bag = FindOrCreatePlayerBag();
+	if (!Bag)
+	{
+		Report(TEXT("[prop.elem] 找不到玩家背包组件 UInventoryGridComponent"), FColor::Red);
+		return false;
+	}
+
+	// 白装底子（没有随机词缀），只写入附加元素伤害；按魔法品质显示，名字带上词缀前后缀
+	FItemInstance Item = DB->CreateInstanceWithQuality(BaseID, 0);
+	if (!Item.IsValid()) return false;
+	Item.DynamicAttributes.Reset();
+	const int32 KeyBase = Row->EquipType * 1000;
+	if (Fire > 0) Item.DynamicAttributes.Add(KeyBase + static_cast<int32>(EItemAffixAttr::ElementFire), Fire);
+	if (Ice > 0) Item.DynamicAttributes.Add(KeyBase + static_cast<int32>(EItemAffixAttr::ElementIce), Ice);
+	if (Lightning > 0) Item.DynamicAttributes.Add(KeyBase + static_cast<int32>(EItemAffixAttr::ElementLightning), Lightning);
+	Item.Quality = Item.DynamicAttributes.Num() > 0 ? static_cast<int32>(EItemQuality::Magic) : static_cast<int32>(EItemQuality::Normal);
+
+	if (Bag->AddItem(Item) < 0)
+	{
+		Report(TEXT("[prop.elem] 背包空间不足"), FColor::Red);
+		return false;
+	}
+	Report(FString::Printf(TEXT("[prop.elem] 已发放 %s：附加火焰 %d / 冰霜 %d / 闪电 %d"), *DB->GetItemDisplayName(Item), Fire, Ice, Lightning),
+		UItemDatabaseSubsystem::GetQualityColor(Item.Quality).ToFColor(true));
+	return true;
+}
+
 bool ULootWorldSubsystem::GiveItemToPlayerBag(int32 BaseID, int32 TargetQuality, int32 Count)
 {
 	UWorld* World = GetWorld();
@@ -201,27 +275,7 @@ bool ULootWorldSubsystem::GiveItemToPlayerBag(int32 BaseID, int32 TargetQuality,
 		return false;
 	}
 
-	APlayerController* PC = UGameplayStatics::GetPlayerController(World, 0);
-	APawn* PlayerPawn = PC ? static_cast<APawn*>(PC->GetPawn()) : UGameplayStatics::GetPlayerPawn(World, 0);
-
-	UInventoryGridComponent* Bag = nullptr;
-	if (PC)
-	{
-		Bag = PC->FindComponentByClass<UInventoryGridComponent>();
-		if (!Bag)
-		{
-			Bag = NewObject<UInventoryGridComponent>(PC, TEXT("ItemSystem_Bag"));
-			if (Bag)
-			{
-				Bag->RegisterComponent();
-				PC->AddInstanceComponent(Bag);
-			}
-		}
-	}
-	if (!Bag && PlayerPawn)
-	{
-		Bag = PlayerPawn->FindComponentByClass<UInventoryGridComponent>();
-	}
+	UInventoryGridComponent* Bag = FindOrCreatePlayerBag();
 	if (!Bag)
 	{
 		UE_LOG(LogLootWorld, Warning, TEXT("[prop] 找不到玩家背包组件 UInventoryGridComponent"));
@@ -315,6 +369,52 @@ void ULootWorldSubsystem::RegisterConsoleCommands()
 			const int32 Quality = (Args.Num() >= 2 && FCString::IsNumeric(*Args[1])) ? FCString::Atoi(*Args[1]) : -1;
 			const int32 Count = (Args.Num() >= 3 && FCString::IsNumeric(*Args[2])) ? FCString::Atoi(*Args[2]) : 1;
 			Self->GiveItemToPlayerBag(BaseID, Quality, Count);
+		}),
+		ECVF_Default));
+
+	ConsoleCommands.Add(IConsoleManager::Get().RegisterConsoleCommand(
+		TEXT("prop.elem"),
+		TEXT("GM 获取附加元素伤害的武器: prop.elem [fire|ice|lightning|all] [数值=100] [BaseID=201]，或 prop.elem <火> <冰> <电> [BaseID=201]"),
+		FConsoleCommandWithArgsDelegate::CreateLambda([WeakThis](const TArray<FString>& Args)
+		{
+			ULootWorldSubsystem* Self = WeakThis.Get();
+			if (!Self) return;
+			auto ArgInt = [&Args](int32 Index, int32 Default)
+			{
+				return (Args.IsValidIndex(Index) && FCString::IsNumeric(*Args[Index])) ? FCString::Atoi(*Args[Index]) : Default;
+			};
+
+			int32 Fire = 0, Ice = 0, Lightning = 0, BaseID = 201;
+			const FString Mode = Args.Num() > 0 ? Args[0].ToLower() : FString(TEXT("all"));
+			if (Args.Num() > 0 && FCString::IsNumeric(*Args[0]))
+			{
+				// prop.elem <火> <冰> <电> [BaseID]
+				Fire = ArgInt(0, 0);
+				Ice = ArgInt(1, 0);
+				Lightning = ArgInt(2, 0);
+				BaseID = ArgInt(3, 201);
+			}
+			else
+			{
+				// prop.elem [fire|ice|lightning|all] [数值] [BaseID]
+				const int32 Value = ArgInt(1, 100);
+				BaseID = ArgInt(2, 201);
+				const bool bAll = Mode == TEXT("all");
+				if (bAll || Mode == TEXT("fire") || Mode == TEXT("火")) Fire = Value;
+				if (bAll || Mode == TEXT("ice") || Mode == TEXT("冰")) Ice = Value;
+				if (bAll || Mode == TEXT("lightning") || Mode == TEXT("电")) Lightning = Value;
+				if (Fire == 0 && Ice == 0 && Lightning == 0)
+				{
+					const FString Usage = TEXT("用法: prop.elem [fire|ice|lightning|all] [数值=100] [BaseID=201]，或 prop.elem <火> <冰> <电> [BaseID]（例: prop.elem ice 200 / prop.elem 50 0 80 205）");
+					UE_LOG(LogLootWorld, Warning, TEXT("%s"), *Usage);
+					if (GEngine)
+					{
+						GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Yellow, Usage);
+					}
+					return;
+				}
+			}
+			Self->GiveElementWeaponToPlayerBag(Fire, Ice, Lightning, BaseID);
 		}),
 		ECVF_Default));
 }

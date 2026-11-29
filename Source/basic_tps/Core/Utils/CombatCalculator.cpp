@@ -10,7 +10,6 @@
 #include "NiagaraComponent.h"
 #include "basic_tps/Core/Character/BuffComponent.h"
 #include "basic_tps/Core/Character/CombatComponent.h"
-#include "basic_tps/Core/Character/CombatStatusComponent.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
 #include "basic_tps/Core/Character/SkillComponent.h"
 #include "basic_tps/Core/Effect/BuffLogicBase.h"
@@ -19,12 +18,22 @@
 #include "basic_tps/Core/Targeting/CombatTargetRegistry.h"
 #include "basic_tps/Core/Targeting/CombatTargetableComponent.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+#include "CombatElementSettings.h"
+#include "CombatTestSettings.h"
 
 // 伤害公式见《游戏设计/04_战斗属性与伤害公式_概念设计.md》第六节：
 // 物理 =（武器伤害随机 + 攻击力随机 + 技能固定伤害）× 技能倍率 ×（1 + 物理伤害%）
 // 元素 =（附加该元素伤害 + 技能自带该元素伤害）× 技能倍率 ×（1 + 元素伤害%）
 // 整体 × 暴击系数（1.5 + 暴击伤害%）× 体力区倍率 × 中毒倍率（后两者乘积不低于 0.5）
 // 物理吃护甲：护甲 ÷（护甲 + K），K = 4 + 7 × 区域等级；元素吃抗性（上限 75%）
+
+// 测试用：Combat.ForceElementTrigger 1 → 元素状态几率一律按 100% 判定（毒仍需要攻击方有命中施毒几率）
+static TAutoConsoleVariable<int32> CVarForceElementTrigger(
+	TEXT("Combat.ForceElementTrigger"),
+	0,
+	TEXT("1 = 灼烧、冰缓、连锁的触发几率按 100% 判定（测试元素 Buff 用）"),
+	ECVF_Cheat);
 
 namespace CombatCalcInternal
 {
@@ -68,49 +77,140 @@ namespace CombatCalcInternal
 		}
 	}
 
-	/** 闪电连锁：从被命中的敌人跳到附近敌人，每跳衰减；连锁伤害是附加伤害 */
-	static void TriggerLightningChain(ACombatCharacter* Attacker, ACombatCharacter* Origin, float LightningDealt)
+	/** 掷骰：Percent 为 0～100 */
+	static bool RollPercent(float Percent)
 	{
-		if (!IsValid(Attacker) || !IsValid(Origin) || LightningDealt <= 0.0f) return;
-		const UCombatStatusComponent* Tuning = Attacker->StatusComp;
-		const int32 Jumps = Tuning ? Tuning->ChainJumps : 2;
-		const float Decay = FMath::Clamp(Tuning ? Tuning->ChainDecayPercent : 30.0f, 0.0f, 100.0f) / 100.0f;
-		const float Radius = Tuning ? Tuning->ChainRadius : 600.0f;
-		if (Jumps <= 0 || Radius <= 0.0f) return;
+		return Percent >= 100.0f || (Percent > 0.0f && FMath::FRand() * 100.0f < Percent);
+	}
 
-		UWorld* World = Origin->GetWorld();
-		const UCombatTargetRegistry* Registry = World ? World->GetSubsystem<UCombatTargetRegistry>() : nullptr;
-		if (!Registry) return;
+	/** 元素状态几率（受 Combat.ForceElementTrigger 影响） */
+	static bool RollElementPercent(float Percent)
+	{
+		return CVarForceElementTrigger.GetValueOnGameThread() != 0 || RollPercent(Percent);
+	}
 
-		const ECombatFaction AttackerFaction = Attacker->CharacterDataComp ? Attacker->CharacterDataComp->Faction : ECombatFaction::Neutral;
-		const FVector OriginLoc = Origin->GetActorLocation();
+	/** 受击方“状态抵抗%”缩短持续时间 */
+	static float ResistedDuration(const ACombatCharacter* Victim, float Duration)
+	{
+		const float Resist = FMath::Clamp(GetAttr(Victim, AttributeEnum::StatusResist), 0, 100) / 100.0f;
+		return FMath::Max(0.0f, Duration * (1.0f - Resist));
+	}
 
-		TArray<TPair<float, ACombatCharacter*>> Candidates;
-		for (const TWeakObjectPtr<UCombatTargetableComponent>& Weak : Registry->GetTargets())
+	static void SetProc(FCombatResult& Result, EElementProc Type, float Duration, float Value)
+	{
+		const int32 i = static_cast<int32>(Type);
+		Result.Calc.bProc[i] = true;
+		Result.Calc.ProcDuration[i] = Duration;
+		Result.Calc.ProcValue[i] = Value;
+	}
+
+	/**
+	 * 元素状态判定：只写结果（是否触发、持续时间、Buff 的值），不施加任何状态。
+	 * 技能逻辑蓝图在 PostDamageProcess 里用“元素状态判定”读结果加 Buff。
+	 */
+	static void EvaluateElementTriggers(FCombatResult& Result, bool bVictimAlive)
+	{
+		const UCombatElementSettings* Cfg = UCombatElementSettings::Get();
+		const ACombatCharacter* Victim = Result.Victim;
+		FCombatCalcDetail& C = Result.Calc;
+
+		// 这一下实际打出的各元素伤害：按核心公式里的占比，把扣血前的最终伤害分给物理和三种元素
+		const float CoreTotal = C.PhysicalDamage + C.ElementDamage[0] + C.ElementDamage[1] + C.ElementDamage[2];
+		const float Scale = CoreTotal > 0.0f ? C.DamageBeforeCommit / CoreTotal : 0.0f;
+		const float FireDealt = C.ElementDamage[DamageElementEnum::Fire] * Scale;
+		const float IceDealt = C.ElementDamage[DamageElementEnum::Ice] * Scale;
+		const float LightningDealt = C.ElementDamage[DamageElementEnum::Lightning] * Scale;
+
+		// 火焰 → 灼烧：每次扣血 = 总灼烧伤害 × 间隔 ÷ 持续时间
+		if (bVictimAlive && FireDealt > 0.0f && RollElementPercent(Cfg->BurnChance))
 		{
-			const UCombatTargetableComponent* TargetComp = Weak.Get();
-			ACombatCharacter* Candidate = TargetComp ? Cast<ACombatCharacter>(TargetComp->GetOwner()) : nullptr;
-			if (!Candidate || Candidate == Origin || Candidate == Attacker || !Candidate->IsAlive() || !Candidate->CharacterDataComp) continue;
-			if (Candidate->CharacterDataComp->Faction == AttackerFaction) continue;
-			const float DistSq = FVector::DistSquared(OriginLoc, Candidate->GetActorLocation());
-			if (DistSq <= Radius * Radius)
+			const float Duration = ResistedDuration(Victim, Cfg->BurnDuration);
+			if (Duration > 0.0f)
 			{
-				Candidates.Emplace(DistSq, Candidate);
+				const float Total = FireDealt * Cfg->BurnDamagePercent / 100.0f;
+				const float Ticks = FMath::Max(1.0f, Duration / FMath::Max(0.1f, Cfg->BurnTickInterval));
+				SetProc(Result, EElementProc::Burn, Duration, FMath::Max(1, FMath::RoundToInt(Total / Ticks)));
 			}
 		}
-		Candidates.Sort([](const TPair<float, ACombatCharacter*>& A, const TPair<float, ACombatCharacter*>& B) { return A.Key < B.Key; });
 
-		// 还原成减免前的闪电伤害，再按每个连锁目标自己的闪电抗性减免
-		const float OriginResist = UCombatCalculator::GetEffectiveResist(Origin, DamageElementEnum::Lightning);
-		const float RawLightning = LightningDealt / FMath::Max(0.25f, 1.0f - OriginResist / 100.0f);
-
-		float JumpScale = 1.0f;
-		for (int32 i = 0; i < FMath::Min(Jumps, Candidates.Num()); ++i)
+		// 冰霜 → 冰缓；一下冰伤达到目标最大生命一定比例时直接冻结（限速 1.0），Boss 不冻结
+		if (bVictimAlive && IceDealt > 0.0f && RollElementPercent(Cfg->ChillChance))
 		{
-			JumpScale *= (1.0f - Decay);
-			UCombatCalculator::ApplyExtraDamage(Attacker, Candidates[i].Value, DamageElementEnum::Lightning, RawLightning * JumpScale);
+			const bool bBoss = Victim && Victim->CharacterDataComp && Victim->CharacterDataComp->bIsBoss;
+			const int32 MaxHP = (Victim && Victim->CharacterDataComp) ? FMath::Max(1, Victim->CharacterDataComp->GetMaxHP()) : 1;
+			const bool bFreeze = !bBoss && IceDealt >= MaxHP * Cfg->FreezeHpPercent / 100.0f;
+			const float Duration = ResistedDuration(Victim, bFreeze ? Cfg->FreezeDuration : Cfg->ChillDuration);
+			if (Duration > 0.0f)
+			{
+				SetProc(Result, EElementProc::Chill, Duration, bFreeze ? 1.0f : Cfg->ChillSlow);
+			}
+		}
+
+		// 闪电 → 连锁（不是受击方身上的状态，目标死了也能跳）
+		if (LightningDealt > 0.0f && RollElementPercent(Cfg->ChainChance))
+		{
+			SetProc(Result, EElementProc::Chain, 0.0f, LightningDealt);
+		}
+
+		// 毒：攻击方“命中施毒几率%”，只有锐器物理命中才施毒（切开皮肉）。
+		// 怪物表还没有“武器类型”列，无类型（0）的物理命中暂时也允许施毒。
+		const int32 PoisonChance = GetAttr(Result.Attacker, AttributeEnum::PoisonOnHit);
+		const bool bCanPoison = C.PhysicalDamage > 0.0f && C.PhysType != static_cast<int32>(EWeaponPhysType::Blunt);
+		if (bVictimAlive && PoisonChance > 0 && bCanPoison && RollPercent(PoisonChance))
+		{
+			const float Duration = ResistedDuration(Victim, Cfg->PoisonDuration);
+			if (Duration > 0.0f)
+			{
+				SetProc(Result, EElementProc::Poison, Duration, Cfg->PoisonOutputReduce);
+			}
 		}
 	}
+}
+
+int32 UCombatCalculator::TriggerLightningChain(ACombatCharacter* Attacker, ACombatCharacter* Origin, float LightningDamage,
+	int32 Jumps, float DecayPercent, float Radius)
+{
+	using namespace CombatCalcInternal;
+	if (!IsValid(Attacker) || !IsValid(Origin) || LightningDamage <= 0.0f || Jumps <= 0 || Radius <= 0.0f) return 0;
+	const float Decay = FMath::Clamp(DecayPercent, 0.0f, 100.0f) / 100.0f;
+
+	UWorld* World = Origin->GetWorld();
+	const UCombatTargetRegistry* Registry = World ? World->GetSubsystem<UCombatTargetRegistry>() : nullptr;
+	if (!Registry) return 0;
+
+	const ECombatFaction AttackerFaction = Attacker->CharacterDataComp ? Attacker->CharacterDataComp->Faction : ECombatFaction::Neutral;
+	const FVector OriginLoc = Origin->GetActorLocation();
+
+	TArray<TPair<float, ACombatCharacter*>> Candidates;
+	for (const TWeakObjectPtr<UCombatTargetableComponent>& Weak : Registry->GetTargets())
+	{
+		const UCombatTargetableComponent* TargetComp = Weak.Get();
+		ACombatCharacter* Candidate = TargetComp ? Cast<ACombatCharacter>(TargetComp->GetOwner()) : nullptr;
+		if (!Candidate || Candidate == Origin || Candidate == Attacker || !Candidate->IsAlive() || !Candidate->CharacterDataComp) continue;
+		if (Candidate->CharacterDataComp->Faction == AttackerFaction) continue;
+		const float DistSq = FVector::DistSquared(OriginLoc, Candidate->GetActorLocation());
+		if (DistSq <= Radius * Radius)
+		{
+			Candidates.Emplace(DistSq, Candidate);
+		}
+	}
+	Candidates.Sort([](const TPair<float, ACombatCharacter*>& A, const TPair<float, ACombatCharacter*>& B) { return A.Key < B.Key; });
+
+	// 还原成减免前的闪电伤害，再按每个连锁目标自己的闪电抗性减免
+	const float OriginResist = GetEffectiveResist(Origin, DamageElementEnum::Lightning);
+	const float RawLightning = LightningDamage / FMath::Max(0.25f, 1.0f - OriginResist / 100.0f);
+
+	int32 Hits = 0;
+	float JumpScale = 1.0f;
+	for (int32 i = 0; i < FMath::Min(Jumps, Candidates.Num()); ++i)
+	{
+		JumpScale *= (1.0f - Decay);
+		if (ApplyExtraDamage(Attacker, Candidates[i].Value, DamageElementEnum::Lightning, RawLightning * JumpScale) > 0)
+		{
+			++Hits;
+		}
+	}
+	return Hits;
 }
 
 FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACombatCharacter* Defencer, const FEffectContext &  EffectContext)
@@ -133,10 +233,12 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
     bool bIsHarmSkill = SkillEffectType > 0;
     bool isPureBuffEffect = !bIsHarmSkill;
     // 技能表：Power[0] = 技能倍率 %（不填按 100%），Power[1] = 技能自带固定伤害
-    Result.SkillMultiplier = SkillVo.Power.Num() > 0 ? FMath::Max(0, SkillVo.Power[0]) / 100.0f : 1.0f;
+    Result.Calc.SkillMultiplier = SkillVo.Power.Num() > 0 ? FMath::Max(0, SkillVo.Power[0]) / 100.0f : 1.0f;
     Result.SkillBaseHarm = SkillVo.Power.Num() > 1 ? SkillVo.Power[1] : 0;
     Result.WeightAfterFadeoff=WeightAfterFadeoff;
     // 设置 基础伤害 与创建buff 等具体逻辑蓝图执行
+    // 是否带装备附加元素伤害：取技能逻辑上的勾选
+    Result.Calc.bUseGearElements = IsValid(EffectContext.SkillLogic) ? EffectContext.SkillLogic->bUseGearElements : true;
     if (Result.Attacker&&IsValid(EffectContext.SkillLogic))
     {
         EffectContext.SkillLogic->CombatResult= Result;
@@ -191,7 +293,7 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
     {
         Result.FinalDamage = FMath::Max(1, FMath::RoundToInt32(Result.FinalDamage * WeightAfterFadeoff));
     }
-    Result.DamageBeforeCommit = Result.FinalDamage;
+    Result.Calc.DamageBeforeCommit = Result.FinalDamage;
 
     // 阶段 V：伤害应用与分流 (Damage Application)
     // 执行：实际扣除 HP；扣血后 FinalDamage 被截到目标剩余血量，等于真实伤害
@@ -225,15 +327,16 @@ void UCombatCalculator::CaptureAttributeSnapshot(FCombatResult& Result,bool bPur
     const ACombatCharacter* Attacker = Result.Attacker;
     const ACombatCharacter* Victim = Result.Victim;
     const int32 EffectType = Result.SkillVo->EffectType;
-    const float Mult = Result.SkillMultiplier;
+    FCombatCalcDetail& C = Result.Calc;
+    const float Mult = C.SkillMultiplier;
 
     // 区域等级：取这次交战中怪物的等级（英雄没有等级）
     const ACombatCharacter* LevelSource = IsHero(Attacker) ? Victim : Attacker;
-    Result.EncounterLevel = (LevelSource && LevelSource->CharacterDataComp) ? FMath::Max(1, LevelSource->CharacterDataComp->Level) : 1;
+    C.EncounterLevel = (LevelSource && LevelSource->CharacterDataComp) ? FMath::Max(1, LevelSource->CharacterDataComp->Level) : 1;
 
     // 1. 物理部分（物理技能才有）：AttackPoint = 减免前物理伤害
     Result.AttackPoint = 0;
-    Result.PhysType = 0;
+    C.PhysType = 0;
     if (Attacker && Attacker->CharacterDataComp && SkillEffectTypeEnum::IsPhysical(EffectType))
     {
         const UCharacterDataComponent* AD = Attacker->CharacterDataComp;
@@ -241,11 +344,15 @@ void UCombatCalculator::CaptureAttributeSnapshot(FCombatResult& Result,bool bPur
         const int32 WeaponMax = FMath::Max(WeaponMin, AD->WeaponDamageMax);
         const int32 AttackMin = FMath::Max(0, AD->GetAttr(AttributeEnum::AttackLow));
         const int32 AttackMax = FMath::Max(AttackMin, AD->GetAttr(AttributeEnum::AttackHigh));
-        const float Base = FMath::RandRange(WeaponMin, WeaponMax) + FMath::RandRange(AttackMin, AttackMax) + Result.SkillBaseHarm;
+        // 开发期默认取平均值，伤害可复现（Project Settings > Game > Combat Test）；关掉后在最小～最大之间随机
+        const bool bAverage = UCombatTestSettings::Get()->bUseAverageDamage;
+        const float WeaponRoll = bAverage ? (WeaponMin + WeaponMax) * 0.5f : static_cast<float>(FMath::RandRange(WeaponMin, WeaponMax));
+        const float AttackRoll = bAverage ? (AttackMin + AttackMax) * 0.5f : static_cast<float>(FMath::RandRange(AttackMin, AttackMax));
+        const float Base = WeaponRoll + AttackRoll + Result.SkillBaseHarm;
 
-        if (EffectType == SkillEffectTypeEnum::PhysicalBlunt) Result.PhysType = static_cast<int32>(EWeaponPhysType::Blunt);
-        else if (EffectType == SkillEffectTypeEnum::PhysicalSharp) Result.PhysType = static_cast<int32>(EWeaponPhysType::Sharp);
-        else Result.PhysType = AD->WeaponPhysType;
+        if (EffectType == SkillEffectTypeEnum::PhysicalBlunt) C.PhysType = static_cast<int32>(EWeaponPhysType::Blunt);
+        else if (EffectType == SkillEffectTypeEnum::PhysicalSharp) C.PhysType = static_cast<int32>(EWeaponPhysType::Sharp);
+        else C.PhysType = AD->WeaponPhysType;
 
         // 物理增伤只有“物理伤害%”一项；钝器/锐器只是武器类型标签，不单独增伤
         const int32 BonusPct = AD->GetAttr(AttributeEnum::PhysicalHarm);
@@ -254,36 +361,35 @@ void UCombatCalculator::CaptureAttributeSnapshot(FCombatResult& Result,bool bPur
     }
 
     // 2. 元素部分：物理技能带上装备的附加元素伤害；元素技能只算本元素（装备附加 + 技能自带）
+    //    技能逻辑取消“计算装备元素伤害”时，不加装备上的附加元素伤害（元素技能只剩技能自带部分）
     const int32 SkillElement = SkillEffectTypeEnum::ToElementIndex(EffectType);
     const bool bPhysicalSkill = SkillEffectTypeEnum::IsPhysical(EffectType);
-    float ElementRaw[DamageElementEnum::Count] = { 0.0f, 0.0f, 0.0f };
     for (int32 E = 0; E < DamageElementEnum::Count; ++E)
     {
         float Flat = 0.0f;
+        const float GearFlat = C.bUseGearElements ? GetAttr(Attacker, ElementAddAttr(E)) : 0.0f;
         if (bPhysicalSkill)
         {
-            Flat = GetAttr(Attacker, ElementAddAttr(E));
+            Flat = GearFlat;
         }
         else if (E == SkillElement)
         {
-            Flat = GetAttr(Attacker, ElementAddAttr(E)) + Result.SkillBaseHarm;
+            Flat = GearFlat + Result.SkillBaseHarm;
         }
         if (Flat > 0.0f)
         {
             // 元素增伤只有“元素伤害%”一项，火、冰、电同时加
             const int32 BonusPct = GetAttr(Attacker, AttributeEnum::ElementHarm);
-            ElementRaw[E] = Flat * Mult * FMath::Max(0.0f, 1.0f + BonusPct / 100.0f);
+            C.ElementRaw[E] = Flat * Mult * FMath::Max(0.0f, 1.0f + BonusPct / 100.0f);
         }
     }
-    Result.FireRaw = ElementRaw[DamageElementEnum::Fire];
-    Result.IceRaw = ElementRaw[DamageElementEnum::Ice];
-    Result.LightningRaw = ElementRaw[DamageElementEnum::Lightning];
 
     // 3. 受击方：护甲（DefencePoint）与三抗
     Result.DefencePoint = GetAttr(Victim, AttributeEnum::Defence);
-    Result.FireResist = GetEffectiveResist(Victim, DamageElementEnum::Fire);
-    Result.IceResist = GetEffectiveResist(Victim, DamageElementEnum::Ice);
-    Result.LightningResist = GetEffectiveResist(Victim, DamageElementEnum::Lightning);
+    for (int32 E = 0; E < DamageElementEnum::Count; ++E)
+    {
+        C.ElementResist[E] = GetEffectiveResist(Victim, E);
+    }
 }
 
 void UCombatCalculator::PreDamageProcess(FCombatResult& Result)
@@ -321,17 +427,18 @@ void  UCombatCalculator::EvaluateCoreFormula( FCombatResult& Result)
 
     // 物理：护甲 ÷（护甲 + K），K = 4 + 7 × 区域等级
     const float Armor = FMath::Max(0, Result.DefencePoint);
-    const float ArmorReduction = Armor / (Armor + GetArmorK(Result.EncounterLevel));
-    Result.PhysicalDamage = FMath::Max(0, Result.AttackPoint) * (1.0f - ArmorReduction);
+    FCombatCalcDetail& C = Result.Calc;
+    const float ArmorReduction = Armor / (Armor + GetArmorK(C.EncounterLevel));
+    C.PhysicalDamage = FMath::Max(0, Result.AttackPoint) * (1.0f - ArmorReduction);
+    C.DamageValue = C.PhysicalDamage;
 
-    // 元素：×（1 − 抗性/100），抗性最多算 75%（预处理阶段可能被修改，这里再限制一次）
-    auto ResistScale = [](float Resist) { return 1.0f - FMath::Clamp(Resist, -100.0f, 75.0f) / 100.0f; };
-    Result.FireDamage = FMath::Max(0.0f, Result.FireRaw) * ResistScale(Result.FireResist);
-    Result.IceDamage = FMath::Max(0.0f, Result.IceRaw) * ResistScale(Result.IceResist);
-    Result.LightningDamage = FMath::Max(0.0f, Result.LightningRaw) * ResistScale(Result.LightningResist);
-
-    Result.DamageValue = Result.PhysicalDamage + Result.FireDamage + Result.IceDamage + Result.LightningDamage;
-    Result.Damage = Result.FinalDamage = Result.DamageValue > 0.0f ? FMath::Max(1, FMath::RoundToInt32(Result.DamageValue)) : 0;
+    // 元素：×（1 − 抗性/100），抗性最多算 75%
+    for (int32 E = 0; E < DamageElementEnum::Count; ++E)
+    {
+        C.ElementDamage[E] = FMath::Max(0.0f, C.ElementRaw[E]) * (1.0f - FMath::Clamp(C.ElementResist[E], -100.0f, 75.0f) / 100.0f);
+        C.DamageValue += C.ElementDamage[E];
+    }
+    Result.Damage = Result.FinalDamage = C.DamageValue > 0.0f ? FMath::Max(1, FMath::RoundToInt32(C.DamageValue)) : 0;
 }
 
 void UCombatCalculator::AdjustFinalDamage(FCombatResult& Result)
@@ -340,14 +447,14 @@ void UCombatCalculator::AdjustFinalDamage(FCombatResult& Result)
     if (Result.bIsDeathBlow)  //斩杀 结果固定不需要修正
     {
         Result.Damage=Result.FinalDamage=Result.Victim->CharacterDataComp->GetCurrentHP();
-        Result.DamageValue = Result.FinalDamage;
+        Result.Calc.DamageValue = Result.FinalDamage;
         return;
     }
 
     // 兼容只设置了 FinalDamage 的调用（例如测试或蓝图直接构造的结果）
-    if (Result.DamageValue <= 0.0f && Result.FinalDamage > 0)
+    if (Result.Calc.DamageValue <= 0.0f && Result.FinalDamage > 0)
     {
-        Result.DamageValue = Result.FinalDamage;
+        Result.Calc.DamageValue = Result.FinalDamage;
     }
 
     float Multiplier = 1.0f;
@@ -358,15 +465,12 @@ void UCombatCalculator::AdjustFinalDamage(FCombatResult& Result)
         Multiplier *= 1.5f + GetAttr(Result.Attacker, AttributeEnum::CriticalDamage) / 100.0f;
     }
 
-    // 2. 输出倍率：英雄体力区倍率（疲劳约七成 / 普通 100% / 活力额外奖励）× 中毒倍率，两者乘积不低于 0.5
+    // 2. 输出倍率：英雄体力区倍率（疲劳约七成 / 普通 100% / 活力额外奖励），不低于 0.5。
+    //    中毒的输出降低由中毒 Buff 蓝图在 AdjustFinalDamage 钩子里处理（攻击方身上的 Buff 也会走这个钩子）。
     float Output = 1.0f;
     if (const AHeroCharacter* HeroAttacker = Cast<AHeroCharacter>(Result.Attacker))
     {
         Output *= HeroAttacker->GetCurrentAttackDamageMultiplier();
-    }
-    if (Result.Attacker && Result.Attacker->StatusComp)
-    {
-        Output *= Result.Attacker->StatusComp->GetOutputMultiplier();
     }
     if (Output < 1.0f)
     {
@@ -380,8 +484,8 @@ void UCombatCalculator::AdjustFinalDamage(FCombatResult& Result)
         Multiplier *= 0.25f;
     }
 
-    Result.DamageValue *= Multiplier;
-    Result.FinalDamage = Result.DamageValue > 0.0f ? FMath::Max(1, FMath::RoundToInt32(Result.DamageValue)) : 0;
+    Result.Calc.DamageValue *= Multiplier;
+    Result.FinalDamage = Result.Calc.DamageValue > 0.0f ? FMath::Max(1, FMath::RoundToInt32(Result.Calc.DamageValue)) : 0;
 }
 
 void UCombatCalculator::CommitActualDamage( FCombatResult& Result)
@@ -397,7 +501,8 @@ void UCombatCalculator::PostDamageProcess( FCombatResult& Result, bool bVictimAl
     using namespace CombatCalcInternal;
     ACombatCharacter* Attacker = Result.Attacker;
     ACombatCharacter* Victim = Result.Victim;
-    if (!IsValid(Attacker) || !IsValid(Victim) || Victim == Attacker || Result.bIsMiss || Result.bIsExtraDamage) return;
+
+    if (!IsValid(Attacker) || !IsValid(Victim) || Victim == Attacker || Result.bIsMiss || Result.Calc.bIsExtraDamage) return;
     if (!bVictimAliveBeforeHit || Result.FinalDamage <= 0) return;
 
     // 1. 英雄普通攻击有效命中存活目标时积累怒气（附加伤害不产怒气）
@@ -423,34 +528,8 @@ void UCombatCalculator::PostDamageProcess( FCombatResult& Result, bool bVictimAl
         GrantKillRewards(Attacker);
     }
 
-    // 3. 元素状态：按各部分在核心公式里的占比，把扣血前的最终伤害分给火、冰、电
-    const float CoreTotal = Result.PhysicalDamage + Result.FireDamage + Result.IceDamage + Result.LightningDamage;
-    if (CoreTotal > 0.0f)
-    {
-        const float Scale = Result.DamageBeforeCommit / CoreTotal;
-        if (Victim->IsAlive() && Victim->StatusComp)
-        {
-            if (Result.FireDamage > 0.0f)
-            {
-                Victim->StatusComp->ApplyBurn(Attacker, Result.FireDamage * Scale);
-            }
-            if (Result.IceDamage > 0.0f)
-            {
-                Victim->StatusComp->ApplyChill();
-            }
-        }
-        if (Result.LightningDamage > 0.0f)
-        {
-            TriggerLightningChain(Attacker, Victim, Result.LightningDamage * Scale);
-        }
-    }
-
-    // 4. 中毒：攻击方“命中施毒几率%”（主要是怪物）
-    const int32 PoisonChance = GetAttr(Attacker, AttributeEnum::PoisonOnHit);
-    if (PoisonChance > 0 && Victim->IsAlive() && Victim->StatusComp && (FMath::FRand() * 100.f) < PoisonChance)
-    {
-        Victim->StatusComp->ApplyPoison();
-    }
+    // 3. 元素状态判定（只算是否触发、持续时间、Buff 值；加 Buff 交给技能逻辑蓝图）
+    EvaluateElementTriggers(Result, Victim->IsAlive());
 }
 
 int32 UCombatCalculator::ApplyExtraDamage(ACombatCharacter* Attacker, ACombatCharacter* Victim, int32 Element, float RawDamage)
@@ -467,10 +546,10 @@ int32 UCombatCalculator::ApplyExtraDamage(ACombatCharacter* Attacker, ACombatCha
     FCombatResult Extra;
     Extra.Attacker = IsValid(Attacker) ? Attacker : nullptr;
     Extra.Victim = Victim;
-    Extra.bIsExtraDamage = true;
-    Extra.DamageValue = Damage;
+    Extra.Calc.bIsExtraDamage = true;
+    Extra.Calc.DamageValue = Damage;
     Extra.Damage = Extra.FinalDamage = FMath::Max(1, FMath::RoundToInt32(Damage));
-    Extra.DamageBeforeCommit = Extra.FinalDamage;
+    Extra.Calc.DamageBeforeCommit = Extra.FinalDamage;
     CommitActualDamage(Extra);
 
     // 附加伤害打死目标也算击杀（击杀回血），但不回命中血、不产怒气、不再触发状态

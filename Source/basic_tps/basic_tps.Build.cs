@@ -14,7 +14,8 @@ public class basic_tps : ModuleRules
 			"UMG",
 			"Slate",
 			"SlateCore",
-			"ItemSystem" });
+			"ItemSystem",
+			"DeveloperSettings" });
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "AIModule" });
 

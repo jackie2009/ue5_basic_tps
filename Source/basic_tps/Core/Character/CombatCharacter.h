@@ -8,7 +8,6 @@
 
 class ACombatCharacter;
 class UBuffComponent;
-class UCombatStatusComponent;
 class UStaticMesh;
 class USkillComponent;
 class UCombatComponent;
@@ -75,10 +74,6 @@ public:
 
 	UPROPERTY( BlueprintReadOnly, Category = "Combat")
 	TObjectPtr<UBuffComponent> BuffComp = nullptr;
-
-	/** 元素状态与毒：灼烧、冰缓/冻结、中毒 */
-	UPROPERTY( BlueprintReadOnly, Category = "Combat")
-	TObjectPtr<UCombatStatusComponent> StatusComp = nullptr;
 	
 	UFUNCTION(BlueprintCallable, Category = "Combat")
 	bool IsAlive() const;

@@ -12,7 +12,10 @@ UCharacterDataComponent::UCharacterDataComponent()
 	PrimaryComponentTick.bCanEverTick = false;
 	FMemory::Memzero(Attributes, sizeof(Attributes));
 	FMemory::Memzero(BaseAttributes, sizeof(BaseAttributes));
+	// 未初始化前的占位血量 1。同时记进 BaseAttributes，第一次 ApplyBaseAttributes 按差值写入时会被替换掉，
+	// 否则所有角色的最大生命都会多 1（例如表里 999 显示成 1000）
 	Attributes[AttributeEnum::HP]=1;
+	BaseAttributes[AttributeEnum::HP]=1;
 	SetCurrentHP(Attributes[AttributeEnum::HP]);
  
 }

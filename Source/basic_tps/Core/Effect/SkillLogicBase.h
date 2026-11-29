@@ -57,6 +57,18 @@ public:
 	//以下函数 不能在 start里调用 这时候还没 CombatResult
 	UFUNCTION(BlueprintCallable)
 	void SetSkillBaseHarm(int32 attackPoint);
+
+	/** 元素状态判定结果（在 PostDamageProcess 里读）：触发了返回 true，并给出持续时间与 Buff 的值 */
+	UFUNCTION(BlueprintPure, meta = (DisplayName = "元素状态判定"))
+	bool GetElementProc(EElementProc Type, float& Duration, float& Value) const { return CombatResult.GetElementProc(Type, Duration, Value); }
+
+	/**
+	 * 伤害计算时是否带上攻击方装备的附加火焰 / 冰霜 / 闪电伤害。
+	 * 用武器打的技能保持勾选；盾击、盾牌冲锋这类不是用武器打的技能取消勾选。
+	 * 元素技能（EffectType 2～4）取消勾选时，只算技能自带的元素伤害。元素伤害% 不受影响。
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damage", meta = (DisplayName = "计算装备元素伤害"))
+	bool bUseGearElements = true;
 	void Init(ACombatCharacter* InOwner, USkillComponent* InSkillComp,FEffectContext InInitEffectContext);
  
 

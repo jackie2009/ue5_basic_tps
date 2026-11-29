@@ -14,7 +14,6 @@
 #include "basic_tps/Core/TableData/SkillBaseVo.h"
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 #include "Engine/DataTable.h"
-#include "basic_tps/Core/Character/CombatStatusComponent.h"
 #include "basic_tps/Core/Data/CombatTypes.h"
 #include "Equipment/EquipmentComponent.h"
 #include "GameFramework/Controller.h"
@@ -839,12 +838,8 @@ int32 AHeroCharacter::GetAdjustedDodgeStaminaCost() const
 
 float AHeroCharacter::GetEffectiveStaminaRegenRate() const
 {
-	float Rate = StaminaRegenRate * FMath::Max(0.0f, 1.0f + GetHeroAttr(AttributeEnum::StaminaRegenPercent) / 100.0f);
-	if (IsValid(StatusComp))
-	{
-		Rate *= StatusComp->GetStaminaRegenMultiplier();
-	}
-	return Rate;
+	// 中毒等 Buff 对体力恢复的影响通过“体力恢复速度%”属性体现（Buff 蓝图的 ApplyAttributesModify）
+	return StaminaRegenRate * FMath::Max(0.0f, 1.0f + GetHeroAttr(AttributeEnum::StaminaRegenPercent) / 100.0f);
 }
 
 void AHeroCharacter::RefreshEquipmentAttributes()

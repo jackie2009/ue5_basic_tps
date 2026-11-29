@@ -13,6 +13,7 @@ class FLootPickupInputProcessor;
  * 2. 提供控制台命令：
  *    - Loot.SpawnHere <ProfileId> [Level=35] [MF=0] [BaseGold=1000] 方便 PIE 随时测试爆装表现。
  *    - prop <BaseID> [Quality] [Count=1] GM 直接发指定道具到玩家背包。
+ *    - prop.elem ... GM 发一把附加大量元素伤害的武器，测试元素状态触发。
  */
 UCLASS()
 class BASIC_TPS_API ULootWorldSubsystem : public UWorldSubsystem
@@ -37,10 +38,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Loot|GM")
 	bool GiveItemToPlayerBag(int32 BaseID, int32 TargetQuality = -1, int32 Count = 1);
 
+	/** GM 发放一把附加元素伤害的武器（没有随机词缀，只带指定的附加火焰 / 冰霜 / 闪电伤害点数） */
+	UFUNCTION(BlueprintCallable, Category = "Loot|GM")
+	bool GiveElementWeaponToPlayerBag(int32 Fire, int32 Ice, int32 Lightning, int32 BaseID = 201);
+
 	/** 供输入预处理调用 */
 	bool HandleKeyDown(const FKey& Key, bool bIsRepeat);
 
 private:
+	/** 玩家背包：先找玩家控制器上的（没有就创建），再找 Pawn 上的 */
+	class UInventoryGridComponent* FindOrCreatePlayerBag() const;
+
 	void RegisterConsoleCommands();
 	void UnregisterConsoleCommands();
 	void SpawnTestLootAtPlayer(FName ProfileId, int32 MonsterLevel, float MagicFind, int32 BaseGold);

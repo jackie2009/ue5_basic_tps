@@ -160,6 +160,42 @@ enum class ESkillTargetType : uint8
 	Enemy = 2
 };
 
+/**
+ * 元素状态（C++ 只判定，蓝图按结果加 Buff）。值的含义：
+ * 灼烧 = 每次扣血；冰缓 = 限速比例（1.0 = 冻结）；闪电连锁 = 这一下的闪电伤害（传给 TriggerLightningChain）；中毒 = 输出降低 %
+ */
+UENUM(BlueprintType)
+enum class EElementProc : uint8
+{
+	Burn	UMETA(DisplayName = "灼烧"),
+	Chill	UMETA(DisplayName = "冰缓"),
+	Chain	UMETA(DisplayName = "闪电连锁"),
+	Poison	UMETA(DisplayName = "中毒"),
+	Count	UMETA(Hidden)
+};
+
+/** 伤害流水线的中间值：只在 C++ 里用，不进蓝图 */
+struct FCombatCalcDetail
+{
+	static constexpr int32 ProcCount = static_cast<int32>(EElementProc::Count);
+
+	float SkillMultiplier = 1.0f;					// 技能倍率（技能表 Power[0] / 100）
+	int32 EncounterLevel = 1;						// 算护甲 K 用的区域等级
+	int32 PhysType = 0;								// EWeaponPhysType
+	bool bUseGearElements = true;					// 是否带装备附加元素伤害（取技能逻辑的勾选）
+	float ElementRaw[DamageElementEnum::Count] = {};		// 减免前元素伤害
+	float ElementResist[DamageElementEnum::Count] = {};	// 受击方有效抗性
+	float PhysicalDamage = 0.0f;					// 减免后物理伤害
+	float ElementDamage[DamageElementEnum::Count] = {};	// 减免后元素伤害
+	float DamageValue = 0.0f;						// 浮点伤害，写回 FinalDamage 时取整
+	int32 DamageBeforeCommit = 0;					// 扣血前的最终伤害
+	bool bIsExtraDamage = false;					// 附加伤害（连锁、灼烧）不产怒气、不回血、不再触发状态
+
+	bool bProc[ProcCount] = {};
+	float ProcDuration[ProcCount] = {};
+	float ProcValue[ProcCount] = {};
+};
+
 USTRUCT(BlueprintType)
 struct FCombatResult
 {
@@ -212,62 +248,17 @@ struct FCombatResult
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	int32 FinalDamage = 0; // 经过buff修改后的伤害；扣血后被截到目标剩余血量，等于真实伤害
 
-	// ==================== 分类型伤害（《04_战斗属性与伤害公式》第六节） ====================
-	// 物理部分沿用 AttackPoint（减免前物理伤害）与 DefencePoint（护甲），预处理阶段可直接修改（例如忽视防御）。
+	/** 流水线中间值（C++ 用） */
+	FCombatCalcDetail Calc;
 
-	/** 本次物理伤害的子类型（EWeaponPhysType：0 无，1 钝器，2 锐器） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 PhysType = 0;
-
-	/** 减免前的火焰 / 冰霜 / 闪电伤害 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float FireRaw = 0.0f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float IceRaw = 0.0f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float LightningRaw = 0.0f;
-
-	/** 受击方的有效抗性（已加全元素抗性，已封顶 75%） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float FireResist = 0.0f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float IceResist = 0.0f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float LightningResist = 0.0f;
-
-	/** 计算护甲 K 用的区域等级（取这次交战中怪物的等级） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 EncounterLevel = 1;
-
-	/** 技能倍率（技能表 Power[0] / 100） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float SkillMultiplier = 1.0f;
-
-	/** 核心公式算出的减免后各部分伤害 */
-	UPROPERTY(BlueprintReadOnly)
-	float PhysicalDamage = 0.0f;
-	UPROPERTY(BlueprintReadOnly)
-	float FireDamage = 0.0f;
-	UPROPERTY(BlueprintReadOnly)
-	float IceDamage = 0.0f;
-	UPROPERTY(BlueprintReadOnly)
-	float LightningDamage = 0.0f;
-
-	/** 浮点伤害，贯穿核心公式与结果修正，只在写回 FinalDamage 时取整 */
-	UPROPERTY(BlueprintReadOnly)
-	float DamageValue = 0.0f;
-
-	/** 扣血前的最终伤害（未截到剩余血量），用于按比例计算灼烧、连锁 */
-	UPROPERTY(BlueprintReadOnly)
-	int32 DamageBeforeCommit = 0;
-
-	/** 附加伤害（闪电连锁、灼烧）：不产怒气、不回血、不再触发状态 */
-	UPROPERTY(BlueprintReadOnly)
-	bool bIsExtraDamage = false;
-
-	float GetElementRaw(int32 Element) const { return Element == DamageElementEnum::Fire ? FireRaw : (Element == DamageElementEnum::Ice ? IceRaw : LightningRaw); }
-	float GetElementDamage(int32 Element) const { return Element == DamageElementEnum::Fire ? FireDamage : (Element == DamageElementEnum::Ice ? IceDamage : LightningDamage); }
-	 
+	bool GetElementProc(EElementProc Type, float& OutDuration, float& OutValue) const
+	{
+		const int32 i = static_cast<int32>(Type);
+		if (i < 0 || i >= FCombatCalcDetail::ProcCount || !Calc.bProc[i]) { OutDuration = OutValue = 0.0f; return false; }
+		OutDuration = Calc.ProcDuration[i];
+		OutValue = Calc.ProcValue[i];
+		return true;
+	}
 };
  
 

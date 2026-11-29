@@ -12,7 +12,6 @@
 #include "Equipment/EquipmentComponent.h"
 #include "Stats/EquipmentStatsLibrary.h"
 #include "basic_tps/Core/Character/CombatCharacter.h"
-#include "basic_tps/Core/Character/CombatStatusComponent.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/Data/CombatTypes.h"
@@ -20,6 +19,7 @@
 #include "basic_tps/Core/Effect/FVfxSpawnConfig.h"
 #include "basic_tps/Core/TableData/SkillBaseVo.h"
 #include "basic_tps/Core/Utils/CombatCalculator.h"
+#include "basic_tps/Core/Utils/CombatElementSettings.h"
 
 namespace CombatAttributeTests
 {
@@ -71,10 +71,6 @@ struct FCombatTestScene
 		D->WeaponPhysType = 0;
 		D->Level = 1;
 		D->bIsBoss = false;
-		if (C->StatusComp)
-		{
-			C->StatusComp->ClearAllStatus();
-		}
 	}
 
 	AHeroCharacter* SpawnHero()
@@ -157,11 +153,11 @@ bool FCombatDamageFormulaByType::RunTest(const FString& Parameters)
 	SetAttr(Hero, AttributeEnum::AttackLow, 50);
 	SetAttr(Hero, AttributeEnum::AttackHigh, 50);
 	SetAttr(Enemy, AttributeEnum::Defence, 20);
-	TestEqual(TEXT("Physical vs armor at area level 1"), Hit(Hero, Enemy, Physical, { 100, 0 }).DamageBeforeCommit, 18);
+	TestEqual(TEXT("Physical vs armor at area level 1"), Hit(Hero, Enemy, Physical, { 100, 0 }).Calc.DamageBeforeCommit, 18);
 
 	// 2. K 随区域等级增长：怪物 10 级 → K = 74，50 ×（1 − 20/94）= 39.4 → 39
 	Enemy->CharacterDataComp->Level = 10;
-	TestEqual(TEXT("Armor K uses monster level"), Hit(Hero, Enemy, Physical, { 100, 0 }).DamageBeforeCommit, 39);
+	TestEqual(TEXT("Armor K uses monster level"), Hit(Hero, Enemy, Physical, { 100, 0 }).Calc.DamageBeforeCommit, 39);
 	Enemy->CharacterDataComp->Level = 1;
 	SetAttr(Enemy, AttributeEnum::Defence, 0);
 
@@ -170,18 +166,18 @@ bool FCombatDamageFormulaByType::RunTest(const FString& Parameters)
 	SetAttr(Hero, AttributeEnum::PhysicalHarm, 36);
 	SetAttr(Hero, AttributeEnum::BluntHarm, 100);
 	SetAttr(Hero, AttributeEnum::SharpHarm, 100);
-	TestEqual(TEXT("Physical% applies, blunt% is retired"), Hit(Hero, Enemy, Physical, { 100, 0 }).DamageBeforeCommit, 68);
-	TestEqual(TEXT("PhysicalSharp skill uses the same Physical%"), Hit(Hero, Enemy, PhysicalSharp, { 100, 0 }).DamageBeforeCommit, 68);
+	TestEqual(TEXT("Physical% applies, blunt% is retired"), Hit(Hero, Enemy, Physical, { 100, 0 }).Calc.DamageBeforeCommit, 68);
+	TestEqual(TEXT("PhysicalSharp skill uses the same Physical%"), Hit(Hero, Enemy, PhysicalSharp, { 100, 0 }).Calc.DamageBeforeCommit, 68);
 	SetAttr(Hero, AttributeEnum::BluntHarm, 0);
 	SetAttr(Hero, AttributeEnum::PhysicalHarm, 0);
 	SetAttr(Hero, AttributeEnum::SharpHarm, 0);
 
 	// 4. 技能倍率与技能固定伤害：（50 + 10）× 150% = 90
-	TestEqual(TEXT("Skill multiplier and flat damage"), Hit(Hero, Enemy, Physical, { 150, 10 }).DamageBeforeCommit, 90);
+	TestEqual(TEXT("Skill multiplier and flat damage"), Hit(Hero, Enemy, Physical, { 150, 10 }).Calc.DamageBeforeCommit, 90);
 
 	// 5. 武器伤害（已含武器伤害强化）+ 攻击力
 	Hero->CharacterDataComp->WeaponDamageMin = Hero->CharacterDataComp->WeaponDamageMax = 30;
-	TestEqual(TEXT("Weapon damage + attack power"), Hit(Hero, Enemy, Physical, { 100, 0 }).DamageBeforeCommit, 80);
+	TestEqual(TEXT("Weapon damage + attack power"), Hit(Hero, Enemy, Physical, { 100, 0 }).Calc.DamageBeforeCommit, 80);
 	Hero->CharacterDataComp->WeaponDamageMin = Hero->CharacterDataComp->WeaponDamageMax = 0;
 
 	// 6. 元素技能：（附加火焰 20 + 技能 100）×（1 + 元素 20%）= 144（火焰伤害%已停用，不生效）；抗性 90 封顶 75% → 36
@@ -191,16 +187,16 @@ bool FCombatDamageFormulaByType::RunTest(const FString& Parameters)
 	SetAttr(Enemy, AttributeEnum::FireDefence, 90);
 	FCombatResult FireRes = Hit(Hero, Enemy, Fire, { 100, 100 });
 	TestEqual(TEXT("Fire skill ignores attack power"), FireRes.AttackPoint, 0);
-	TestEqual(TEXT("Fire resist capped at 75%"), FireRes.DamageBeforeCommit, 36);
+	TestEqual(TEXT("Fire resist capped at 75%"), FireRes.Calc.DamageBeforeCommit, 36);
 	// 全元素抗性与单项抗性相加：30 + 20 = 50% → 72
 	SetAttr(Enemy, AttributeEnum::FireDefence, 30);
 	SetAttr(Enemy, AttributeEnum::AllResist, 20);
-	TestEqual(TEXT("All resist adds to fire resist"), Hit(Hero, Enemy, Fire, { 100, 100 }).DamageBeforeCommit, 72);
+	TestEqual(TEXT("All resist adds to fire resist"), Hit(Hero, Enemy, Fire, { 100, 100 }).Calc.DamageBeforeCommit, 72);
 	// 护甲不减元素伤害
 	SetAttr(Enemy, AttributeEnum::FireDefence, 0);
 	SetAttr(Enemy, AttributeEnum::AllResist, 0);
 	SetAttr(Enemy, AttributeEnum::Defence, 1000);
-	TestEqual(TEXT("Armor does not reduce elemental damage"), Hit(Hero, Enemy, Fire, { 100, 100 }).DamageBeforeCommit, 144);
+	TestEqual(TEXT("Armor does not reduce elemental damage"), Hit(Hero, Enemy, Fire, { 100, 100 }).Calc.DamageBeforeCommit, 144);
 	SetAttr(Enemy, AttributeEnum::Defence, 0);
 	Scene.ResetAttrs(Enemy, 1000);
 
@@ -209,7 +205,7 @@ bool FCombatDamageFormulaByType::RunTest(const FString& Parameters)
 	SetAttr(Hero, AttributeEnum::AttackLow, 50);
 	SetAttr(Hero, AttributeEnum::AttackHigh, 50);
 	SetAttr(Hero, AttributeEnum::ElementIce, 10);
-	TestEqual(TEXT("Physical skill adds gear elemental damage"), Hit(Hero, Enemy, Physical, { 100, 0 }).DamageBeforeCommit, 60);
+	TestEqual(TEXT("Physical skill adds gear elemental damage"), Hit(Hero, Enemy, Physical, { 100, 0 }).Calc.DamageBeforeCommit, 60);
 	SetAttr(Hero, AttributeEnum::ElementIce, 0);
 	Scene.ResetAttrs(Enemy, 1000);
 
@@ -218,7 +214,7 @@ bool FCombatDamageFormulaByType::RunTest(const FString& Parameters)
 	SetAttr(Hero, AttributeEnum::CriticalDamage, 50);
 	FCombatResult CritRes = Hit(Hero, Enemy, Physical, { 100, 0 });
 	TestTrue(TEXT("100% crit chance always crits"), CritRes.bIsCritical);
-	TestEqual(TEXT("Crit multiplier = 1.5 + CritDamage%"), CritRes.DamageBeforeCommit, 100);
+	TestEqual(TEXT("Crit multiplier = 1.5 + CritDamage%"), CritRes.Calc.DamageBeforeCommit, 100);
 	SetAttr(Hero, AttributeEnum::Critical, 0);
 	SetAttr(Hero, AttributeEnum::CriticalDamage, 0);
 
@@ -226,26 +222,17 @@ bool FCombatDamageFormulaByType::RunTest(const FString& Parameters)
 	SetAttr(Enemy, AttributeEnum::Block, 100);
 	FCombatResult NoBlock = Hit(Hero, Enemy, Physical, { 100, 0 });
 	TestFalse(TEXT("Monster never blocks hero attacks"), NoBlock.bIsBlock);
-	TestEqual(TEXT("Unblocked hero attack"), NoBlock.DamageBeforeCommit, 50);
+	TestEqual(TEXT("Unblocked hero attack"), NoBlock.Calc.DamageBeforeCommit, 50);
 	SetAttr(Enemy, AttributeEnum::Block, 0);
 	SetAttr(Enemy, AttributeEnum::AttackLow, 40);
 	SetAttr(Enemy, AttributeEnum::AttackHigh, 40);
 	SetAttr(Hero, AttributeEnum::Block, 100);
 	FCombatResult Blocked = Hit(Enemy, Hero, Physical, { 100, 0 });
 	TestTrue(TEXT("Hero blocks with 100% block chance"), Blocked.bIsBlock);
-	TestEqual(TEXT("Block reduces damage to 25%"), Blocked.DamageBeforeCommit, 10);
+	TestEqual(TEXT("Block reduces damage to 25%"), Blocked.Calc.DamageBeforeCommit, 10);
 	SetAttr(Hero, AttributeEnum::Block, 0);
 
-	// 10. 中毒：输出 × 0.8；与疲劳相乘后不低于 0.5
-	Hero->StatusComp->ApplyPoison();
-	TestTrue(TEXT("Hero is poisoned"), Hero->StatusComp->IsPoisoned());
-	TestEqual(TEXT("Poison reduces output to 80%"), Hit(Hero, Enemy, Physical, { 100, 0 }).DamageBeforeCommit, 40);
-	Hero->FatiguedAttackDamageMultiplier = 0.5f;
-	Hero->CharacterDataComp->SetCurrentMP(30); // 疲劳区
-	TestEqual(TEXT("Fatigue x poison floors at 0.5"), Hit(Hero, Enemy, Physical, { 100, 0 }).DamageBeforeCommit, 25);
-	Hero->FatiguedAttackDamageMultiplier = 0.7f;
-	Hero->CharacterDataComp->SetCurrentMP(Hero->GetNormalStaminaCap());
-	Hero->StatusComp->ClearAllStatus();
+	// 10. 中毒的输出降低由中毒 Buff 蓝图处理，C++ 公式里不再有中毒倍率
 
 	// 11. 命中回血、击杀回血
 	SetAttr(Hero, AttributeEnum::LifeOnHit, 7);
@@ -270,60 +257,110 @@ bool FCombatElementStatusAndChain::RunTest(const FString& Parameters)
 	FCombatTestScene Scene(false);
 	AHeroCharacter* Hero = Scene.SpawnHero();
 
-	// 1. 灼烧：3 秒内额外造成这次火焰伤害的 50%
-	ACombatCharacter* BurnTarget = Scene.SpawnEnemy(FVector(200, 0, 0), 1000);
-	Hit(Hero, BurnTarget, Fire, { 100, 100 });
-	TestEqual(TEXT("Fire hit deals 100"), BurnTarget->CharacterDataComp->GetCurrentHP(), 900);
-	TestTrue(TEXT("Fire hit applies burn"), BurnTarget->StatusComp->IsBurning());
-	Scene.Advance(3.3f);
-	const int32 BurnDealt = 900 - BurnTarget->CharacterDataComp->GetCurrentHP();
-	TestTrue(TEXT("Burn deals ~50% of the fire damage over 3s"), BurnDealt >= 45 && BurnDealt <= 50);
-	TestFalse(TEXT("Burn expired"), BurnTarget->StatusComp->IsBurning());
+	// C++ 只做判定：是否触发、持续时间、Buff 的值；不施加任何状态。测试时把规则设成固定值，结束后还原。
+	UCombatElementSettings* Cfg = GetMutableDefault<UCombatElementSettings>();
+	// UObject 不能拷贝，逐项记下原值
+	const TArray<float> SavedFloats = { Cfg->BurnChance, Cfg->BurnDamagePercent, Cfg->BurnDuration, Cfg->BurnTickInterval, Cfg->ChillChance, Cfg->ChillSlow, Cfg->ChillDuration, Cfg->FreezeHpPercent, Cfg->FreezeDuration, Cfg->ChainChance, Cfg->PoisonDuration };
+	const int32 SavedPoisonReduce = Cfg->PoisonOutputReduce;
+	Cfg->BurnChance = Cfg->ChillChance = Cfg->ChainChance = 100.0f;
+	Cfg->BurnDamagePercent = 50.0f;
+	Cfg->BurnDuration = 3.0f;
+	Cfg->BurnTickInterval = 1.0f;
+	Cfg->ChillSlow = 0.3f;
+	Cfg->ChillDuration = 3.0f;
+	Cfg->FreezeHpPercent = 15.0f;
+	Cfg->FreezeDuration = 1.5f;
+	Cfg->PoisonDuration = 5.0f;
+	Cfg->PoisonOutputReduce = 20;
 
-	// 2. 冰缓叠 3 次冻结；Boss 只减速不冻结
+	auto On = [](const FCombatResult& R, EElementProc T) { float D, V; return R.GetElementProc(T, D, V); };
+	auto Dur = [](const FCombatResult& R, EElementProc T) { float D, V; R.GetElementProc(T, D, V); return D; };
+	auto Val = [](const FCombatResult& R, EElementProc T) { float D, V; R.GetElementProc(T, D, V); return V; };
+	const EElementProc BurnP = EElementProc::Burn, ChillP = EElementProc::Chill, ChainP = EElementProc::Chain, PoisonP = EElementProc::Poison;
+
+	// 1. 火焰 → 灼烧：总灼烧 = 100 × 50% = 50，3 秒每秒一次 → 每次 17；C++ 不会自己扣灼烧血
+	ACombatCharacter* BurnTarget = Scene.SpawnEnemy(FVector(200, 0, 0), 1000);
+	FCombatResult FireHit = Hit(Hero, BurnTarget, Fire, { 100, 100 });
+	TestEqual(TEXT("Fire hit deals 100"), BurnTarget->CharacterDataComp->GetCurrentHP(), 900);
+	TestTrue(TEXT("Burn triggered"), On(FireHit, BurnP));
+	TestTrue(TEXT("Burn duration 3s"), FMath::IsNearlyEqual(Dur(FireHit, BurnP), 3.0f, 1e-3f));
+	TestTrue(TEXT("Burn damage per tick"), FMath::IsNearlyEqual(Val(FireHit, BurnP), 17.0f, 1e-3f));
+	TestFalse(TEXT("Fire hit does not chill"), On(FireHit, ChillP));
+	Scene.Advance(3.3f);
+	TestEqual(TEXT("C++ does not apply burn by itself"), BurnTarget->CharacterDataComp->GetCurrentHP(), 900);
+
+	// 状态抵抗 50% → 持续时间减半，总伤害不变 → 每次 33
+	SetAttr(BurnTarget, AttributeEnum::StatusResist, 50);
+	FCombatResult Resisted = Hit(Hero, BurnTarget, Fire, { 100, 100 });
+	TestTrue(TEXT("Status resist shortens burn"), FMath::IsNearlyEqual(Dur(Resisted, BurnP), 1.5f, 1e-3f));
+	TestTrue(TEXT("Shorter burn hits harder per tick"), FMath::IsNearlyEqual(Val(Resisted, BurnP), 33.0f, 1e-3f));
+	SetAttr(BurnTarget, AttributeEnum::StatusResist, 0);
+
+	// 几率 0 → 不触发
+	Cfg->BurnChance = 0.0f;
+	TestFalse(TEXT("0% chance never burns"), On(Hit(Hero, BurnTarget, Fire, { 100, 100 }), BurnP));
+	Cfg->BurnChance = 100.0f;
+
+	// 2. 冰霜 → 冰缓 0.3 / 3 秒；一下打掉 15% 最大生命 → 冻结 1.0 / 1.5 秒；Boss 不冻结
 	ACombatCharacter* IceTarget = Scene.SpawnEnemy(FVector(200, 300, 0), 1000);
-	Hit(Hero, IceTarget, Ice, { 100, 10 });
-	TestTrue(TEXT("Ice hit chills"), IceTarget->StatusComp->IsChilled());
-	TestTrue(TEXT("Chill slows by 30%"), FMath::IsNearlyEqual(IceTarget->CustomTimeDilation, 0.7f, 1e-3f));
-	Hit(Hero, IceTarget, Ice, { 100, 10 });
-	Hit(Hero, IceTarget, Ice, { 100, 10 });
-	TestTrue(TEXT("3 chill stacks freeze a normal monster"), IceTarget->StatusComp->IsFrozen());
+	FCombatResult Chill = Hit(Hero, IceTarget, Ice, { 100, 10 });
+	TestTrue(TEXT("Ice hit triggers chill"), On(Chill, ChillP));
+	TestTrue(TEXT("Chill slow 0.3"), FMath::IsNearlyEqual(Val(Chill, ChillP), 0.3f, 1e-3f));
+	TestTrue(TEXT("Chill duration 3s"), FMath::IsNearlyEqual(Dur(Chill, ChillP), 3.0f, 1e-3f));
+	TestTrue(TEXT("C++ does not slow the target"), FMath::IsNearlyEqual(IceTarget->CustomTimeDilation, 1.0f, 1e-3f));
+	FCombatResult Freeze = Hit(Hero, IceTarget, Ice, { 100, 200 });
+	TestTrue(TEXT("Big ice hit freezes (slow 1.0)"), FMath::IsNearlyEqual(Val(Freeze, ChillP), 1.0f, 1e-3f));
+	TestTrue(TEXT("Freeze duration 1.5s"), FMath::IsNearlyEqual(Dur(Freeze, ChillP), 1.5f, 1e-3f));
 
 	ACombatCharacter* Boss = Scene.SpawnEnemy(FVector(200, -300, 0), 1000);
 	Boss->CharacterDataComp->bIsBoss = true;
-	for (int32 i = 0; i < 4; ++i)
-	{
-		Hit(Hero, Boss, Ice, { 100, 10 });
-	}
-	TestFalse(TEXT("Boss is never frozen"), Boss->StatusComp->IsFrozen());
-	TestTrue(TEXT("Boss is still slowed"), Boss->StatusComp->IsChilled());
+	FCombatResult BossHit = Hit(Hero, Boss, Ice, { 100, 200 });
+	TestTrue(TEXT("Boss is only slowed, never frozen"), On(BossHit, ChillP) && FMath::IsNearlyEqual(Val(BossHit, ChillP), 0.3f, 1e-3f));
 
-	Scene.Advance(2.5f);
-	TestFalse(TEXT("Freeze expires"), IceTarget->StatusComp->IsFrozen());
-	TestTrue(TEXT("Time dilation restored"), FMath::IsNearlyEqual(IceTarget->CustomTimeDilation, 1.0f, 1e-3f));
-
-	// 3. 闪电连锁：普攻带附加闪电 50，跳到附近敌人（衰减 30%），连锁不产怒气
+	// 3. 闪电 → 只给连锁判定，C++ 不自动连锁；蓝图调 TriggerLightningChain 才跳（衰减 30%），连锁不产怒气
 	ACombatCharacter* ChainA = Scene.SpawnEnemy(FVector(2000, 0, 0), 1000);
 	ACombatCharacter* ChainB = Scene.SpawnEnemy(FVector(2300, 0, 0), 1000);
 	ACombatCharacter* ChainFar = Scene.SpawnEnemy(FVector(5000, 0, 0), 1000);
 	SetAttr(Hero, AttributeEnum::ElementLightning, 50);
 	const float RageBefore = Hero->GetCurrentRage();
-	Hit(Hero, ChainA, Physical, { 100, 0 }, Hero->NormalAttackSkillID, TEXT("weapon"));
+	FCombatResult Zap = Hit(Hero, ChainA, Physical, { 100, 0 }, Hero->NormalAttackSkillID, TEXT("weapon"));
 	TestEqual(TEXT("Primary target takes 50 lightning"), ChainA->CharacterDataComp->GetCurrentHP(), 950);
+	TestTrue(TEXT("Chain triggered"), On(Zap, ChainP));
+	TestTrue(TEXT("Chain value is the lightning damage dealt"), FMath::IsNearlyEqual(Val(Zap, ChainP), 50.0f, 0.01f));
+	TestFalse(TEXT("Lightning has no burn/chill"), On(Zap, BurnP) || On(Zap, ChillP));
+	TestEqual(TEXT("No automatic chain"), ChainB->CharacterDataComp->GetCurrentHP(), 1000);
+	TestEqual(TEXT("Chain helper hits one nearby target"), UCombatCalculator::TriggerLightningChain(Hero, ChainA, Val(Zap, ChainP)), 1);
 	TestEqual(TEXT("Chained target takes 70%"), ChainB->CharacterDataComp->GetCurrentHP(), 965);
 	TestEqual(TEXT("Far target is not chained"), ChainFar->CharacterDataComp->GetCurrentHP(), 1000);
 	TestTrue(TEXT("Only the primary normal-attack hit gives +0.2 rage"), FMath::IsNearlyEqual(Hero->GetCurrentRage(), RageBefore + 0.2f, 1e-3f));
+	SetAttr(Hero, AttributeEnum::ElementLightning, 0);
 
-	// 4. 中毒：怪物命中施毒几率 100% → 英雄中毒，体力恢复减半
+	// 4. 毒：命中施毒几率 100%，锐器命中 → 中毒 5 秒、值 20；钝器命中不施毒
 	ACombatCharacter* Spider = Scene.SpawnEnemy(FVector(0, 600, 0), 1000);
 	SetAttr(Spider, AttributeEnum::AttackLow, 5);
 	SetAttr(Spider, AttributeEnum::AttackHigh, 5);
 	SetAttr(Spider, AttributeEnum::PoisonOnHit, 100);
-	const float RegenBefore = Hero->GetEffectiveStaminaRegenRate();
-	Hit(Spider, Hero, Physical, { 100, 0 });
-	TestTrue(TEXT("Poison on hit"), Hero->StatusComp->IsPoisoned());
-	TestTrue(TEXT("Poison halves stamina regen"), FMath::IsNearlyEqual(Hero->GetEffectiveStaminaRegenRate(), RegenBefore * 0.5f, 1e-3f));
+	Spider->CharacterDataComp->WeaponPhysType = static_cast<int32>(EWeaponPhysType::Sharp);
+	FCombatResult Bite = Hit(Spider, Hero, Physical, { 100, 0 });
+	TestTrue(TEXT("Sharp hit poisons"), On(Bite, PoisonP));
+	TestTrue(TEXT("Poison duration 5s"), FMath::IsNearlyEqual(Dur(Bite, PoisonP), 5.0f, 1e-3f));
+	TestTrue(TEXT("Poison value = output -20%"), FMath::IsNearlyEqual(Val(Bite, PoisonP), 20.0f, 1e-3f));
+	Spider->CharacterDataComp->WeaponPhysType = static_cast<int32>(EWeaponPhysType::Blunt);
+	TestFalse(TEXT("Blunt hit never poisons"), On(Hit(Spider, Hero, Physical, { 100, 0 }), PoisonP));
 
+	// 还原项目设置
+	Cfg->BurnChance = SavedFloats[0];
+	Cfg->BurnDamagePercent = SavedFloats[1];
+	Cfg->BurnDuration = SavedFloats[2];
+	Cfg->BurnTickInterval = SavedFloats[3];
+	Cfg->ChillChance = SavedFloats[4];
+	Cfg->ChillSlow = SavedFloats[5];
+	Cfg->ChillDuration = SavedFloats[6];
+	Cfg->FreezeHpPercent = SavedFloats[7];
+	Cfg->FreezeDuration = SavedFloats[8];
+	Cfg->ChainChance = SavedFloats[9];
+	Cfg->PoisonDuration = SavedFloats[10];
+	Cfg->PoisonOutputReduce = SavedPoisonReduce;
 	return true;
 }
 

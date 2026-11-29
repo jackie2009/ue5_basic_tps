@@ -36,6 +36,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Combat")
 	static int32 ApplyExtraDamage(ACombatCharacter* Attacker, ACombatCharacter* Victim, int32 Element, float RawDamage);
 
+	/**
+	 * 闪电连锁（蓝图在“元素状态判定(闪电连锁)”为真时调用）：从 Origin 跳到附近敌人，每跳衰减。
+	 * LightningDamage 传判定给出的值（这一下的闪电伤害）。连锁伤害是附加伤害。返回打中的目标数。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Combat")
+	static int32 TriggerLightningChain(ACombatCharacter* Attacker, ACombatCharacter* Origin, float LightningDamage,
+		int32 Jumps = 2, float DecayPercent = 30.0f, float Radius = 600.0f);
+
 	/** 受击方对某元素的有效抗性：对应抗性 + 全元素抗性，限制在 −100 ~ 75 */
 	static float GetEffectiveResist(const ACombatCharacter* Victim, int32 Element);
 

@@ -44,6 +44,9 @@ public:
 	
 	UFUNCTION(BlueprintCallable)
 	void RemoveAllBuffs();
+
+	/** 当前身上的 Buff（只读，属性面板显示用） */
+	const TArray<TObjectPtr<UBuffLogicBase>>& GetBuffList() const { return BuffList; }
 	
 	void BroadcastOnTakeDamage(FCombatResult& Result);
 

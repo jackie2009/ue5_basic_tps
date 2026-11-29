@@ -2,7 +2,8 @@
 
 #include "HeroCharacter.h"
 
-#include "basic_tps/Core/Character/CombatStatusComponent.h"
+#include "basic_tps/Core/Character/BuffComponent.h"
+#include "basic_tps/Core/Effect/BuffLogicBase.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/Data/CombatTypes.h"
 #include "basic_tps/Core/Utils/CombatCalculator.h"
@@ -77,21 +78,21 @@ void AHeroCharacter::GetCharacterStatSections(TArray<FCharacterStatSection>& Out
 
 		S.Lines.Emplace(TEXT("怒气"), FString::Printf(TEXT("%.1f / %d（可用 %d 层）"), GetCurrentRage(), GetMaxRageCharges(), GetAvailableRageCharges()));
 
-		FString StatusText;
-		if (StatusComp)
+		// 身上的 Buff（元素状态、中毒都是蓝图 Buff），显示类名去掉 BP_BFLG_ 前缀
+		FString BuffText;
+		if (IsValid(BuffComp))
 		{
-			if (StatusComp->IsPoisoned()) StatusText += TEXT("中毒 ");
-			if (StatusComp->IsBurning()) StatusText += TEXT("灼烧 ");
-			if (StatusComp->IsFrozen()) StatusText += TEXT("冻结 ");
-			else if (StatusComp->IsChilled()) StatusText += TEXT("冰缓 ");
+			for (const TObjectPtr<UBuffLogicBase>& Buff : BuffComp->GetBuffList())
+			{
+				if (!Buff) continue;
+				FString Name = Buff->GetClass()->GetName();
+				Name.RemoveFromStart(TEXT("BP_BFLG_"));
+				Name.RemoveFromEnd(TEXT("_C"));
+				BuffText += Name + TEXT(" ");
+			}
 		}
-		StatusText.TrimEndInline();
-		S.Lines.Emplace(TEXT("异常状态"), StatusText.IsEmpty() ? FString(TEXT("无")) : StatusText, StatusText.IsEmpty() ? EmZero : EmAlert);
-
-		// 与伤害公式一致：体力区倍率 × 中毒倍率，低于 1 时不低于下限
-		float Output = ZoneMult * (StatusComp ? StatusComp->GetOutputMultiplier() : 1.0f);
-		if (Output < 1.0f) Output = FMath::Max(Output, UCombatCalculator::MinOutputMultiplier);
-		S.Lines.Emplace(TEXT("当前输出倍率"), FString::Printf(TEXT("×%.2f"), Output), Output < 1.0f ? EmAlert : EmNormal);
+		BuffText.TrimEndInline();
+		S.Lines.Emplace(TEXT("Buff"), BuffText.IsEmpty() ? FString(TEXT("无")) : BuffText, BuffText.IsEmpty() ? EmZero : EmAlert);
 	}
 
 	// ---------------- 输出
