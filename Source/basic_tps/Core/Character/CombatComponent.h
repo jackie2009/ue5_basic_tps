@@ -35,6 +35,9 @@ public:
 	void HandleHurt( int FinalDamage,ACombatCharacter * From=nullptr);
 	void HandleHurt( FCombatResult& Result);
 
+	/** 大于 0 时受到的伤害不播受击动作（自己身上 Buff 的周期作用期间由 BuffComponent 加减）：持续伤害完全没有受击动作 */
+	int32 NoHitReactDepth = 0;
+
 	// 仇恨管理
 	void AddAggro(ACombatCharacter* Target, int32 Amount);
 	USceneComponent* GetEffectAttachSource(FName SocketName);

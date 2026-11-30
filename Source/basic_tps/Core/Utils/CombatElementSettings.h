@@ -9,9 +9,9 @@
  * C++ 只做判定和数值：是否触发、持续时间、Buff 的值；具体加哪个 Buff、Buff 怎么表现，由技能逻辑蓝图（SKLG）和 Buff 蓝图（BFLG）负责。
  *
  * - 火焰 = 暗黑2的毒：火焰伤害不算进这一下，100% 转成灼烧，持续时间内总伤害 = 减抗后的火焰伤害。
- * - 元素状态都是“有就必定触发”：有火焰就灼烧、有冰霜就冰缓（够大就冻结）、有闪电就连锁。毒看攻击方“命中施毒几率%”。
+ * - 元素状态都是“有就必定触发”：有火焰就灼烧、有冰霜就冰缓（够大就冻结）、有闪电就判定为“闪电”（连不连锁由蓝图决定）。毒看攻击方“命中施毒几率%”。
  * - 持续时间：受击方“状态抵抗%”按比例缩短（最多缩短到 0）。
- * - Buff 周期作用的间隔统一是 UBuffComponent::IntervalTickSeconds（0.5 秒）。
+ * - Buff 周期作用的间隔统一是 UBuffComponent::IntervalTickSeconds（1.5 秒）。周期作用里造成的伤害不播受击动作。
  */
 UCLASS(config = Game, defaultconfig, meta = (DisplayName = "Combat Element"))
 class BASIC_TPS_API UCombatElementSettings : public UDeveloperSettings
@@ -20,9 +20,9 @@ class BASIC_TPS_API UCombatElementSettings : public UDeveloperSettings
 
 public:
 	// ---------------- 火焰：灼烧（必定触发，总伤害 = 减抗后的火焰伤害）
-	/** 灼烧持续时间（秒），按 0.5 秒一跳，3 秒 = 6 跳 */
-	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Burn", meta = (ClampMin = "0.5"))
-	float BurnDuration = 3.0f;
+	/** 灼烧持续时间（秒），1.5 秒一跳，6 秒 = 4 跳（参考暗黑2的毒“X 秒内造成 Y 点”）；会向下取整到整跳 */
+	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Burn", meta = (ClampMin = "1.5"))
+	float BurnDuration = 6.0f;
 
 	// ---------------- 冰霜：冰缓 / 冻结（必定触发）
 	/** 冰缓的限速比例（0.3 = 减速 30%） */

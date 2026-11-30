@@ -58,7 +58,7 @@ void ACombatCharacter::PostInitializeComponents()
  
 }
 
-void ACombatCharacter::SelfOnHurt(float Damage, FVector HitLocation)
+void ACombatCharacter::SelfOnHurt(float Damage, FVector HitLocation, bool bHitReact)
 {
 	OnHurt(Damage, HitLocation);
 }

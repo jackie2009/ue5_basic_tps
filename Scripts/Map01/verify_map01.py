@@ -17,7 +17,7 @@ except Exception as e:
 # 怪物 BaseID
 for a in actors:
     cn = a.get_class().get_name()
-    if "Skeleton" in cn:
+    if "Skeleton" in cn and False:
         l = a.get_actor_location()
         out.append("MON %s %s id=%s z=%.0f scale=%.2f" % (a.get_actor_label(), cn, a.get_editor_property("monster_base_id"), l.z, a.get_actor_scale3d().x))
 # 导航
@@ -31,13 +31,19 @@ try:
     for a in actors:
         if "Skeleton" in a.get_class().get_name():
             p = unreal.NavigationSystemV1.project_point_to_navigation(world, a.get_actor_location(), None, None, unreal.Vector(100, 100, 300))
-            out.append("navproj %s -> %s" % (a.get_actor_label(), p))
+            if p is None:
+                out.append("NAV MISSING %s" % a.get_actor_label())
+    out.append("navproj checked")
 except Exception as e:
     out.append("nav proj err %s" % e)
 # 寻路：出生点到 Boss
 try:
     ps = [a for a in actors if a.get_class().get_name() == "PlayerStart"][0].get_actor_location()
-    boss = [a for a in actors if "King" in a.get_class().get_name()][0].get_actor_location()
+    bk = [a for a in actors if "King" in a.get_class().get_name()][0]
+    out.append("boss %s id=%s scale=%.2f" % (bk.get_actor_label(), bk.get_editor_property("monster_base_id"), bk.get_actor_scale3d().x))
+    ids = collections.Counter(a.get_editor_property("monster_base_id") for a in actors if "Skeleton" in a.get_class().get_name())
+    out.append("monster ids " + json.dumps(ids))
+    boss = bk.get_actor_location()
     path = unreal.NavigationSystemV1.find_path_to_location_synchronously(world, ps, boss)
     pts = path.get_editor_property("path_points") if path else []
     L = sum((pts[i+1]-pts[i]).length() for i in range(len(pts)-1)) if pts else 0
@@ -45,6 +51,8 @@ try:
 except Exception as e:
     out.append("path err %s" % e)
 # 俯视相机
-ues.set_level_viewport_camera_info(unreal.Vector(4600, 2000, 13000), unreal.Rotator(0, -89.9, 0))
+nb = [a for a in actors if a.get_class().get_name() == "NavMeshBoundsVolume"][0]
+o, e = nb.get_actor_bounds(False)
+ues.set_level_viewport_camera_info(unreal.Vector(o.x, o.y, max(e.x, e.y) * 1.25), unreal.Rotator(0, -89.9, 0))
 out.append("camera set")
 open(os.path.join(unreal.Paths.project_saved_dir(), "Map01Verify.txt"), "w", encoding="utf-8").write("\n".join(out))

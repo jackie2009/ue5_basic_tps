@@ -1,0 +1,1998 @@
+{
+ "stage": 2,
+ "units": "cm",
+ "floor_thickness": 50.0,
+ "wall_thickness": 50.0,
+ "floors": [
+  {
+   "group": "Area0_Entry",
+   "name": "Area0_Entry_Floor0",
+   "cx": 0,
+   "cy": 0,
+   "sx": 1600,
+   "sy": 1800,
+   "yaw": 0,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area0_Entry",
+   "name": "Area0_Entry_Floor1",
+   "cx": -400,
+   "cy": 0,
+   "sx": 1200,
+   "sy": 1200,
+   "yaw": 45,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area1_Post",
+   "name": "Area1_Post_Floor0",
+   "cx": 2600,
+   "cy": -2700,
+   "sx": 1600,
+   "sy": 1300,
+   "yaw": 35,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area2_Ruin",
+   "name": "Area2_Ruin_Floor0",
+   "cx": 6000,
+   "cy": -3300,
+   "sx": 2400,
+   "sy": 1800,
+   "yaw": -8,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area2_Ruin",
+   "name": "Area2_Ruin_Floor1",
+   "cx": 5200,
+   "cy": -4000,
+   "sx": 1000,
+   "sy": 800,
+   "yaw": -8,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area3_Ledge",
+   "name": "Area3_Ledge_Floor0",
+   "cx": 9000,
+   "cy": -4100,
+   "sx": 1600,
+   "sy": 2000,
+   "yaw": 15,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area3_Ledge",
+   "name": "Area3_Ledge_Floor1",
+   "cx": 9700,
+   "cy": -4800,
+   "sx": 1000,
+   "sy": 800,
+   "yaw": 15,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area4_Cross",
+   "name": "Area4_Cross_Floor0",
+   "cx": 4800,
+   "cy": 100,
+   "sx": 3100,
+   "sy": 1100,
+   "yaw": 0,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area4_Cross",
+   "name": "Area4_Cross_Floor1",
+   "cx": 4800,
+   "cy": 100,
+   "sx": 1100,
+   "sy": 3100,
+   "yaw": 0,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area4_Cross",
+   "name": "Area4_Cross_Floor2",
+   "cx": 4800,
+   "cy": 100,
+   "sx": 1700,
+   "sy": 1700,
+   "yaw": 45,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area5_Colonnade",
+   "name": "Area5_Colonnade_Floor0",
+   "cx": 8300,
+   "cy": 100,
+   "sx": 2400,
+   "sy": 1300,
+   "yaw": 0,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area6_Pit",
+   "name": "Area6_Pit_Floor0",
+   "cx": 2400,
+   "cy": 3000,
+   "sx": 1900,
+   "sy": 1900,
+   "yaw": 20,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area7_Camp",
+   "name": "Area7_Camp_Floor0",
+   "cx": 6600,
+   "cy": 3600,
+   "sx": 2200,
+   "sy": 1500,
+   "yaw": -12,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area7_Camp",
+   "name": "Area7_Camp_Floor1",
+   "cx": 7500,
+   "cy": 4200,
+   "sx": 900,
+   "sy": 900,
+   "yaw": -12,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area8_Boss",
+   "name": "Area8_Boss_Floor0",
+   "cx": 12400,
+   "cy": 0,
+   "sx": 3800,
+   "sy": 2400,
+   "yaw": 0,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area8_Boss",
+   "name": "Area8_Boss_Floor1",
+   "cx": 12400,
+   "cy": 0,
+   "sx": 2600,
+   "sy": 3400,
+   "yaw": 0,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area8_Boss",
+   "name": "Area8_Boss_Floor2",
+   "cx": 14500,
+   "cy": 0,
+   "sx": 600,
+   "sy": 1000,
+   "yaw": 0,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Corr_Entry_Post",
+   "name": "Corr_Entry_Post_Floor",
+   "cx": 1200.0,
+   "cy": -1350.0,
+   "sx": 3889.7,
+   "sy": 500.0,
+   "yaw": -43.96,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Post_Ruin",
+   "name": "Corr_Post_Ruin_Floor",
+   "cx": 4100.0,
+   "cy": -3175.0,
+   "sx": 3146.8,
+   "sy": 450.0,
+   "yaw": -17.57,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Ruin_Ledge",
+   "name": "Corr_Ruin_Ledge_Floor",
+   "cx": 7475.0,
+   "cy": -4050.0,
+   "sx": 3834.4,
+   "sy": 400.0,
+   "yaw": -12.04,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Ruin_Cross",
+   "name": "Corr_Ruin_Cross_Floor",
+   "cx": 5200.0,
+   "cy": -1775.0,
+   "sx": 3834.4,
+   "sy": 500.0,
+   "yaw": 102.04,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Entry_Cross",
+   "name": "Corr_Entry_Cross_Floor",
+   "cx": 2300.0,
+   "cy": 50.0,
+   "sx": 5001.0,
+   "sy": 650.0,
+   "yaw": 1.15,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Cross_Colonnade",
+   "name": "Corr_Cross_Colonnade_Floor",
+   "cx": 6550.0,
+   "cy": 100.0,
+   "sx": 3500.0,
+   "sy": 600.0,
+   "yaw": 0.0,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Colonnade_Boss",
+   "name": "Corr_Colonnade_Boss_Floor",
+   "cx": 10700.0,
+   "cy": 50.0,
+   "sx": 4801.0,
+   "sy": 500.0,
+   "yaw": -1.19,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Entry_Pit",
+   "name": "Corr_Entry_Pit_Floor",
+   "cx": 1100.0,
+   "cy": 1500.0,
+   "sx": 3969.9,
+   "sy": 500.0,
+   "yaw": 49.09,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Pit_Cross",
+   "name": "Corr_Pit_Cross_Floor",
+   "cx": 3600.0,
+   "cy": 1550.0,
+   "sx": 3764.3,
+   "sy": 450.0,
+   "yaw": -50.39,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Pit_Camp",
+   "name": "Corr_Pit_Camp_Floor",
+   "cx": 4725.0,
+   "cy": 3450.0,
+   "sx": 4736.3,
+   "sy": 500.0,
+   "yaw": 10.95,
+   "z_offset": -0.5
+  }
+ ],
+ "walls": [
+  {
+   "name": "Wall_000",
+   "group": "Area8_Boss",
+   "cx": 14542.0,
+   "cy": -535.8,
+   "sx": 550.1,
+   "sy": 50.0,
+   "h": 550.0,
+   "yaw": -178.85
+  },
+  {
+   "name": "Wall_001",
+   "group": "Area8_Boss",
+   "cx": 14316.5,
+   "cy": -860.8,
+   "sx": 740.0,
+   "sy": 50.0,
+   "h": 550.0,
+   "yaw": -90.0
+  },
+  {
+   "name": "Wall_002",
+   "group": "Area8_Boss",
+   "cx": 13996.5,
+   "cy": -1230.8,
+   "sx": 640.0,
+   "sy": 50.0,
+   "h": 550.0,
+   "yaw": 180.0
+  },
+  {
+   "name": "Wall_003",
+   "group": "Area8_Boss",
+   "cx": 13721.5,
+   "cy": -1456.3,
+   "sx": 550.1,
+   "sy": 50.0,
+   "h": 550.0,
+   "yaw": -91.15
+  },
+  {
+   "name": "Wall_004",
+   "group": "Area8_Boss",
+   "cx": 12391.5,
+   "cy": -1730.8,
+   "sx": 2650.0,
+   "sy": 50.0,
+   "h": 550.0,
+   "yaw": 180.0
+  },
+  {
+   "name": "Wall_005",
+   "group": "Area8_Boss",
+   "cx": 11061.5,
+   "cy": -1456.3,
+   "sx": 550.1,
+   "sy": 50.0,
+   "h": 550.0,
+   "yaw": 91.15
+  },
+  {
+   "name": "Wall_006",
+   "group": "Area8_Boss",
+   "cx": 10786.5,
+   "cy": -1230.8,
+   "sx": 640.0,
+   "sy": 50.0,
+   "h": 550.0,
+   "yaw": 180.0
+  },
+  {
+   "name": "Wall_007",
+   "group": "Area8_Boss",
+   "cx": 10466.5,
+   "cy": -710.8,
+   "sx": 1040.0,
+   "sy": 50.0,
+   "h": 550.0,
+   "yaw": 90.0
+  },
+  {
+   "name": "Wall_008",
+   "group": "Area8_Boss",
+   "cx": 10460.3,
+   "cy": -228.1,
+   "sx": 94.7,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 153.43
+  },
+  {
+   "name": "Wall_009",
+   "group": "Area5_Colonnade",
+   "cx": 9976.2,
+   "cy": -215.8,
+   "sx": 1000.1,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 179.4
+  },
+  {
+   "name": "Wall_010",
+   "group": "Area5_Colonnade",
+   "cx": 9521.5,
+   "cy": -371.5,
+   "sx": 420.1,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": -91.55
+  },
+  {
+   "name": "Wall_011",
+   "group": "Area5_Colonnade",
+   "cx": 8291.5,
+   "cy": -580.8,
+   "sx": 2450.0,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 180.0
+  },
+  {
+   "name": "Wall_012",
+   "group": "Area5_Colonnade",
+   "cx": 7061.5,
+   "cy": -381.5,
+   "sx": 400.1,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 91.64
+  },
+  {
+   "name": "Wall_013",
+   "group": "Area5_Colonnade",
+   "cx": 6716.5,
+   "cy": -230.8,
+   "sx": 780.0,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 180.0
+  },
+  {
+   "name": "Wall_014",
+   "group": "Area4_Cross",
+   "cx": 6371.5,
+   "cy": -331.8,
+   "sx": 300.2,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": -92.29
+  },
+  {
+   "name": "Wall_015",
+   "group": "Area4_Cross",
+   "cx": 5896.5,
+   "cy": -480.8,
+   "sx": 940.0,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 180.0
+  },
+  {
+   "name": "Wall_016",
+   "group": "Area4_Cross",
+   "cx": 5413.3,
+   "cy": -524.3,
+   "sx": 198.7,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": -137.73
+  },
+  {
+   "name": "Wall_017",
+   "group": "Area4_Cross",
+   "cx": 5366.5,
+   "cy": -915.8,
+   "sx": 770.0,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": -90.0
+  },
+  {
+   "name": "Wall_018",
+   "group": "Area2_Ruin",
+   "cx": 5475.9,
+   "cy": -1790.6,
+   "sx": 1113.0,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -78.06
+  },
+  {
+   "name": "Wall_019",
+   "group": "Area2_Ruin",
+   "cx": 6440.1,
+   "cy": -2421.1,
+   "sx": 1819.2,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -8.45
+  },
+  {
+   "name": "Wall_020",
+   "group": "Area2_Ruin",
+   "cx": 7256.3,
+   "cy": -3179.1,
+   "sx": 1260.6,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -97.59
+  },
+  {
+   "name": "Wall_021",
+   "group": "Area3_Ledge",
+   "cx": 7641.8,
+   "cy": -3856.3,
+   "sx": 1042.5,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -12.22
+  },
+  {
+   "name": "Wall_022",
+   "group": "Area3_Ledge",
+   "cx": 8017.2,
+   "cy": -3671.8,
+   "sx": 709.7,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 104.04
+  },
+  {
+   "name": "Wall_023",
+   "group": "Area3_Ledge",
+   "cx": 8730.1,
+   "cy": -3116.6,
+   "sx": 1653.3,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 14.82
+  },
+  {
+   "name": "Wall_024",
+   "group": "Area3_Ledge",
+   "cx": 9720.6,
+   "cy": -3624.3,
+   "sx": 1488.4,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -75.09
+  },
+  {
+   "name": "Wall_025",
+   "group": "Area3_Ledge",
+   "cx": 9971.3,
+   "cy": -4281.3,
+   "sx": 244.2,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 11.89
+  },
+  {
+   "name": "Wall_026",
+   "group": "Area3_Ledge",
+   "cx": 10200.6,
+   "cy": -4669.3,
+   "sx": 857.8,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -74.93
+  },
+  {
+   "name": "Wall_027",
+   "group": "Area3_Ledge",
+   "cx": 9802.7,
+   "cy": -5215.0,
+   "sx": 1051.7,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -165.55
+  },
+  {
+   "name": "Wall_028",
+   "group": "Area3_Ledge",
+   "cx": 9252.5,
+   "cy": -5202.8,
+   "sx": 300.0,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 106.26
+  },
+  {
+   "name": "Wall_029",
+   "group": "Area3_Ledge",
+   "cx": 8867.8,
+   "cy": -5200.0,
+   "sx": 835.9,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -165.26
+  },
+  {
+   "name": "Wall_030",
+   "group": "Area3_Ledge",
+   "cx": 8337.4,
+   "cy": -4852.5,
+   "sx": 942.9,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 105.59
+  },
+  {
+   "name": "Wall_031",
+   "group": "Area3_Ledge",
+   "cx": 7676.2,
+   "cy": -4320.2,
+   "sx": 1195.4,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 167.91
+  },
+  {
+   "name": "Wall_032",
+   "group": "Area2_Ruin",
+   "cx": 7112.7,
+   "cy": -4208.1,
+   "sx": 94.7,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -153.43
+  },
+  {
+   "name": "Wall_033",
+   "group": "Area2_Ruin",
+   "cx": 7096.3,
+   "cy": -4283.7,
+   "sx": 221.2,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -96.71
+  },
+  {
+   "name": "Wall_034",
+   "group": "Area2_Ruin",
+   "cx": 6367.9,
+   "cy": -4290.5,
+   "sx": 1444.4,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 171.75
+  },
+  {
+   "name": "Wall_035",
+   "group": "Area2_Ruin",
+   "cx": 5681.1,
+   "cy": -4319.9,
+   "sx": 354.1,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -99.46
+  },
+  {
+   "name": "Wall_036",
+   "group": "Area2_Ruin",
+   "cx": 5133.2,
+   "cy": -4425.6,
+   "sx": 1048.5,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 172.52
+  },
+  {
+   "name": "Wall_037",
+   "group": "Area2_Ruin",
+   "cx": 4656.6,
+   "cy": -3968.1,
+   "sx": 784.4,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 83.75
+  },
+  {
+   "name": "Wall_038",
+   "group": "Area2_Ruin",
+   "cx": 3938.9,
+   "cy": -3384.6,
+   "sx": 1675.6,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 162.46
+  },
+  {
+   "name": "Wall_039",
+   "group": "Area1_Post",
+   "cx": 2755.5,
+   "cy": -3426.5,
+   "sx": 1087.3,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -146.0
+  },
+  {
+   "name": "Wall_040",
+   "group": "Area1_Post",
+   "cx": 1921.0,
+   "cy": -3180.1,
+   "sx": 1342.7,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 124.92
+  },
+  {
+   "name": "Wall_041",
+   "group": "Area1_Post",
+   "cx": 1727.1,
+   "cy": -2495.4,
+   "sx": 466.2,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 35.22
+  },
+  {
+   "name": "Wall_042",
+   "group": "Area1_Post",
+   "cx": 1124.1,
+   "cy": -1668.7,
+   "sx": 2192.8,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 135.95
+  },
+  {
+   "name": "Wall_043",
+   "group": "Area0_Entry",
+   "cx": -218.5,
+   "cy": -930.8,
+   "sx": 1230.0,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 180.0
+  },
+  {
+   "name": "Wall_044",
+   "group": "Area0_Entry",
+   "cx": -833.5,
+   "cy": -680.8,
+   "sx": 500.0,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 90.0
+  },
+  {
+   "name": "Wall_045",
+   "group": "Area0_Entry",
+   "cx": -1046.4,
+   "cy": -248.3,
+   "sx": 679.4,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 134.36
+  },
+  {
+   "name": "Wall_046",
+   "group": "Area0_Entry",
+   "cx": -1046.4,
+   "cy": 236.7,
+   "sx": 679.4,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 45.64
+  },
+  {
+   "name": "Wall_047",
+   "group": "Area0_Entry",
+   "cx": -833.5,
+   "cy": 669.2,
+   "sx": 500.0,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 90.0
+  },
+  {
+   "name": "Wall_048",
+   "group": "Area0_Entry",
+   "cx": -283.5,
+   "cy": 919.2,
+   "sx": 1100.0,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 0.0
+  },
+  {
+   "name": "Wall_049",
+   "group": "Area0_Entry",
+   "cx": 892.6,
+   "cy": 1680.6,
+   "sx": 2091.4,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 48.97
+  },
+  {
+   "name": "Wall_050",
+   "group": "Area6_Pit",
+   "cx": 1357.9,
+   "cy": 2990.9,
+   "sx": 1248.7,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 109.49
+  },
+  {
+   "name": "Wall_051",
+   "group": "Area6_Pit",
+   "cx": 2057.9,
+   "cy": 3912.7,
+   "sx": 1935.6,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 20.16
+  },
+  {
+   "name": "Wall_052",
+   "group": "Area6_Pit",
+   "cx": 3124.8,
+   "cy": 3828.1,
+   "sx": 895.0,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -69.21
+  },
+  {
+   "name": "Wall_053",
+   "group": "Area6_Pit",
+   "cx": 4281.8,
+   "cy": 3643.8,
+   "sx": 2156.4,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 10.67
+  },
+  {
+   "name": "Wall_054",
+   "group": "Area7_Camp",
+   "cx": 5419.6,
+   "cy": 3868.3,
+   "sx": 268.4,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 15.95
+  },
+  {
+   "name": "Wall_055",
+   "group": "Area7_Camp",
+   "cx": 5577.0,
+   "cy": 4219.3,
+   "sx": 744.3,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 78.37
+  },
+  {
+   "name": "Wall_056",
+   "group": "Area7_Camp",
+   "cx": 6361.6,
+   "cy": 4433.7,
+   "sx": 1450.4,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -11.95
+  },
+  {
+   "name": "Wall_057",
+   "group": "Area7_Camp",
+   "cx": 7082.4,
+   "cy": 4501.0,
+   "sx": 528.0,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 74.22
+  },
+  {
+   "name": "Wall_058",
+   "group": "Area7_Camp",
+   "cx": 7606.6,
+   "cy": 4658.7,
+   "sx": 928.6,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -11.82
+  },
+  {
+   "name": "Wall_059",
+   "group": "Area7_Camp",
+   "cx": 7960.9,
+   "cy": 4098.9,
+   "sx": 950.3,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -102.18
+  },
+  {
+   "name": "Wall_060",
+   "group": "Area7_Camp",
+   "cx": 7786.5,
+   "cy": 3639.2,
+   "sx": 160.0,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 180.0
+  },
+  {
+   "name": "Wall_061",
+   "group": "Area7_Camp",
+   "cx": 7645.9,
+   "cy": 3144.0,
+   "sx": 1103.2,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -102.06
+  },
+  {
+   "name": "Wall_062",
+   "group": "Area7_Camp",
+   "cx": 6446.3,
+   "cy": 2834.8,
+   "sx": 2217.2,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 168.02
+  },
+  {
+   "name": "Wall_063",
+   "group": "Area7_Camp",
+   "cx": 5358.8,
+   "cy": 3081.5,
+   "sx": 92.4,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 135.0
+  },
+  {
+   "name": "Wall_064",
+   "group": "Area7_Camp",
+   "cx": 5356.9,
+   "cy": 3223.9,
+   "sx": 263.8,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 79.22
+  },
+  {
+   "name": "Wall_065",
+   "group": "Area6_Pit",
+   "cx": 4416.3,
+   "cy": 3104.7,
+   "sx": 2068.0,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -168.86
+  },
+  {
+   "name": "Wall_066",
+   "group": "Area6_Pit",
+   "cx": 3539.9,
+   "cy": 2687.9,
+   "sx": 594.2,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -69.57
+  },
+  {
+   "name": "Wall_067",
+   "group": "Area6_Pit",
+   "cx": 3451.0,
+   "cy": 2331.1,
+   "sx": 417.7,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -157.62
+  },
+  {
+   "name": "Wall_068",
+   "group": "Area6_Pit",
+   "cx": 3770.7,
+   "cy": 1725.2,
+   "sx": 1548.0,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -50.15
+  },
+  {
+   "name": "Wall_069",
+   "group": "Area4_Cross",
+   "cx": 4211.5,
+   "cy": 1389.7,
+   "sx": 560.1,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 88.88
+  },
+  {
+   "name": "Wall_070",
+   "group": "Area4_Cross",
+   "cx": 4791.5,
+   "cy": 1669.2,
+   "sx": 1150.0,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 0.0
+  },
+  {
+   "name": "Wall_071",
+   "group": "Area4_Cross",
+   "cx": 5366.5,
+   "cy": 1194.2,
+   "sx": 950.0,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": -90.0
+  },
+  {
+   "name": "Wall_072",
+   "group": "Area4_Cross",
+   "cx": 5413.3,
+   "cy": 712.7,
+   "sx": 198.7,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": -42.27
+  },
+  {
+   "name": "Wall_073",
+   "group": "Area4_Cross",
+   "cx": 5896.5,
+   "cy": 669.2,
+   "sx": 940.0,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 0.0
+  },
+  {
+   "name": "Wall_074",
+   "group": "Area4_Cross",
+   "cx": 6371.5,
+   "cy": 520.2,
+   "sx": 300.2,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": -87.71
+  },
+  {
+   "name": "Wall_075",
+   "group": "Area5_Colonnade",
+   "cx": 6716.5,
+   "cy": 419.2,
+   "sx": 780.0,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 0.0
+  },
+  {
+   "name": "Wall_076",
+   "group": "Area5_Colonnade",
+   "cx": 7061.5,
+   "cy": 569.9,
+   "sx": 400.1,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 88.36
+  },
+  {
+   "name": "Wall_077",
+   "group": "Area5_Colonnade",
+   "cx": 8291.5,
+   "cy": 769.2,
+   "sx": 2450.0,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 0.0
+  },
+  {
+   "name": "Wall_078",
+   "group": "Area5_Colonnade",
+   "cx": 9526.4,
+   "cy": 530.4,
+   "sx": 480.5,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": -87.34
+  },
+  {
+   "name": "Wall_079",
+   "group": "Area5_Colonnade",
+   "cx": 9997.0,
+   "cy": 329.2,
+   "sx": 1020.2,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -1.18
+  },
+  {
+   "name": "Wall_080",
+   "group": "Area8_Boss",
+   "cx": 10461.5,
+   "cy": 744.5,
+   "sx": 950.1,
+   "sy": 50.0,
+   "h": 550.0,
+   "yaw": 89.36
+  },
+  {
+   "name": "Wall_081",
+   "group": "Area8_Boss",
+   "cx": 10786.5,
+   "cy": 1219.2,
+   "sx": 640.0,
+   "sy": 50.0,
+   "h": 550.0,
+   "yaw": 0.0
+  },
+  {
+   "name": "Wall_082",
+   "group": "Area8_Boss",
+   "cx": 11061.5,
+   "cy": 1444.7,
+   "sx": 550.1,
+   "sy": 50.0,
+   "h": 550.0,
+   "yaw": 88.85
+  },
+  {
+   "name": "Wall_083",
+   "group": "Area8_Boss",
+   "cx": 12391.5,
+   "cy": 1719.2,
+   "sx": 2650.0,
+   "sy": 50.0,
+   "h": 550.0,
+   "yaw": 0.0
+  },
+  {
+   "name": "Wall_084",
+   "group": "Area8_Boss",
+   "cx": 13721.5,
+   "cy": 1444.7,
+   "sx": 550.1,
+   "sy": 50.0,
+   "h": 550.0,
+   "yaw": -88.85
+  },
+  {
+   "name": "Wall_085",
+   "group": "Area8_Boss",
+   "cx": 13996.5,
+   "cy": 1219.2,
+   "sx": 640.0,
+   "sy": 50.0,
+   "h": 550.0,
+   "yaw": 0.0
+  },
+  {
+   "name": "Wall_086",
+   "group": "Area8_Boss",
+   "cx": 14316.5,
+   "cy": 849.2,
+   "sx": 740.0,
+   "sy": 50.0,
+   "h": 550.0,
+   "yaw": -90.0
+  },
+  {
+   "name": "Wall_087",
+   "group": "Area8_Boss",
+   "cx": 14542.0,
+   "cy": 524.2,
+   "sx": 550.1,
+   "sy": 50.0,
+   "h": 550.0,
+   "yaw": -1.15
+  },
+  {
+   "name": "Wall_088",
+   "group": "Area8_Boss",
+   "cx": 14816.5,
+   "cy": -5.8,
+   "sx": 1050.0,
+   "sy": 50.0,
+   "h": 550.0,
+   "yaw": -90.0
+  },
+  {
+   "name": "Wall_089",
+   "group": "Area0_Entry",
+   "cx": 2011.1,
+   "cy": 399.2,
+   "sx": 2490.3,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 0.94
+  },
+  {
+   "name": "Wall_090",
+   "group": "Area4_Cross",
+   "cx": 3211.5,
+   "cy": 520.2,
+   "sx": 300.2,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 87.71
+  },
+  {
+   "name": "Wall_091",
+   "group": "Area4_Cross",
+   "cx": 3641.2,
+   "cy": 674.2,
+   "sx": 850.1,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 0.72
+  },
+  {
+   "name": "Wall_092",
+   "group": "Area4_Cross",
+   "cx": 3407.2,
+   "cy": 1378.2,
+   "sx": 1974.4,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 129.73
+  },
+  {
+   "name": "Wall_093",
+   "group": "Area6_Pit",
+   "cx": 2335.2,
+   "cy": 1930.8,
+   "sx": 1084.6,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -159.64
+  },
+  {
+   "name": "Wall_094",
+   "group": "Area6_Pit",
+   "cx": 1788.8,
+   "cy": 1828.7,
+   "sx": 193.2,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 114.78
+  },
+  {
+   "name": "Wall_095",
+   "group": "Area0_Entry",
+   "cx": 1305.3,
+   "cy": 1322.7,
+   "sx": 1552.3,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -131.22
+  },
+  {
+   "name": "Wall_096",
+   "group": "Area0_Entry",
+   "cx": 816.5,
+   "cy": 564.2,
+   "sx": 470.0,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -90.0
+  },
+  {
+   "name": "Wall_097",
+   "group": "Area2_Ruin",
+   "cx": 4841.7,
+   "cy": -2692.2,
+   "sx": 959.3,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 81.78
+  },
+  {
+   "name": "Wall_098",
+   "group": "Area2_Ruin",
+   "cx": 4986.5,
+   "cy": -2220.8,
+   "sx": 160.0,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 0.0
+  },
+  {
+   "name": "Wall_099",
+   "group": "Area2_Ruin",
+   "cx": 4927.1,
+   "cy": -1856.3,
+   "sx": 860.2,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 102.84
+  },
+  {
+   "name": "Wall_100",
+   "group": "Area4_Cross",
+   "cx": 4551.5,
+   "cy": -1480.8,
+   "sx": 670.0,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 180.0
+  },
+  {
+   "name": "Wall_101",
+   "group": "Area4_Cross",
+   "cx": 4216.5,
+   "cy": -1005.8,
+   "sx": 950.0,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 90.0
+  },
+  {
+   "name": "Wall_102",
+   "group": "Area4_Cross",
+   "cx": 4173.8,
+   "cy": -523.5,
+   "sx": 191.4,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 135.0
+  },
+  {
+   "name": "Wall_103",
+   "group": "Area4_Cross",
+   "cx": 3691.5,
+   "cy": -480.8,
+   "sx": 950.0,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 180.0
+  },
+  {
+   "name": "Wall_104",
+   "group": "Area4_Cross",
+   "cx": 3211.5,
+   "cy": -357.0,
+   "sx": 250.2,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 92.86
+  },
+  {
+   "name": "Wall_105",
+   "group": "Area0_Entry",
+   "cx": 2012.1,
+   "cy": -310.8,
+   "sx": 2490.7,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -178.59
+  },
+  {
+   "name": "Wall_106",
+   "group": "Area0_Entry",
+   "cx": 816.5,
+   "cy": -465.8,
+   "sx": 350.0,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -90.0
+  },
+  {
+   "name": "Wall_107",
+   "group": "Area1_Post",
+   "cx": 1578.9,
+   "cy": -1342.8,
+   "sx": 2192.8,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -44.05
+  },
+  {
+   "name": "Wall_108",
+   "group": "Area1_Post",
+   "cx": 2592.0,
+   "cy": -1890.4,
+   "sx": 724.2,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 35.34
+  },
+  {
+   "name": "Wall_109",
+   "group": "Area1_Post",
+   "cx": 3277.0,
+   "cy": -2241.5,
+   "sx": 1364.9,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -55.22
+  },
+  {
+   "name": "Wall_110",
+   "group": "Area2_Ruin",
+   "cx": 4223.6,
+   "cy": -2946.8,
+   "sx": 1271.2,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -16.65
+  }
+ ],
+ "obstacles": [
+  {
+   "name": "Area0_Entry_Block0",
+   "group": "Area0_Entry",
+   "cx": -700,
+   "cy": -500,
+   "sx": 120.0,
+   "sy": 120.0,
+   "h": 100.0,
+   "yaw": 10
+  },
+  {
+   "name": "Area0_Entry_Block1",
+   "group": "Area0_Entry",
+   "cx": -700,
+   "cy": 500,
+   "sx": 120.0,
+   "sy": 120.0,
+   "h": 100.0,
+   "yaw": -10
+  },
+  {
+   "name": "Area1_Post_Block0",
+   "group": "Area1_Post",
+   "cx": 2800,
+   "cy": -2900,
+   "sx": 250.0,
+   "sy": 250.0,
+   "h": 160.0,
+   "yaw": 35
+  },
+  {
+   "name": "Area2_Ruin_Block0",
+   "group": "Area2_Ruin",
+   "cx": 5600,
+   "cy": -3600,
+   "sx": 600,
+   "sy": 80.0,
+   "h": 160.0,
+   "yaw": -8
+  },
+  {
+   "name": "Area2_Ruin_Block1",
+   "group": "Area2_Ruin",
+   "cx": 6500,
+   "cy": -2900,
+   "sx": 80.0,
+   "sy": 600,
+   "h": 160.0,
+   "yaw": -8
+  },
+  {
+   "name": "Area2_Ruin_Block2",
+   "group": "Area2_Ruin",
+   "cx": 6300,
+   "cy": -3800,
+   "sx": 400,
+   "sy": 80.0,
+   "h": 160.0,
+   "yaw": 30
+  },
+  {
+   "name": "Area3_Ledge_Block0",
+   "group": "Area3_Ledge",
+   "cx": 8800,
+   "cy": -3800,
+   "sx": 500,
+   "sy": 80.0,
+   "h": 100.0,
+   "yaw": 15
+  },
+  {
+   "name": "Area3_Ledge_Block1",
+   "group": "Area3_Ledge",
+   "cx": 9300,
+   "cy": -4500,
+   "sx": 500,
+   "sy": 80.0,
+   "h": 100.0,
+   "yaw": 15
+  },
+  {
+   "name": "Area4_Cross_Block0",
+   "group": "Area4_Cross",
+   "cx": 4800,
+   "cy": 100,
+   "sx": 300,
+   "sy": 300,
+   "h": 400,
+   "yaw": 45
+  },
+  {
+   "name": "Area5_Colonnade_Block0",
+   "group": "Area5_Colonnade",
+   "cx": 7600,
+   "cy": -350.0,
+   "sx": 120.0,
+   "sy": 120.0,
+   "h": 400,
+   "yaw": 0
+  },
+  {
+   "name": "Area5_Colonnade_Block1",
+   "group": "Area5_Colonnade",
+   "cx": 8300,
+   "cy": -350.0,
+   "sx": 120.0,
+   "sy": 120.0,
+   "h": 400,
+   "yaw": 0
+  },
+  {
+   "name": "Area5_Colonnade_Block2",
+   "group": "Area5_Colonnade",
+   "cx": 9000,
+   "cy": -350.0,
+   "sx": 120.0,
+   "sy": 120.0,
+   "h": 400,
+   "yaw": 0
+  },
+  {
+   "name": "Area5_Colonnade_Block3",
+   "group": "Area5_Colonnade",
+   "cx": 7600,
+   "cy": 550.0,
+   "sx": 120.0,
+   "sy": 120.0,
+   "h": 400,
+   "yaw": 0
+  },
+  {
+   "name": "Area5_Colonnade_Block4",
+   "group": "Area5_Colonnade",
+   "cx": 8300,
+   "cy": 550.0,
+   "sx": 120.0,
+   "sy": 120.0,
+   "h": 400,
+   "yaw": 0
+  },
+  {
+   "name": "Area5_Colonnade_Block5",
+   "group": "Area5_Colonnade",
+   "cx": 9000,
+   "cy": 550.0,
+   "sx": 120.0,
+   "sy": 120.0,
+   "h": 400,
+   "yaw": 0
+  },
+  {
+   "name": "Area6_Pit_Block0",
+   "group": "Area6_Pit",
+   "cx": 2500,
+   "cy": 3100,
+   "sx": 600,
+   "sy": 600,
+   "h": 120.0,
+   "yaw": 20
+  },
+  {
+   "name": "Area7_Camp_Block0",
+   "group": "Area7_Camp",
+   "cx": 6200,
+   "cy": 3400,
+   "sx": 150.0,
+   "sy": 150.0,
+   "h": 120.0,
+   "yaw": 10
+  },
+  {
+   "name": "Area7_Camp_Block1",
+   "group": "Area7_Camp",
+   "cx": 7000,
+   "cy": 3900,
+   "sx": 150.0,
+   "sy": 150.0,
+   "h": 120.0,
+   "yaw": -20
+  },
+  {
+   "name": "Area7_Camp_Block2",
+   "group": "Area7_Camp",
+   "cx": 6600,
+   "cy": 4000,
+   "sx": 250.0,
+   "sy": 150.0,
+   "h": 120.0,
+   "yaw": 5
+  },
+  {
+   "name": "Area8_Boss_Block0",
+   "group": "Area8_Boss",
+   "cx": 11400,
+   "cy": -800,
+   "sx": 200,
+   "sy": 200,
+   "h": 550.0,
+   "yaw": 0
+  },
+  {
+   "name": "Area8_Boss_Block1",
+   "group": "Area8_Boss",
+   "cx": 13400,
+   "cy": -800,
+   "sx": 200,
+   "sy": 200,
+   "h": 550.0,
+   "yaw": 0
+  },
+  {
+   "name": "Area8_Boss_Block2",
+   "group": "Area8_Boss",
+   "cx": 11400,
+   "cy": 800,
+   "sx": 200,
+   "sy": 200,
+   "h": 550.0,
+   "yaw": 0
+  },
+  {
+   "name": "Area8_Boss_Block3",
+   "group": "Area8_Boss",
+   "cx": 13400,
+   "cy": 800,
+   "sx": 200,
+   "sy": 200,
+   "h": 550.0,
+   "yaw": 0
+  }
+ ],
+ "monsters": [
+  {
+   "name": "Area1_Post_A00",
+   "group": "Area1_Post",
+   "base_id": 1121,
+   "x": 2879.6,
+   "y": -2199.3,
+   "yaw": -194.6,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area1_Post_A01",
+   "group": "Area1_Post",
+   "base_id": 1121,
+   "x": 2458.3,
+   "y": -3125.7,
+   "yaw": 135.2,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area1_Post_C02",
+   "group": "Area1_Post",
+   "base_id": 1123,
+   "x": 3133.0,
+   "y": -2490.1,
+   "yaw": 161.0,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area2_Ruin_A03",
+   "group": "Area2_Ruin",
+   "base_id": 1121,
+   "x": 5946.3,
+   "y": -2990.3,
+   "yaw": -155.3,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area2_Ruin_A04",
+   "group": "Area2_Ruin",
+   "base_id": 1121,
+   "x": 5092.5,
+   "y": -4049.4,
+   "yaw": 117.4,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area2_Ruin_B05",
+   "group": "Area2_Ruin",
+   "base_id": 1122,
+   "x": 5399.6,
+   "y": -4233.9,
+   "yaw": 149.1,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area2_Ruin_B06",
+   "group": "Area2_Ruin",
+   "base_id": 1122,
+   "x": 6629.0,
+   "y": -3204.0,
+   "yaw": -163.4,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area2_Ruin_C07",
+   "group": "Area2_Ruin",
+   "base_id": 1123,
+   "x": 6576.2,
+   "y": -3622.1,
+   "yaw": 157.9,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area3_Ledge_B08",
+   "group": "Area3_Ledge",
+   "base_id": 1122,
+   "x": 9947.2,
+   "y": -4678.9,
+   "yaw": 148.3,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area3_Ledge_B09",
+   "group": "Area3_Ledge",
+   "base_id": 1122,
+   "x": 9710.8,
+   "y": -4892.3,
+   "yaw": 150.9,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area3_Ledge_C10",
+   "group": "Area3_Ledge",
+   "base_id": 1123,
+   "x": 9152.4,
+   "y": -4060.3,
+   "yaw": -180.0,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area3_Ledge_C11",
+   "group": "Area3_Ledge",
+   "base_id": 1123,
+   "x": 9396.3,
+   "y": -4746.9,
+   "yaw": 148.6,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area4_Cross_A12",
+   "group": "Area4_Cross",
+   "base_id": 1121,
+   "x": 4709.4,
+   "y": 501.4,
+   "yaw": -170.6,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area4_Cross_A13",
+   "group": "Area4_Cross",
+   "base_id": 1121,
+   "x": 4999.6,
+   "y": 623.0,
+   "yaw": -173.0,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area4_Cross_A14",
+   "group": "Area4_Cross",
+   "base_id": 1121,
+   "x": 4632.7,
+   "y": -323.1,
+   "yaw": 186.3,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area4_Cross_B15",
+   "group": "Area4_Cross",
+   "base_id": 1122,
+   "x": 4689.0,
+   "y": 1039.5,
+   "yaw": -127.9,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area4_Cross_B16",
+   "group": "Area4_Cross",
+   "base_id": 1122,
+   "x": 3974.3,
+   "y": -2.1,
+   "yaw": 192.3,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area4_Cross_C17",
+   "group": "Area4_Cross",
+   "base_id": 1123,
+   "x": 4112.8,
+   "y": 352.7,
+   "yaw": -177.5,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area5_Colonnade_A18",
+   "group": "Area5_Colonnade",
+   "base_id": 1121,
+   "x": 8553.1,
+   "y": -200.1,
+   "yaw": 181.5,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area5_Colonnade_A19",
+   "group": "Area5_Colonnade",
+   "base_id": 1121,
+   "x": 9278.7,
+   "y": -214.2,
+   "yaw": 191.5,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area5_Colonnade_B20",
+   "group": "Area5_Colonnade",
+   "base_id": 1122,
+   "x": 7927.4,
+   "y": -199.3,
+   "yaw": 145.3,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area5_Colonnade_C21",
+   "group": "Area5_Colonnade",
+   "base_id": 1123,
+   "x": 8949.8,
+   "y": 24.0,
+   "yaw": 193.3,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area6_Pit_A22",
+   "group": "Area6_Pit",
+   "base_id": 1121,
+   "x": 2533.7,
+   "y": 2486.2,
+   "yaw": -165.5,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area6_Pit_A23",
+   "group": "Area6_Pit",
+   "base_id": 1121,
+   "x": 2815.1,
+   "y": 3918.1,
+   "yaw": -117.6,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area6_Pit_B24",
+   "group": "Area6_Pit",
+   "base_id": 1122,
+   "x": 1797.9,
+   "y": 2888.7,
+   "yaw": -93.6,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area6_Pit_C25",
+   "group": "Area6_Pit",
+   "base_id": 1123,
+   "x": 1949.1,
+   "y": 3452.9,
+   "yaw": -98.6,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area7_Camp_A26",
+   "group": "Area7_Camp",
+   "base_id": 1121,
+   "x": 7433.2,
+   "y": 4063.1,
+   "yaw": -177.0,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area7_Camp_A27",
+   "group": "Area7_Camp",
+   "base_id": 1121,
+   "x": 7478.5,
+   "y": 4400.5,
+   "yaw": -175.3,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area7_Camp_B28",
+   "group": "Area7_Camp",
+   "base_id": 1122,
+   "x": 7072.8,
+   "y": 2932.2,
+   "yaw": 159.5,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area7_Camp_B29",
+   "group": "Area7_Camp",
+   "base_id": 1122,
+   "x": 6947.8,
+   "y": 3276.3,
+   "yaw": 167.7,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area7_Camp_C30",
+   "group": "Area7_Camp",
+   "base_id": 1123,
+   "x": 7309.7,
+   "y": 3408.5,
+   "yaw": 187.3,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area8_Boss_Boss31",
+   "group": "Area8_Boss",
+   "base_id": 1129,
+   "x": 13200,
+   "y": 0,
+   "yaw": 178.9,
+   "scale": 1.65,
+   "boss": true
+  }
+ ],
+ "player_start": {
+  "x": -300,
+  "y": 0,
+  "yaw": 1.1
+ },
+ "bounds": {
+  "min": [
+   -2048.5,
+   -6115.8
+  ],
+  "max": [
+   15601.5,
+   5534.2
+  ]
+ },
+ "area_stats": {
+  "Area0_Entry": {
+   "area_m2": 311,
+   "monsters": 0
+  },
+  "Area1_Post": {
+   "area_m2": 209,
+   "monsters": 3
+  },
+  "Area2_Ruin": {
+   "area_m2": 468,
+   "monsters": 5
+  },
+  "Area3_Ledge": {
+   "area_m2": 360,
+   "monsters": 4
+  },
+  "Area4_Cross": {
+   "area_m2": 569,
+   "monsters": 6
+  },
+  "Area5_Colonnade": {
+   "area_m2": 316,
+   "monsters": 4
+  },
+  "Area6_Pit": {
+   "area_m2": 364,
+   "monsters": 4
+  },
+  "Area7_Camp": {
+   "area_m2": 381,
+   "monsters": 5
+  },
+  "Area8_Boss": {
+   "area_m2": 1230,
+   "monsters": 1
+  }
+ },
+ "problems": []
+}

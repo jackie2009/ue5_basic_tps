@@ -99,7 +99,8 @@ public:
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
 
-	virtual void SelfOnHurt(float Damage, FVector HitLocation)  ;
+	/** bHitReact = false：附加伤害（灼烧每跳、闪电连锁等），照常飘字、扣血、拉仇恨，但不播受击动作，不打断 */
+	virtual void SelfOnHurt(float Damage, FVector HitLocation, bool bHitReact = true);
 	virtual void SelfOnDead()  ;
 	
 	

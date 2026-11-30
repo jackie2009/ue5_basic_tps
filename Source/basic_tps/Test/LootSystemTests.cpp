@@ -119,6 +119,24 @@ bool FLootAffixAndConfigTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Rare weapon has 3 affixes"), RareSword.DynamicAttributes.Num(), 3);
 	TestTrue(TEXT("Rare weapon guarantees WeaponDamagePercent (7020)"), RareSword.DynamicAttributes.Contains(7020));
 
+	// 武器只带一种元素：随机 300 把稀有 / 暗金武器，附加火焰 / 冰霜 / 闪电最多出现一种
+	{
+		int32 MultiElement = 0, WithElement = 0;
+		for (int32 i = 0; i < 300; ++i)
+		{
+			const FItemInstance W = DB->CreateRolledInstance(201, 2 + (i % 2), Rng);
+			int32 Kinds = 0;
+			for (const int32 Attr : { (int32)EItemAffixAttr::ElementFire, (int32)EItemAffixAttr::ElementIce, (int32)EItemAffixAttr::ElementLightning })
+			{
+				if (W.GetDynamicAttr(7, Attr) > 0) ++Kinds;
+			}
+			if (Kinds > 0) ++WithElement;
+			if (Kinds > 1) ++MultiElement;
+		}
+		TestTrue(TEXT("Some weapons roll an element"), WithElement > 0);
+		TestEqual(TEXT("Weapon never rolls two element types"), MultiElement, 0);
+	}
+
 	const FItemInstance UniqueNeck = DB->CreateRolledInstance(32009, 0, Rng);
 	TestEqual(TEXT("Unique item enforces QualityMin=3"), UniqueNeck.Quality, 3);
 	TestTrue(TEXT("Unique item has >= 4 affixes including ExtraAttributes"), UniqueNeck.DynamicAttributes.Num() >= 4);

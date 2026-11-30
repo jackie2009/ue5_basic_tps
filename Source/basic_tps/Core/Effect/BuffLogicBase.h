@@ -30,8 +30,8 @@ public:
 	UPROPERTY(EditAnywhere)
 	int32  group;//分组，同组替换
  
-	/** 勾选后每 0.5 秒调用一次 OnIntervalTick（间隔全局统一，见 UBuffComponent::IntervalTickSeconds） */
-	UPROPERTY(EditAnywhere, meta = (DisplayName = "周期作用（每 0.5 秒）"))
+	/** 勾选后每 1.5 秒调用一次 OnIntervalTick（间隔全局统一，见 UBuffComponent::IntervalTickSeconds） */
+	UPROPERTY(EditAnywhere, meta = (DisplayName = "周期作用（每 1.5 秒）"))
 	bool bIntervalTick = false;
 	 
 	 
@@ -93,7 +93,7 @@ public:
 	
 	//给蓝图子类扩展
 	
-	UFUNCTION(BlueprintImplementableEvent ,meta=(ToolTip="每 0.5 秒执行一次效果（需勾选“周期作用”）"))
+	UFUNCTION(BlueprintImplementableEvent ,meta=(ToolTip="每 1.5 秒执行一次效果（需勾选“周期作用”）。这里造成的伤害自动不播受击动作"))
 	void OnIntervalTick();
 	UFUNCTION(BlueprintImplementableEvent ,meta=(ToolTip="受到伤害时执行"))
 	void OnTakeDamage();

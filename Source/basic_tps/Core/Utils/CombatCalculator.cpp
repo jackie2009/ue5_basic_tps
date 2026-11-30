@@ -25,7 +25,7 @@
 // 伤害公式见《游戏设计/04_战斗属性与伤害公式_概念设计.md》第六节：
 // 物理 =（武器伤害随机 + 攻击力随机 + 技能固定伤害）× 技能倍率 ×（1 + 物理伤害%）
 // 元素 =（附加该元素伤害 + 技能自带该元素伤害）× 技能倍率 ×（1 + 元素伤害%）
-// 火焰不进这一下的伤害：减抗后全部转成灼烧（持续 3 秒，0.5 秒一跳），详见 06 文档
+// 火焰不进这一下的伤害：减抗后全部转成灼烧（持续 6 秒，1.5 秒一跳），详见 06 文档
 // 整体 × 暴击系数（1.5 + 暴击伤害%）× 体力区倍率 × 中毒倍率（后两者乘积不低于 0.5）
 // 物理吃护甲：护甲 ÷（护甲 + K），K = 4 + 7 × 区域等级；元素吃抗性（上限 75%）
 
@@ -110,7 +110,7 @@ namespace CombatCalcInternal
 		const float LightningDealt = C.ElementDamage[DamageElementEnum::Lightning] * Scale;
 
 		// 火焰 → 灼烧（= 暗黑2的毒）：有火焰伤害就必定触发；持续时间内总伤害 = 减抗后的火焰伤害（不吃暴击、体力区、格挡）。
-		// 按 0.5 秒一跳：持续时间取整到整跳，每跳扣血 = 总伤害 ÷ 跳数。
+		// 按 Buff 周期（1.5 秒）一跳：持续时间取整到整跳，每跳扣血 = 总伤害 ÷ 跳数。
 		// 每跳至少 1 点：总伤害不够分（例如 3 点）就减少跳数，提前结束（3 点 = 3 跳、1.5 秒）
 		const float FireTotal = C.ElementDamage[DamageElementEnum::Fire];
 		if (bVictimAlive && FireTotal > 0.0f)
@@ -142,7 +142,7 @@ namespace CombatCalcInternal
 		// 闪电 → 连锁（有闪电就必定触发；不是受击方身上的状态，目标死了也能跳）
 		if (LightningDealt > 0.0f)
 		{
-			SetProc(Result, EElementProc::Chain, 0.0f, LightningDealt);
+			SetProc(Result, EElementProc::Lightning, 0.0f, LightningDealt);
 		}
 
 		// 毒：攻击方“命中施毒几率%”，只有锐器物理命中才施毒（切开皮肉）。

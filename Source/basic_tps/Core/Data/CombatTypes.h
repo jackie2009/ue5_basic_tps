@@ -162,14 +162,14 @@ enum class ESkillTargetType : uint8
 
 /**
  * 元素状态（C++ 只判定，蓝图按结果加 Buff）。值的含义：
- * 灼烧 = 每次扣血；冰缓 = 限速比例（1.0 = 冻结）；闪电连锁 = 这一下的闪电伤害（传给 TriggerLightningChain）；中毒 = 输出降低 %
+ * 灼烧 = 每次扣血；冰缓 = 限速比例（1.0 = 冻结）；闪电 = 这一下打出的闪电伤害（要连锁就传给 TriggerLightningChain）；中毒 = 输出降低 %
  */
 UENUM(BlueprintType)
 enum class EElementProc : uint8
 {
 	Burn	UMETA(DisplayName = "灼烧"),
 	Chill	UMETA(DisplayName = "冰缓"),
-	Chain	UMETA(DisplayName = "闪电连锁"),
+	Lightning	UMETA(DisplayName = "闪电"),
 	Poison	UMETA(DisplayName = "中毒"),
 	Count	UMETA(Hidden)
 };

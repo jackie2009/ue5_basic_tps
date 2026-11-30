@@ -13,7 +13,7 @@ class FLootPickupInputProcessor;
  * 2. 提供控制台命令：
  *    - Loot.SpawnHere <ProfileId> [Level=35] [MF=0] [BaseGold=1000] 方便 PIE 随时测试爆装表现。
  *    - prop <BaseID> [Quality] [Count=1] GM 直接发指定道具到玩家背包。
- *    - prop.elem ... GM 发一把附加大量元素伤害的武器，测试元素状态触发。
+ *    - prop.elem ... GM 发一把附加某一种元素伤害的武器（武器只带一种元素），测试元素状态触发。
  */
 UCLASS()
 class BASIC_TPS_API ULootWorldSubsystem : public UWorldSubsystem

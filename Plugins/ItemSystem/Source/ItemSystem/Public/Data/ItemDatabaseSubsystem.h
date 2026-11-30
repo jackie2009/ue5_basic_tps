@@ -86,7 +86,8 @@ private:
 	void LoadAffixesJson(const FString& FilePath);
 	void RollAffixesForInstance(const FItemBaseRow& Row, FItemInstance& Item, FRandomStream& Rng) const;
 	int32 RollSingleAffixValue(const FRandomAffixRow& Affix, int32 ItemLevel, int32 Quality, int32 ScalePercent, FRandomStream& Rng) const;
-	int32 PickRandomEnabledAffixID(int32 EquipType, const TMap<int32, int32>& Existing, FRandomStream& Rng) const;
+	/** Row 不为空且是武器时，遵守“武器只带一种元素”：已有（或底材固定带）某种附加元素伤害，就不再抽另外两种 */
+	int32 PickRandomEnabledAffixID(int32 EquipType, const TMap<int32, int32>& Existing, FRandomStream& Rng, const FItemBaseRow* Row = nullptr) const;
 
 	TMap<int32, FItemBaseRow> Rows;
 	TArray<int32> OrderedIDs;

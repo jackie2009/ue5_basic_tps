@@ -3,17 +3,31 @@
 #include "CoreMinimal.h"
 #include "Subsystems/LocalPlayerSubsystem.h"
 #include "InputCoreTypes.h"
+#include "Data/ItemSystemTypes.h"
 #include "ItemSystemUISubsystem.generated.h"
 
 class APlayerController;
+class AGameModeBase;
 class UInventoryScreenWidget;
 class UInventoryGridComponent;
 class UEquipmentComponent;
 class FItemSystemInputProcessor;
 
+/** 跨关卡携带的背包/装备快照（不进蓝图） */
+struct FItemSystemCarryOver
+{
+	bool bValid = false;
+	bool bHadEquipment = false; // 上一关有没有装备栏组件（没有的话新关卡照常发测试装备）
+	int32 Gold = 0;
+	TArray<TPair<int32, FItemInstance>> BagItems; // 锚点 + 物品
+	TArray<FItemInstance> Equipment;              // 下标 = EEquipSlot
+};
+
 /**
  * 道具系统 UI 入口：按键开关背包界面；首次打开时给 PlayerController 挂上背包/装备组件。
  * 自成一体，不需要修改角色或战斗代码。
+ * 切关卡（传送门 / open 命令）时自动把背包、金币、装备带到新关卡：切关前快照，新关卡玩家登录后还原。
+ * 快照存在 LocalPlayer 子系统里，结束 PIE / 退出游戏就没了（不是存档）。
  */
 UCLASS()
 class ITEMSYSTEMUI_API UItemSystemUISubsystem : public ULocalPlayerSubsystem
@@ -44,6 +58,15 @@ private:
 	bool IsGameViewportFocused() const;
 	void EnsureComponents(APlayerController* PC, UInventoryGridComponent*& OutBag, UEquipmentComponent*& OutEquipment);
 	void SeedTestItems(UInventoryGridComponent* Bag, UEquipmentComponent* Equipment);
+
+	// ---- 跨关卡携带
+	void HandlePreLoadMap(const FString& MapName);
+	void HandlePostLogin(AGameModeBase* GameMode, APlayerController* NewPlayer);
+	void RestoreCarryOver(UInventoryGridComponent* Bag, UEquipmentComponent* Equipment);
+
+	FItemSystemCarryOver CarryOver;
+	FDelegateHandle PreLoadMapHandle;
+	FDelegateHandle PostLoginHandle;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInventoryScreenWidget> Screen;

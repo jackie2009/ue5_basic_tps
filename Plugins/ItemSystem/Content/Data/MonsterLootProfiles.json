@@ -138,6 +138,63 @@
           "bAllowDuplicate": true
         }
       ]
+    },
+    "Boss_ValleyD": {
+      "Tier": "Boss",
+      "GoldChance": 1.0,
+      "GoldScaleMin": 1.0,
+      "GoldScaleMax": 1.4,
+      "RollGroups": [
+        {
+          "PoolId": "Pool_CommonEquip",
+          "RollCountMin": 2,
+          "RollCountMax": 3,
+          "bAllowDuplicate": false
+        }
+      ]
+    },
+    "Boss_ValleyE": {
+      "Tier": "Boss",
+      "GoldChance": 1.0,
+      "GoldScaleMin": 1.1,
+      "GoldScaleMax": 1.5,
+      "RollGroups": [
+        {
+          "PoolId": "Pool_CommonEquip",
+          "RollCountMin": 3,
+          "RollCountMax": 4,
+          "bAllowDuplicate": false
+        }
+      ]
+    },
+    "Boss_ValleyF": {
+      "Tier": "Boss",
+      "GoldChance": 1.0,
+      "GoldScaleMin": 1.3,
+      "GoldScaleMax": 1.8,
+      "UniqueWeightMultiplier": 1.5,
+      "GuaranteedDrops": [
+        {
+          "ItemID": 32009,
+          "ForcedQuality": 3,
+          "Count": 1,
+          "bFirstKillOnly": true
+        }
+      ],
+      "RollGroups": [
+        {
+          "PoolId": "Pool_CommonEquip",
+          "RollCountMin": 4,
+          "RollCountMax": 6,
+          "bAllowDuplicate": false
+        },
+        {
+          "PoolId": "Pool_SkeletonKingExclusive",
+          "RollCountMin": 1,
+          "RollCountMax": 1,
+          "bAllowDuplicate": true
+        }
+      ]
     }
   },
   "DropIdMap": {
@@ -149,6 +206,9 @@
     "14": "Mob_Goblin",
     "25": "Boss_SpiderQueen",
     "35": "Default_Champion",
-    "38": "Boss_SkeletonKing"
+    "38": "Boss_SkeletonKing",
+    "1119": "Boss_ValleyD",
+    "1129": "Boss_ValleyE",
+    "1139": "Boss_ValleyF"
   }
 }

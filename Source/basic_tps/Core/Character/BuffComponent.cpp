@@ -154,12 +154,16 @@ void UBuffComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorC
         if (!BuffList.IsValidIndex(i)) continue;
         UBuffLogicBase* Buff = BuffList[i];
 
-        // 周期作用：每 0.5 秒一次，按固定节拍补齐，到期前该作用的次数一次不少（持续 3 秒 = 6 次）
+        // 周期作用：每 1.5 秒一次（IntervalTickSeconds），按固定节拍补齐，到期前该作用的次数一次不少（持续 6 秒 = 4 次）。
+        // 作用期间自己受到的伤害（灼烧每跳等持续伤害）不播受击动作
         if (Buff->bIntervalTick) {
             const float LastTickTime = FMath::Min(CurrentTime, Buff->DieTime + 1e-3f);
+            UCombatComponent* OwnerCombat = Character ? Character->CombatComp.Get() : nullptr;
             while (Buff->NextEffectTime <= LastTickTime) {
                 Buff->NextEffectTime += IntervalTickSeconds;
+                if (OwnerCombat) ++OwnerCombat->NoHitReactDepth;
                 Buff->OnIntervalTick();
+                if (OwnerCombat) --OwnerCombat->NoHitReactDepth;
                 if (bIsOwnerDead) return;  // 死亡跳出
                 if (!BuffList.IsValidIndex(i) || BuffList[i] != Buff) break;  // 蓝图里把自己移除了
             }

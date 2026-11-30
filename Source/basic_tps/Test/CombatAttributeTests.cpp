@@ -261,7 +261,7 @@ bool FCombatElementStatusAndChain::RunTest(const FString& Parameters)
 	// UObject 不能拷贝，逐项记下原值
 	const TArray<float> SavedFloats = { Cfg->BurnDuration, Cfg->ChillSlow, Cfg->ChillDuration, Cfg->FreezeHpPercent, Cfg->FreezeDuration, Cfg->PoisonDuration };
 	const int32 SavedPoisonReduce = Cfg->PoisonOutputReduce;
-	Cfg->BurnDuration = 3.0f;
+	Cfg->BurnDuration = 6.0f;
 	Cfg->ChillSlow = 0.3f;
 	Cfg->ChillDuration = 3.0f;
 	Cfg->FreezeHpPercent = 15.0f;
@@ -272,45 +272,45 @@ bool FCombatElementStatusAndChain::RunTest(const FString& Parameters)
 	auto On = [](const FCombatResult& R, EElementProc T) { float D, V; return R.GetElementProc(T, D, V); };
 	auto Dur = [](const FCombatResult& R, EElementProc T) { float D, V; R.GetElementProc(T, D, V); return D; };
 	auto Val = [](const FCombatResult& R, EElementProc T) { float D, V; R.GetElementProc(T, D, V); return V; };
-	const EElementProc BurnP = EElementProc::Burn, ChillP = EElementProc::Chill, ChainP = EElementProc::Chain, PoisonP = EElementProc::Poison;
+	const EElementProc BurnP = EElementProc::Burn, ChillP = EElementProc::Chill, LightningP = EElementProc::Lightning, PoisonP = EElementProc::Poison;
 
-	// 1. 火焰 → 灼烧（= 暗黑2的毒）：火焰不进这一下；必定触发；3 秒 / 0.5 秒一跳 = 6 跳，总伤害 = 火焰 100 → 每跳 17
+	// 1. 火焰 → 灼烧（= 暗黑2的毒）：火焰不进这一下；必定触发；6 秒 / 1.5 秒一跳 = 4 跳，总伤害 = 火焰 100 → 每跳 25
 	ACombatCharacter* BurnTarget = Scene.SpawnEnemy(FVector(200, 0, 0), 1000);
 	FCombatResult FireHit = Hit(Hero, BurnTarget, Fire, { 100, 100 });
 	TestEqual(TEXT("Fire is not part of the hit"), BurnTarget->CharacterDataComp->GetCurrentHP(), 1000);
 	TestTrue(TEXT("Burn always triggers"), On(FireHit, BurnP));
-	TestTrue(TEXT("Burn duration 3s"), FMath::IsNearlyEqual(Dur(FireHit, BurnP), 3.0f, 1e-3f));
-	TestTrue(TEXT("Burn per tick = 100 / 6"), FMath::IsNearlyEqual(Val(FireHit, BurnP), 17.0f, 1e-3f));
+	TestTrue(TEXT("Burn duration 6s"), FMath::IsNearlyEqual(Dur(FireHit, BurnP), 6.0f, 1e-3f));
+	TestTrue(TEXT("Burn per tick = 100 / 4"), FMath::IsNearlyEqual(Val(FireHit, BurnP), 25.0f, 1e-3f));
 	TestFalse(TEXT("Fire hit does not chill"), On(FireHit, ChillP));
-	Scene.Advance(3.3f);
+	Scene.Advance(6.6f);
 	TestEqual(TEXT("C++ does not apply burn by itself"), BurnTarget->CharacterDataComp->GetCurrentHP(), 1000);
 
-	// 火抗 40% → 总灼烧 60 → 每跳 10
+	// 火抗 40% → 总灼烧 60 → 每跳 15
 	SetAttr(BurnTarget, AttributeEnum::FireDefence, 40);
-	TestTrue(TEXT("Fire resist lowers burn"), FMath::IsNearlyEqual(Val(Hit(Hero, BurnTarget, Fire, { 100, 100 }), BurnP), 10.0f, 1e-3f));
+	TestTrue(TEXT("Fire resist lowers burn"), FMath::IsNearlyEqual(Val(Hit(Hero, BurnTarget, Fire, { 100, 100 }), BurnP), 15.0f, 1e-3f));
 	SetAttr(BurnTarget, AttributeEnum::FireDefence, 0);
 
-	// 状态抵抗 50% → 1.5 秒 = 3 跳，总伤害不变 → 每跳 33；状态抵抗 100% → 不灼烧
+	// 状态抵抗 50% → 3 秒 = 2 跳，总伤害不变 → 每跳 50；状态抵抗 100% → 不灼烧
 	SetAttr(BurnTarget, AttributeEnum::StatusResist, 50);
 	FCombatResult Resisted = Hit(Hero, BurnTarget, Fire, { 100, 100 });
-	TestTrue(TEXT("Status resist shortens burn"), FMath::IsNearlyEqual(Dur(Resisted, BurnP), 1.5f, 1e-3f));
-	TestTrue(TEXT("Shorter burn hits harder per tick"), FMath::IsNearlyEqual(Val(Resisted, BurnP), 33.0f, 1e-3f));
+	TestTrue(TEXT("Status resist shortens burn"), FMath::IsNearlyEqual(Dur(Resisted, BurnP), 3.0f, 1e-3f));
+	TestTrue(TEXT("Shorter burn hits harder per tick"), FMath::IsNearlyEqual(Val(Resisted, BurnP), 50.0f, 1e-3f));
 	SetAttr(BurnTarget, AttributeEnum::StatusResist, 100);
 	TestFalse(TEXT("100% status resist blocks burn"), On(Hit(Hero, BurnTarget, Fire, { 100, 100 }), BurnP));
 	SetAttr(BurnTarget, AttributeEnum::StatusResist, 0);
 
-	// 总量不够每跳 1 点就提前结束：火焰 4 → 4 跳、2 秒，每跳 1；火焰 30 → 6 跳、每跳 5
-	TestTrue(TEXT("Small burn ends early"), FMath::IsNearlyEqual(Dur(Hit(Hero, BurnTarget, Fire, { 100, 4 }), BurnP), 2.0f, 1e-3f));
-	TestTrue(TEXT("Small burn 1 per tick"), FMath::IsNearlyEqual(Val(Hit(Hero, BurnTarget, Fire, { 100, 4 }), BurnP), 1.0f, 1e-3f));
-	TestTrue(TEXT("Burn 30 = 6 ticks x 5"), FMath::IsNearlyEqual(Val(Hit(Hero, BurnTarget, Fire, { 100, 30 }), BurnP), 5.0f, 1e-3f));
+	// 总量不够每跳 1 点就提前结束：火焰 3 → 3 跳、4.5 秒，每跳 1；火焰 28 → 4 跳、每跳 7
+	TestTrue(TEXT("Small burn ends early"), FMath::IsNearlyEqual(Dur(Hit(Hero, BurnTarget, Fire, { 100, 3 }), BurnP), 4.5f, 1e-3f));
+	TestTrue(TEXT("Small burn 1 per tick"), FMath::IsNearlyEqual(Val(Hit(Hero, BurnTarget, Fire, { 100, 3 }), BurnP), 1.0f, 1e-3f));
+	TestTrue(TEXT("Burn 28 = 4 ticks x 7"), FMath::IsNearlyEqual(Val(Hit(Hero, BurnTarget, Fire, { 100, 28 }), BurnP), 7.0f, 1e-3f));
 
-	// 物理武器带附加火焰：这一下只有物理 50，火焰 60 全部进灼烧 → 每跳 10
+	// 物理武器带附加火焰：这一下只有物理 50，火焰 60 全部进灼烧 → 每跳 15
 	SetAttr(Hero, AttributeEnum::AttackLow, 50);
 	SetAttr(Hero, AttributeEnum::AttackHigh, 50);
 	SetAttr(Hero, AttributeEnum::ElementFire, 60);
 	FCombatResult FireWeapon = Hit(Hero, BurnTarget, Physical, { 100, 0 });
 	TestEqual(TEXT("Weapon fire is not added to the hit"), FireWeapon.Calc.DamageBeforeCommit, 50);
-	TestTrue(TEXT("Weapon fire becomes burn"), FMath::IsNearlyEqual(Val(FireWeapon, BurnP), 10.0f, 1e-3f));
+	TestTrue(TEXT("Weapon fire becomes burn"), FMath::IsNearlyEqual(Val(FireWeapon, BurnP), 15.0f, 1e-3f));
 	SetAttr(Hero, AttributeEnum::AttackLow, 0);
 	SetAttr(Hero, AttributeEnum::AttackHigh, 0);
 	SetAttr(Hero, AttributeEnum::ElementFire, 0);
@@ -339,11 +339,11 @@ bool FCombatElementStatusAndChain::RunTest(const FString& Parameters)
 	const float RageBefore = Hero->GetCurrentRage();
 	FCombatResult Zap = Hit(Hero, ChainA, Physical, { 100, 0 }, Hero->NormalAttackSkillID, TEXT("weapon"));
 	TestEqual(TEXT("Primary target takes 50 lightning"), ChainA->CharacterDataComp->GetCurrentHP(), 950);
-	TestTrue(TEXT("Chain triggered"), On(Zap, ChainP));
-	TestTrue(TEXT("Chain value is the lightning damage dealt"), FMath::IsNearlyEqual(Val(Zap, ChainP), 50.0f, 0.01f));
+	TestTrue(TEXT("Chain triggered"), On(Zap, LightningP));
+	TestTrue(TEXT("Chain value is the lightning damage dealt"), FMath::IsNearlyEqual(Val(Zap, LightningP), 50.0f, 0.01f));
 	TestFalse(TEXT("Lightning has no burn/chill"), On(Zap, BurnP) || On(Zap, ChillP));
 	TestEqual(TEXT("No automatic chain"), ChainB->CharacterDataComp->GetCurrentHP(), 1000);
-	TestEqual(TEXT("Chain helper hits one nearby target"), UCombatCalculator::TriggerLightningChain(Hero, ChainA, Val(Zap, ChainP)), 1);
+	TestEqual(TEXT("Chain helper hits one nearby target"), UCombatCalculator::TriggerLightningChain(Hero, ChainA, Val(Zap, LightningP)), 1);
 	TestEqual(TEXT("Chained target takes 70%"), ChainB->CharacterDataComp->GetCurrentHP(), 965);
 	TestEqual(TEXT("Far target is not chained"), ChainFar->CharacterDataComp->GetCurrentHP(), 1000);
 	TestTrue(TEXT("Only the primary normal-attack hit gives +0.2 rage"), FMath::IsNearlyEqual(Hero->GetCurrentRage(), RageBefore + 0.2f, 1e-3f));

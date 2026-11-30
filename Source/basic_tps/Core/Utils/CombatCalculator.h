@@ -37,7 +37,7 @@ public:
 	static int32 ApplyExtraDamage(ACombatCharacter* Attacker, ACombatCharacter* Victim, int32 Element, float RawDamage);
 
 	/**
-	 * 闪电连锁（蓝图在“元素状态判定(闪电连锁)”为真时调用）：从 Origin 跳到附近敌人，每跳衰减。
+	 * 闪电连锁（蓝图在“元素状态判定(闪电)”为真时按需调用）：从 Origin 跳到附近敌人，每跳衰减。
 	 * LightningDamage 传判定给出的值（这一下的闪电伤害）。连锁伤害是附加伤害。返回打中的目标数。
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Combat")

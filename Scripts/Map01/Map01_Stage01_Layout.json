@@ -1,4 +1,5 @@
 {
+ "stage": 1,
  "units": "cm",
  "floor_thickness": 50.0,
  "wall_thickness": 50.0,
@@ -1020,234 +1021,236 @@
  ],
  "monsters": [
   {
-   "name": "Area1_Side_Skel00",
+   "name": "Area1_Side_A00",
    "group": "Area1_Side",
-   "base_id": 31,
-   "x": 4155.3,
-   "y": -1927.7,
-   "yaw": 168.6,
+   "base_id": 1111,
+   "x": 4167.2,
+   "y": -1911.1,
+   "yaw": 169.3,
+   "scale": 1.0,
    "boss": false
   },
   {
-   "name": "Area1_Side_Skel01",
+   "name": "Area1_Side_A01",
    "group": "Area1_Side",
-   "base_id": 31,
-   "x": 3194.2,
-   "y": -952.6,
-   "yaw": 184.2,
+   "base_id": 1111,
+   "x": 3200.5,
+   "y": -938.3,
+   "yaw": 183.2,
+   "scale": 1.0,
    "boss": false
   },
   {
-   "name": "Area1_Side_Skel02",
+   "name": "Area1_Side_B02",
    "group": "Area1_Side",
-   "base_id": 31,
-   "x": 2850.3,
-   "y": -1484.6,
-   "yaw": 170.4,
+   "base_id": 1112,
+   "x": 2845.9,
+   "y": -1492.5,
+   "yaw": 171.6,
+   "scale": 1.12,
    "boss": false
   },
   {
-   "name": "Area1_Side_Skel03",
+   "name": "Area1_Side_C03",
    "group": "Area1_Side",
-   "base_id": 31,
-   "x": 3820.3,
-   "y": -2327.9,
-   "yaw": 151.1,
+   "base_id": 1113,
+   "x": 3806.6,
+   "y": -2350.0,
+   "yaw": 151.5,
+   "scale": 0.92,
    "boss": false
   },
   {
-   "name": "Area2_Hub_Skel04",
+   "name": "Area2_Hub_A04",
    "group": "Area2_Hub",
-   "base_id": 31,
-   "x": 757.8,
-   "y": 4304.1,
-   "yaw": -78.9,
+   "base_id": 1111,
+   "x": 756.8,
+   "y": 4313.8,
+   "yaw": -97.0,
+   "scale": 1.0,
    "boss": false
   },
   {
-   "name": "Area2_Hub_Skel05",
+   "name": "Area2_Hub_A05",
    "group": "Area2_Hub",
-   "base_id": 31,
-   "x": 904.7,
-   "y": 3714.0,
-   "yaw": -87.1,
+   "base_id": 1111,
+   "x": 1521.6,
+   "y": 2343.5,
+   "yaw": -176.3,
+   "scale": 1.0,
    "boss": false
   },
   {
-   "name": "Area2_Hub_Skel06",
+   "name": "Area2_Hub_B06",
    "group": "Area2_Hub",
-   "base_id": 31,
-   "x": 750.2,
-   "y": 2957.9,
-   "yaw": -50.8,
+   "base_id": 1112,
+   "x": 935.0,
+   "y": 3392.2,
+   "yaw": -128.2,
+   "scale": 1.12,
    "boss": false
   },
   {
-   "name": "Area2_Hub_Skel07",
+   "name": "Area2_Hub_B07",
    "group": "Area2_Hub",
-   "base_id": 31,
-   "x": 1657.3,
-   "y": 2986.0,
-   "yaw": -122.8,
+   "base_id": 1112,
+   "x": 965.5,
+   "y": 3724.1,
+   "yaw": -99.0,
+   "scale": 1.12,
    "boss": false
   },
   {
-   "name": "Area2_Hub_Skel08",
+   "name": "Area2_Hub_C08",
    "group": "Area2_Hub",
-   "base_id": 302,
-   "x": 616.5,
-   "y": 3583.2,
-   "yaw": -38.2,
+   "base_id": 1113,
+   "x": 1654.9,
+   "y": 2980.8,
+   "yaw": -148.1,
+   "scale": 0.92,
    "boss": false
   },
   {
-   "name": "Area3_Open_Skel09",
+   "name": "Area3_Open_A09",
    "group": "Area3_Open",
-   "base_id": 31,
-   "x": 7209.6,
-   "y": 865.9,
-   "yaw": 138.8,
+   "base_id": 1111,
+   "x": 7236.4,
+   "y": 859.3,
+   "yaw": 139.8,
+   "scale": 1.0,
    "boss": false
   },
   {
-   "name": "Area3_Open_Skel10",
+   "name": "Area3_Open_A10",
    "group": "Area3_Open",
-   "base_id": 31,
-   "x": 4090.6,
-   "y": 1013.2,
-   "yaw": 98.1,
+   "base_id": 1111,
+   "x": 4073.6,
+   "y": 997.5,
+   "yaw": 103.4,
+   "scale": 1.0,
    "boss": false
   },
   {
-   "name": "Area3_Open_Skel11",
+   "name": "Area3_Open_A11",
    "group": "Area3_Open",
-   "base_id": 31,
-   "x": 6093.4,
-   "y": 1591.7,
-   "yaw": 148.2,
+   "base_id": 1111,
+   "x": 6104.9,
+   "y": 1585.8,
+   "yaw": 149.3,
+   "scale": 1.0,
    "boss": false
   },
   {
-   "name": "Area3_Open_Skel12",
+   "name": "Area3_Open_B12",
    "group": "Area3_Open",
-   "base_id": 31,
-   "x": 3973.8,
-   "y": 1494.0,
-   "yaw": 105.9,
+   "base_id": 1112,
+   "x": 3954.9,
+   "y": 1487.0,
+   "yaw": 113.6,
+   "scale": 1.12,
    "boss": false
   },
   {
-   "name": "Area3_Open_Skel13",
+   "name": "Area3_Open_B13",
    "group": "Area3_Open",
-   "base_id": 31,
-   "x": 6583.8,
-   "y": 1976.4,
-   "yaw": 173.1,
+   "base_id": 1112,
+   "x": 6602.2,
+   "y": 1977.3,
+   "yaw": 173.6,
+   "scale": 1.12,
    "boss": false
   },
   {
-   "name": "Area3_Open_Skel14",
+   "name": "Area3_Open_C14",
    "group": "Area3_Open",
-   "base_id": 302,
-   "x": 6308.7,
-   "y": 470.1,
-   "yaw": 161.4,
+   "base_id": 1113,
+   "x": 6304.7,
+   "y": 451.7,
+   "yaw": 162.8,
+   "scale": 0.92,
    "boss": false
   },
   {
-   "name": "Area4_Tight_Skel15",
+   "name": "Area4_Tight_A15",
    "group": "Area4_Tight",
-   "base_id": 31,
-   "x": 4845.5,
-   "y": 4875.2,
-   "yaw": -169.0,
+   "base_id": 1111,
+   "x": 4852.0,
+   "y": 4860.2,
+   "yaw": -170.7,
+   "scale": 1.0,
    "boss": false
   },
   {
-   "name": "Area4_Tight_Skel16",
+   "name": "Area4_Tight_B16",
    "group": "Area4_Tight",
-   "base_id": 31,
-   "x": 4727.7,
-   "y": 5189.7,
-   "yaw": -174.6,
+   "base_id": 1112,
+   "x": 4731.3,
+   "y": 5185.9,
+   "yaw": -180.9,
+   "scale": 1.12,
    "boss": false
   },
   {
-   "name": "Area4_Tight_Skel17",
+   "name": "Area4_Tight_C17",
    "group": "Area4_Tight",
-   "base_id": 302,
-   "x": 4326.8,
-   "y": 5709.8,
-   "yaw": -110.3,
+   "base_id": 1113,
+   "x": 4319.5,
+   "y": 5724.2,
+   "yaw": -123.2,
+   "scale": 0.92,
    "boss": false
   },
   {
    "name": "Area5_Boss_Boss18",
    "group": "Area5_Boss",
-   "base_id": 301,
+   "base_id": 1119,
    "x": 9400,
    "y": 4800,
-   "yaw": 177.1,
+   "yaw": 173.0,
+   "scale": 1.5,
    "boss": true
   }
  ],
  "player_start": {
   "x": -300,
   "y": -100,
-  "yaw": 49.4
+  "yaw": 66.9
  },
  "bounds": {
   "min": [
-   -1606.7,
-   -3072.1
+   -1906.7,
+   -3372.1
   ],
   "max": [
-   11253.3,
-   7067.9
+   11553.3,
+   7367.9
   ]
  },
  "area_stats": {
   "Area0_Entry": {
    "area_m2": 258,
-   "span_m": [
-    19.1,
-    17.5
-   ]
+   "monsters": 0
   },
   "Area1_Side": {
-   "area_m2": 383,
-   "span_m": [
-    28.7,
-    23.1
-   ]
+   "area_m2": 384,
+   "monsters": 4
   },
   "Area2_Hub": {
-   "area_m2": 627,
-   "span_m": [
-    33.4,
-    29.5
-   ]
+   "area_m2": 628,
+   "monsters": 5
   },
   "Area3_Open": {
-   "area_m2": 923,
-   "span_m": [
-    39.0,
-    33.5
-   ]
+   "area_m2": 924,
+   "monsters": 6
   },
   "Area4_Tight": {
-   "area_m2": 272,
-   "span_m": [
-    20.3,
-    17.9
-   ]
+   "area_m2": 273,
+   "monsters": 3
   },
   "Area5_Boss": {
    "area_m2": 922,
-   "span_m": [
-    36.2,
-    35.4
-   ]
+   "monsters": 1
   }
- }
+ },
+ "problems": []
 }

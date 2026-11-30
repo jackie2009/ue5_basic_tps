@@ -374,7 +374,7 @@ void ULootWorldSubsystem::RegisterConsoleCommands()
 
 	ConsoleCommands.Add(IConsoleManager::Get().RegisterConsoleCommand(
 		TEXT("prop.elem"),
-		TEXT("GM 获取附加元素伤害的武器: prop.elem [fire|ice|lightning|all] [数值=100] [BaseID=201]，或 prop.elem <火> <冰> <电> [BaseID=201]"),
+		TEXT("GM 获取附加元素伤害的武器（武器只带一种元素）: prop.elem <fire|ice|lightning|火|冰|电> [数值=100] [BaseID=201]"),
 		FConsoleCommandWithArgsDelegate::CreateLambda([WeakThis](const TArray<FString>& Args)
 		{
 			ULootWorldSubsystem* Self = WeakThis.Get();
@@ -384,35 +384,23 @@ void ULootWorldSubsystem::RegisterConsoleCommands()
 				return (Args.IsValidIndex(Index) && FCString::IsNumeric(*Args[Index])) ? FCString::Atoi(*Args[Index]) : Default;
 			};
 
-			int32 Fire = 0, Ice = 0, Lightning = 0, BaseID = 201;
-			const FString Mode = Args.Num() > 0 ? Args[0].ToLower() : FString(TEXT("all"));
-			if (Args.Num() > 0 && FCString::IsNumeric(*Args[0]))
+			// prop.elem <fire|ice|lightning> [数值] [BaseID]
+			int32 Fire = 0, Ice = 0, Lightning = 0;
+			const FString Mode = Args.Num() > 0 ? Args[0].ToLower() : FString();
+			const int32 Value = ArgInt(1, 100);
+			const int32 BaseID = ArgInt(2, 201);
+			if (Mode == TEXT("fire") || Mode == TEXT("火")) Fire = Value;
+			else if (Mode == TEXT("ice") || Mode == TEXT("冰")) Ice = Value;
+			else if (Mode == TEXT("lightning") || Mode == TEXT("电")) Lightning = Value;
+			if (Fire <= 0 && Ice <= 0 && Lightning <= 0)
 			{
-				// prop.elem <火> <冰> <电> [BaseID]
-				Fire = ArgInt(0, 0);
-				Ice = ArgInt(1, 0);
-				Lightning = ArgInt(2, 0);
-				BaseID = ArgInt(3, 201);
-			}
-			else
-			{
-				// prop.elem [fire|ice|lightning|all] [数值] [BaseID]
-				const int32 Value = ArgInt(1, 100);
-				BaseID = ArgInt(2, 201);
-				const bool bAll = Mode == TEXT("all");
-				if (bAll || Mode == TEXT("fire") || Mode == TEXT("火")) Fire = Value;
-				if (bAll || Mode == TEXT("ice") || Mode == TEXT("冰")) Ice = Value;
-				if (bAll || Mode == TEXT("lightning") || Mode == TEXT("电")) Lightning = Value;
-				if (Fire == 0 && Ice == 0 && Lightning == 0)
+				const FString Usage = TEXT("用法: prop.elem <fire|ice|lightning|火|冰|电> [数值=100] [BaseID=201]（武器只带一种元素；例: prop.elem ice 200 / prop.elem 火 50 205）");
+				UE_LOG(LogLootWorld, Warning, TEXT("%s"), *Usage);
+				if (GEngine)
 				{
-					const FString Usage = TEXT("用法: prop.elem [fire|ice|lightning|all] [数值=100] [BaseID=201]，或 prop.elem <火> <冰> <电> [BaseID]（例: prop.elem ice 200 / prop.elem 50 0 80 205）");
-					UE_LOG(LogLootWorld, Warning, TEXT("%s"), *Usage);
-					if (GEngine)
-					{
-						GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Yellow, Usage);
-					}
-					return;
+					GEngine->AddOnScreenDebugMessage(-1, 5.0f, FColor::Yellow, Usage);
 				}
+				return;
 			}
 			Self->GiveElementWeaponToPlayerBag(Fire, Ice, Lightning, BaseID);
 		}),

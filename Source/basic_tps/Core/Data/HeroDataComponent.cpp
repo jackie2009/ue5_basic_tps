@@ -74,11 +74,13 @@ void UHeroDataComponent::CalBaseAttributes()
 
 	// 2. 装备属性（装备栏挂在玩家控制器上，由 ItemSystemUI 创建）
 	FEquipmentStatSummary Equip;
+	const UEquipmentComponent* Equipment = nullptr;
 	if (const APawn* OwnerPawn = Cast<APawn>(GetOwner()))
 	{
 		if (const AController* Controller = OwnerPawn->GetController())
 		{
-			if (const UEquipmentComponent* Equipment = Controller->FindComponentByClass<UEquipmentComponent>())
+			Equipment = Controller->FindComponentByClass<UEquipmentComponent>();
+			if (Equipment)
 			{
 				Equip = UEquipmentStatsLibrary::Summarize(Equipment);
 			}
@@ -88,6 +90,27 @@ void UHeroDataComponent::CalBaseAttributes()
 	for (int32 i = 0; i < EquipCount; ++i)
 	{
 		NewBase[i] += Equip.Attributes[i];
+	}
+
+	// 元素总开关：武器带哪种附加元素伤害，全身（装备 + 表格）的这种元素才生效；武器没有的元素不起作用。
+	// 所以不用武器打的技能（取消“计算装备元素伤害”的盾击等）、空手，都不带元素。Buff 加的元素属性不受影响。
+	{
+		const FItemInstance Weapon = (Equipment && Equip.ActiveWeaponSlot != EEquipSlot::None) ? Equipment->GetItem(Equip.ActiveWeaponSlot) : FItemInstance();
+		auto WeaponHas = [&Weapon](int32 AttrID)
+		{
+			for (const TPair<int32, int32>& Pair : Weapon.DynamicAttributes)
+			{
+				if (Pair.Key % 1000 == AttrID && Pair.Value > 0) return true;
+			}
+			return false;
+		};
+		for (const int32 ElementAttr : { (int32)AttributeEnum::ElementFire, (int32)AttributeEnum::ElementIce, (int32)AttributeEnum::ElementLightning })
+		{
+			if (!WeaponHas(ElementAttr))
+			{
+				NewBase[ElementAttr] = 0;
+			}
+		}
 	}
 
 	BaseDataComp->ApplyBaseAttributes(NewBase, AttributeEnum::MAX);

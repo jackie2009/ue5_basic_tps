@@ -92,13 +92,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Monster|AI")
 	void SetAttackTarget(AActor* NewTarget);
 
+	/** 受击反馈：拉仇恨；bHitReact 时再播受击音效和受击动作（附加伤害不播，避免持续伤害把怪一直打断） */
 	UFUNCTION(BlueprintCallable, Category = "Monster|Feedback")
-	void PlayMonsterHurtFeedback();
+	void PlayMonsterHurtFeedback(bool bHitReact = true);
 
 	UFUNCTION(BlueprintCallable, Category = "Monster|Feedback")
 	void PlayMonsterDeathFeedback();
 
-	virtual void SelfOnHurt(float Damage, FVector HitLocation) override;
+	virtual void SelfOnHurt(float Damage, FVector HitLocation, bool bHitReact = true) override;
 	virtual void SelfOnDead() override;
 
 	// ---- 编辑器迁移辅助（仅在构建/重整 BP_MonsterBase 继承体系时使用） ----

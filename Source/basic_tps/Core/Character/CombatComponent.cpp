@@ -80,7 +80,9 @@ void UCombatComponent::HandleHurt( FCombatResult& Result)
 	if (Result.FinalDamage>0)
 	{
 		Result.FinalDamage=FMath::Min(Result.FinalDamage,character->CharacterDataComp->GetCurrentHP());
-	   character->SelfOnHurt(Result.FinalDamage, FVector::Zero());
+	   // 附加伤害（闪电连锁等）和 Buff 周期作用里的伤害（灼烧每跳）不播受击动作，不打断
+	   const bool bHitReact = !Result.Calc.bIsExtraDamage && NoHitReactDepth == 0;
+	   character->SelfOnHurt(Result.FinalDamage, FVector::Zero(), bHitReact);
 	}
 	// 通知蓝图显示伤害数字、播受击动画
 	

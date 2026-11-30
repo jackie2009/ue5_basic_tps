@@ -124,7 +124,7 @@ void AMonsterCharacter::SetAttackTarget(AActor* NewTarget)
 	}
 }
 
-void AMonsterCharacter::PlayMonsterHurtFeedback()
+void AMonsterCharacter::PlayMonsterHurtFeedback(bool bHitReact)
 {
 	if (!IsAlive())
 	{
@@ -137,6 +137,11 @@ void AMonsterCharacter::PlayMonsterHurtFeedback()
 		{
 			SetAttackTarget(PlayerPawn);
 		}
+	}
+
+	if (!bHitReact)
+	{
+		return;
 	}
 
 	if (HitSound)
@@ -231,10 +236,10 @@ void AMonsterCharacter::TriggerDeathRagdoll()
 	}
 }
 
-void AMonsterCharacter::SelfOnHurt(float Damage, FVector HitLocation)
+void AMonsterCharacter::SelfOnHurt(float Damage, FVector HitLocation, bool bHitReact)
 {
-	PlayMonsterHurtFeedback();
-	Super::SelfOnHurt(Damage, HitLocation);
+	PlayMonsterHurtFeedback(bHitReact);
+	Super::SelfOnHurt(Damage, HitLocation, bHitReact);
 }
 
 void AMonsterCharacter::SelfOnDead()

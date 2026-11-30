@@ -316,15 +316,37 @@ FItemInstance UItemDatabaseSubsystem::CreateRolledInstance(int32 BaseID, int32 T
 	return Item;
 }
 
-int32 UItemDatabaseSubsystem::PickRandomEnabledAffixID(int32 EquipType, const TMap<int32, int32>& Existing, FRandomStream& Rng) const
+int32 UItemDatabaseSubsystem::PickRandomEnabledAffixID(int32 EquipType, const TMap<int32, int32>& Existing, FRandomStream& Rng, const FItemBaseRow* Row) const
 {
 	const TArray<int32>* Pool = EnabledAffixesByEquipType.Find(EquipType);
 	if (!Pool || Pool->Num() == 0) return 0;
+
+	// 武器只带一种元素：已经有（随机到的或底材固定的）附加元素伤害时，只允许同一种元素
+	auto IsElementAttr = [](int32 AttrID)
+	{
+		return AttrID == static_cast<int32>(EItemAffixAttr::ElementFire)
+			|| AttrID == static_cast<int32>(EItemAffixAttr::ElementIce)
+			|| AttrID == static_cast<int32>(EItemAffixAttr::ElementLightning);
+	};
+	int32 WeaponElement = 0;
+	if (Row && Row->IsWeapon())
+	{
+		for (const TPair<int32, int32>& Pair : Existing)
+		{
+			if (IsElementAttr(Pair.Key % 1000)) { WeaponElement = Pair.Key % 1000; break; }
+		}
+		for (const FIntPoint& Extra : Row->ExtraAttributes)
+		{
+			if (WeaponElement == 0 && IsElementAttr(Extra.X)) WeaponElement = Extra.X;
+		}
+	}
 
 	TArray<int32> Candidates;
 	Candidates.Reserve(Pool->Num());
 	for (int32 AffixID : *Pool)
 	{
+		const int32 AttrID = AffixID % 1000;
+		if (WeaponElement != 0 && IsElementAttr(AttrID) && AttrID != WeaponElement) continue;
 		if (!Existing.Contains(AffixID))
 		{
 			Candidates.Add(AffixID);
@@ -390,7 +412,7 @@ void UItemDatabaseSubsystem::RollAffixesForInstance(const FItemBaseRow& Row, FIt
 		const int32 PropCount = (Roll >= 75) ? 2 : 1;
 		for (int32 i = 0; i < PropCount; ++i)
 		{
-			const int32 Key = PickRandomEnabledAffixID(Row.EquipType, Item.DynamicAttributes, Rng);
+			const int32 Key = PickRandomEnabledAffixID(Row.EquipType, Item.DynamicAttributes, Rng, &Row);
 			const FRandomAffixRow* Affix = FindAffix(Key);
 			if (!Affix) break;
 			const int32 Value = RollSingleAffixValue(*Affix, Row.Level, Item.Quality, 100, Rng);
@@ -412,7 +434,7 @@ void UItemDatabaseSubsystem::RollAffixesForInstance(const FItemBaseRow& Row, FIt
 	{
 		const int32 Key = (bGuaranteeWeaponAtk && i == 0)
 			? GuaranteedWeaponKey
-			: PickRandomEnabledAffixID(Row.EquipType, Item.DynamicAttributes, Rng);
+			: PickRandomEnabledAffixID(Row.EquipType, Item.DynamicAttributes, Rng, &Row);
 		const FRandomAffixRow* Affix = FindAffix(Key);
 		if (!Affix) break;
 		const int32 Value = RollSingleAffixValue(*Affix, Row.Level, Item.Quality, Scale, Rng);
