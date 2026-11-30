@@ -57,22 +57,56 @@ public:
 	void AdjustFinalDamage(FCombatResult& InResult);
 	void PostDamageProcess(FCombatResult& InResult);
 	
-	UPROPERTY(BlueprintReadWrite)
+	UPROPERTY(BlueprintReadWrite, Category = "Buff|Control")
 	bool bIsMovementAllowed=true;
-	UPROPERTY(BlueprintReadWrite)
+	UPROPERTY(BlueprintReadWrite, Category = "Buff|Control")
 	bool bIsAttackAllowed=true;
+
+	/**
+	 * 行为速度总倍率（默认 1.0，每次重算属性时先重置为 1.0，再由各 Buff 的 ApplyAttributesModify 修改）。
+	 * 同时作用于骨骼网格动画速率（移动/攻击/受击/施法）与 CharacterMovement 的最大移动速度，不影响 Buff 计时与 DOT。
+	 */
+	UPROPERTY(BlueprintReadWrite, Category = "Buff|Speed", meta = (DisplayName = "行为速度倍率"))
+	float ActionSpeed = 1.0f;
+
+	/** 减速类 Buff 可将行为速度压低到的下限（防止叠加减速把非冻结目标减速到 0） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Buff|Speed", meta = (ClampMin = "0.05", ClampMax = "1.0", DisplayName = "最低行为速度"))
+	float MinActionSpeed = 0.25f;
+
+	/** 加速类 Buff 可将行为速度提升到的上限 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Buff|Speed", meta = (ClampMin = "1.0", ClampMax = "5.0", DisplayName = "最高行为速度"))
+	float MaxActionSpeed = 3.0f;
+
+	/** 在 ApplyAttributesModify 中乘算行为速度倍率（如 0.7 表示降为 70% 速度，支持多 Buff 叠乘） */
+	UFUNCTION(BlueprintCallable, Category = "Buff|Speed")
+	float MultiplyActionSpeed(float Multiplier);
+
+	/** 在 ApplyAttributesModify 中按减速比例降低行为速度（如 0.3 表示减速 30%，等价于乘 0.7） */
+	UFUNCTION(BlueprintCallable, Category = "Buff|Speed")
+	float ApplyActionSlow(float SlowRatio);
+
+	/** 获取当前最终生效的行为速度倍率（处于冻结/双禁硬控时返回 0） */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Buff|Speed")
+	float GetEffectiveActionSpeed() const;
 	
 
 protected:
 	virtual void BeginPlay() override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	void CalBuffAttributes();
+	void SyncCharacterActionSpeed();
+	void SyncMovementSpeedScale(float TargetScale);
 	void HandleOwnerDeath(ACombatCharacter* Victim);
 	
 	bool bIsOwnerDead=false;
 
-	bool bAIStoppedByBuff;
+	bool bAIStoppedByBuff = false;
+
 private:
+	bool bMoveSpeedInitialized = false;
+	float CachedBaseMaxWalkSpeed = 0.0f;
+	float LastWrittenMaxWalkSpeed = 0.0f;
+	float LastAppliedMoveSpeedScale = 1.0f;
 	void ProcessDamageHooks(FCombatResult& InResult,
 		FCombatResult (UBuffLogicBase::*Hook)(const FCombatResult&));
 

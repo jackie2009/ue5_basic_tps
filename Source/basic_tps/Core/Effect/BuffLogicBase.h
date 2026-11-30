@@ -97,7 +97,7 @@ public:
 	void OnIntervalTick();
 	UFUNCTION(BlueprintImplementableEvent ,meta=(ToolTip="受到伤害时执行"))
 	void OnTakeDamage();
-	UFUNCTION(BlueprintImplementableEvent ,meta=(ToolTip="对角色属性的修改"))
+	UFUNCTION(BlueprintNativeEvent ,meta=(ToolTip="对角色属性的修改"))
 	void ApplyAttributesModify();
 	
 	UFUNCTION(BlueprintImplementableEvent ,meta=(ToolTip="特殊同组合并buff处理"))
@@ -115,6 +115,10 @@ public:
 	FCombatResult PostDamageProcess(const FCombatResult& InResult);
 	
 };
+
+inline void UBuffLogicBase::ApplyAttributesModify_Implementation()
+{
+}
 
 inline FCombatResult UBuffLogicBase::PreDamageProcess_Implementation(const FCombatResult& InResult)
 {

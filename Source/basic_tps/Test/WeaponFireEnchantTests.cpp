@@ -21,6 +21,7 @@
 #include "NiagaraSystemInstanceController.h"
 #include "basic_tps/Core/Presentation/WeaponFireEnchantComponent.h"
 #include "basic_tps/Core/Presentation/WeaponFrostEnchantComponent.h"
+#include "basic_tps/Core/Presentation/WeaponLightningEnchantComponent.h"
 
 namespace WeaponFireTests
 {
@@ -349,6 +350,110 @@ bool FWeaponFrostSystemSizeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Frost simulated"), Full > 0.0 && Sword > 0.0);
 	TestTrue(TEXT("Frost shrinks with FireScale"), Sword < 0.35 * Full);
 	TestTrue(TEXT("Sword-sized frost point stays small"), Sword < 40.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWeaponLightningEquipmentTest, "BasicTPS.WeaponFire.LightningFollowsLightningAffix",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FWeaponLightningEquipmentTest::RunTest(const FString& Parameters)
+{
+	using namespace WeaponFireTests;
+	FWeaponFireTestEnv Env;
+	UItemDatabaseSubsystem* DB = Env.GI->GetSubsystem<UItemDatabaseSubsystem>();
+	if (!TestNotNull(TEXT("Item database"), DB)) return false;
+
+	FActorSpawnParameters Params;
+	APlayerController* PC = Env.World->SpawnActor<APlayerController>(Params);
+	APawn* Hero = Env.World->SpawnActor<APawn>(Params);
+	USceneComponent* HeroRoot = NewObject<USceneComponent>(Hero);
+	Hero->SetRootComponent(HeroRoot);
+	HeroRoot->RegisterComponent();
+	UEquipmentComponent* Equipment = NewObject<UEquipmentComponent>(PC);
+	Equipment->RegisterComponent();
+	PC->Possess(Hero);
+
+	AActor* Weapon = Env.World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator, Params);
+	UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(Weapon, TEXT("StaticWeaponMesh"));
+	Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	Weapon->SetRootComponent(Mesh);
+	Mesh->RegisterComponent();
+	Weapon->AttachToActor(Hero, FAttachmentTransformRules::KeepRelativeTransform);
+
+	UWeaponLightningEnchantComponent* Lightning = NewObject<UWeaponLightningEnchantComponent>(Weapon);
+	Lightning->RegisterComponent();
+
+	auto EquipWithAffix = [&](EItemAffixAttr Attr, int32 Value)
+	{
+		FItemInstance Sword = DB->CreateInstance(201);
+		Sword.DynamicAttributes.Empty();
+		Sword.DynamicAttributes.Add(static_cast<int32>(EEquipSlot::MainHand) * 1000 + static_cast<int32>(Attr), Value);
+		FItemInstance Replaced;
+		return Sword.IsValid() && Equipment->Equip(Sword, EEquipSlot::MainHand, Replaced);
+	};
+
+	if (!TestTrue(TEXT("Equip lightning sword"), EquipWithAffix(EItemAffixAttr::ElementLightning, 40))) return false;
+	TestTrue(TEXT("Lightning affix charges the weapon"), Lightning->IsFireActive());
+	TestTrue(TEXT("Full lightning affix -> full intensity"), FMath::IsNearlyEqual(Lightning->GetFireIntensity(), 1.f, 1e-3f));
+	if (FApp::CanEverRender())
+	{
+		TArray<UNiagaraComponent*> Fx;
+		Weapon->GetComponents(Fx);
+		TestEqual(TEXT("One lightning Niagara per profile point"), Fx.Num(), Lightning->GetFireProfile().Points.Num());
+		const UNiagaraSystem* LightningSystem = Lightning->FireSystem.LoadSynchronous();
+		TestNotNull(TEXT("Lightning Niagara asset loads"), LightningSystem);
+		TestTrue(TEXT("Lightning uses its own Niagara system"), Fx.Num() > 0 && Fx[0]->GetAsset() == LightningSystem);
+		TestTrue(TEXT("Arcs follow the blade orientation instead of staying upright"), Fx.Num() > 0 && !Fx[0]->IsUsingAbsoluteRotation());
+	}
+	TestEqual(TEXT("Lightning light added"), CountComponents(Weapon, UPointLightComponent::StaticClass()), 1);
+	TestNull(TEXT("Lightning leaves the overlay slot free"), Mesh->GetOverlayMaterial());
+
+	TestTrue(TEXT("Swap to ice sword"), EquipWithAffix(EItemAffixAttr::ElementIce, 40));
+	TestFalse(TEXT("Ice sword clears lightning"), Lightning->IsFireActive());
+	TestEqual(TEXT("Lightning Niagara removed"), CountComponents(Weapon, UNiagaraComponent::StaticClass()), 0);
+	TestEqual(TEXT("Lightning light removed"), CountComponents(Weapon, UPointLightComponent::StaticClass()), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWeaponLightningSystemSizeTest, "BasicTPS.WeaponFire.LightningSystemFollowsFireScale",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FWeaponLightningSystemSizeTest::RunTest(const FString& Parameters)
+{
+	using namespace WeaponFireTests;
+	if (!FApp::CanEverRender())
+	{
+		AddWarning(TEXT("-nullrhi: Niagara does not simulate, skipped"));
+		return true;
+	}
+	UNiagaraSystem* System = GetDefault<UWeaponLightningEnchantComponent>()->FireSystem.LoadSynchronous();
+	if (!TestNotNull(TEXT("Default lightning system loads"), System)) return false;
+
+	// Arcs flash for a few frames at random intervals, so track the largest extent over two seconds.
+	auto MeasureArcs = [&](UWorld* World, float Scale)
+	{
+		UNiagaraComponent* Fx = UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, System, FVector::ZeroVector, FRotator::ZeroRotator,
+			FVector(Scale), false, true, ENCPoolMethod::None, false);
+		if (!Fx) return -1.0;
+		Fx->SetVariableFloat(TEXT("FireScale"), Scale);
+		Fx->SetVariableFloat(TEXT("Intensity"), 1.f);
+		Fx->Activate(true);
+		double MaxExtent = 0.0;
+		for (int32 Step = 0; Step < 120; ++Step)
+		{
+			Fx->AdvanceSimulation(1, 1.f / 60.f);
+			Fx->UpdateBounds();
+			MaxExtent = FMath::Max(MaxExtent, Fx->Bounds.BoxExtent.GetMax());
+		}
+		Fx->DestroyComponent();
+		return MaxExtent;
+	};
+
+	FWeaponFireTestEnv Env;
+	const double Full = MeasureArcs(Env.World, 1.f);
+	const double Sword = MeasureArcs(Env.World, 0.16f);
+	AddInfo(FString::Printf(TEXT("Lightning half-extent: %.1f cm at FireScale 1, %.1f cm at FireScale 0.16"), Full, Sword));
+	TestTrue(TEXT("Lightning simulated"), Full > 0.0 && Sword > 0.0);
+	TestTrue(TEXT("Lightning shrinks with FireScale"), Sword < 0.35 * Full);
+	TestTrue(TEXT("Sword-sized arcs stay modest"), Sword < 15.0);
 	return true;
 }
 

@@ -4,6 +4,8 @@
 #include "BrainComponent.h"
 #include "CombatCharacter.h"
 #include "CombatComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/Data/ICalBaseAttributes.h"
 #include "basic_tps/Core/Effect/BuffLogicBase.h"
@@ -105,7 +107,39 @@ void UBuffComponent::AddBuff(UBuffLogicBase *NewBuff) {
 void UBuffComponent::BeginPlay()
 {
     Super::BeginPlay();
-   Character->OnCharacterDeath.AddUObject(this,&UBuffComponent::HandleOwnerDeath);
+    if (IsValid(Character))
+    {
+        Character->OnCharacterDeath.AddUObject(this,&UBuffComponent::HandleOwnerDeath);
+        if (UCharacterMovementComponent* MoveComp = Character->GetCharacterMovement())
+        {
+            CachedBaseMaxWalkSpeed = MoveComp->MaxWalkSpeed;
+            LastWrittenMaxWalkSpeed = MoveComp->MaxWalkSpeed;
+            LastAppliedMoveSpeedScale = 1.0f;
+            bMoveSpeedInitialized = true;
+        }
+    }
+}
+
+float UBuffComponent::MultiplyActionSpeed(float Multiplier)
+{
+    ActionSpeed *= FMath::Max(0.0f, Multiplier);
+    return ActionSpeed;
+}
+
+float UBuffComponent::ApplyActionSlow(float SlowRatio)
+{
+    const float SpeedFactor = FMath::Clamp(1.0f - SlowRatio, 0.0f, 1.0f);
+    ActionSpeed *= SpeedFactor;
+    return ActionSpeed;
+}
+
+float UBuffComponent::GetEffectiveActionSpeed() const
+{
+    if (!(bIsMovementAllowed && bIsAttackAllowed))
+    {
+        return 0.0f;
+    }
+    return FMath::Clamp(ActionSpeed, MinActionSpeed, MaxActionSpeed);
 }
 
 // ---------------- 周期性 Tick (处理 DoT) ----------------
@@ -136,6 +170,12 @@ void UBuffComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorC
         if (CurrentTime > Buff->DieTime) {
             RemoveBuff(i);
         }
+    }
+
+    // 若当前处于变速/定身状态，同步一次移速缩放，兼容外部蓝图（如疾跑/切换步速）动态修改 MaxWalkSpeed
+    if (!FMath::IsNearlyEqual(LastAppliedMoveSpeedScale, 1.0f))
+    {
+        SyncMovementSpeedScale(bIsMovementAllowed ? ActionSpeed : 0.0f);
     }
 }
 
@@ -231,7 +271,9 @@ void UBuffComponent::CalBuffAttributes()
 {
     auto* BaseDataComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
     if (BaseDataComp==nullptr) return;
-    bIsAttackAllowed=bIsMovementAllowed=true;
+    bIsAttackAllowed = true;
+    bIsMovementAllowed = true;
+    ActionSpeed = 1.0f;
    
     // 假设接口定义类名为 UICalBaseAttributes
     IICalBaseAttributes* CalcInterface = GetOwner()->FindComponentByInterface<IICalBaseAttributes>();
@@ -241,45 +283,92 @@ void UBuffComponent::CalBuffAttributes()
         CalcInterface->CalBaseAttributes();
     }
     
-   
- 
     for (auto Item : BuffList)
     {
-        Item->ApplyAttributesModify();
-        
+        if (IsValid(Item))
+        {
+            Item->ApplyAttributesModify();
+        }
     }
-    
-   
-    AAIController* AI = Cast<AAIController>( Character ->GetController() );
-    if (!(bIsMovementAllowed&&bIsAttackAllowed))
+
+    ActionSpeed = FMath::Clamp(ActionSpeed, MinActionSpeed, MaxActionSpeed);
+
+    const bool bHardStopped = !(bIsMovementAllowed && bIsAttackAllowed);
+    AAIController* AI = IsValid(Character) ? Cast<AAIController>(Character->GetController()) : nullptr;
+    if (bHardStopped)
     {
-       
-        if (AI&&!bAIStoppedByBuff)
+        if (AI && !bAIStoppedByBuff)
         {
             AI->StopMovement();
             if (AI->GetBrainComponent())
-            AI->GetBrainComponent()->StopLogic("buff");
-            Character->GetMesh()->GlobalAnimRateScale= 0.f;
+            {
+                AI->GetBrainComponent()->StopLogic("buff");
+            }
         }
         bAIStoppedByBuff = true;
-    }else
-    {
-        if (AI&&bAIStoppedByBuff)
-        {
-           
-           if (AI->GetBrainComponent())  AI->GetBrainComponent()->RestartLogic();
-            Character->GetMesh()->GlobalAnimRateScale= 1.f;
-            
-        }
-        bAIStoppedByBuff=false;
     }
-           
-  
+    else
+    {
+        if (AI && bAIStoppedByBuff)
+        {
+            if (AI->GetBrainComponent())
+            {
+                AI->GetBrainComponent()->RestartLogic();
+            }
+        }
+        bAIStoppedByBuff = false;
+    }
 
-     
-   // GEngine->AddOnScreenDebugMessage(-1,5,FColor::Green,FString::Printf( TEXT("buffcount=%d"),	BuffList.Num()));
+    SyncCharacterActionSpeed();
+}
 
-    
+void UBuffComponent::SyncCharacterActionSpeed()
+{
+    if (!IsValid(Character))
+    {
+        return;
+    }
+
+    const float EffectiveAnimRate = GetEffectiveActionSpeed();
+    if (USkeletalMeshComponent* SkelMesh = Character->GetMesh())
+    {
+        SkelMesh->GlobalAnimRateScale = EffectiveAnimRate;
+    }
+
+    const float TargetMoveScale = bIsMovementAllowed ? ActionSpeed : 0.0f;
+    SyncMovementSpeedScale(TargetMoveScale);
+}
+
+void UBuffComponent::SyncMovementSpeedScale(float TargetScale)
+{
+    if (!IsValid(Character))
+    {
+        return;
+    }
+
+    UCharacterMovementComponent* MoveComp = Character->GetCharacterMovement();
+    if (!MoveComp)
+    {
+        return;
+    }
+
+    if (!bMoveSpeedInitialized)
+    {
+        CachedBaseMaxWalkSpeed = MoveComp->MaxWalkSpeed;
+        LastWrittenMaxWalkSpeed = MoveComp->MaxWalkSpeed;
+        LastAppliedMoveSpeedScale = 1.0f;
+        bMoveSpeedInitialized = true;
+    }
+    else if (!FMath::IsNearlyEqual(MoveComp->MaxWalkSpeed, LastWrittenMaxWalkSpeed, 0.5f))
+    {
+        // 外部（如疾跑/步态切换）更新了基础移动速度，刷新未缩放基线
+        CachedBaseMaxWalkSpeed = MoveComp->MaxWalkSpeed;
+    }
+
+    const float NewMaxWalkSpeed = CachedBaseMaxWalkSpeed * TargetScale;
+    MoveComp->MaxWalkSpeed = NewMaxWalkSpeed;
+    LastWrittenMaxWalkSpeed = NewMaxWalkSpeed;
+    LastAppliedMoveSpeedScale = TargetScale;
 }
 void UBuffComponent::HandleOwnerDeath(ACombatCharacter* Victim)
 {
