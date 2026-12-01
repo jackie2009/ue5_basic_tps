@@ -124,8 +124,8 @@ bool FWeaponFireProfileTest::RunTest(const FString& Parameters)
 
 	const TCHAR* WeaponMeshes[] = {
 		TEXT("/Game/MercenaryWarrior/Meshes/SM_greatsword.SM_greatsword"),
-		TEXT("/Game/Items/AdvanceWeaponPack/Mesh/Weapon/two_handed_battle_axe/two_handed_battle_axe/StaticMeshes/two_handed_battle_axe.two_handed_battle_axe"),
-		TEXT("/Game/Items/Weapons/Warhammer/medieval_steel_warhammer/StaticMeshes/medieval_steel_warhammer.medieval_steel_warhammer"),
+		TEXT("/Game/Items/Weapons/axe_01/two_handed_battle_axe/StaticMeshes/two_handed_battle_axe.two_handed_battle_axe"),
+		TEXT("/Game/Items/Weapons/hammer_01/medieval_steel_warhammer/StaticMeshes/medieval_steel_warhammer.medieval_steel_warhammer"),
 	};
 	for (const TCHAR* Path : WeaponMeshes)
 	{

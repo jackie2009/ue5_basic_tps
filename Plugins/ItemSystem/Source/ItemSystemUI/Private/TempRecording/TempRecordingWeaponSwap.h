@@ -1,9 +1,9 @@
 #pragma once
 
 // ============================================================================
-// 【临时 / 非正式】录像用：装备栏单手武器换成 201 → 英雄拿 BP_Sword，2010 → BP_Axe，205 → BP_Hammer。
+// 装备栏主手武器变更时，按 UItemSystemUISettings::WeaponVisualsAsset（DA_WeaponVisuals）
+// 中的 ItemID -> TSoftClassPtr 映射切换英雄近战武器蓝图。
 // 通过反射调用 BP_Hero 现有的 Equip / UpdateCurrentWeapon，不改任何蓝图，也不编译期依赖战斗模块。
-// 删除方法：删掉 TempRecording 目录，并去掉 ItemSystemUISubsystem.cpp 里标了 [TempRecording] 的几行。
 // ============================================================================
 
 #include "CoreMinimal.h"

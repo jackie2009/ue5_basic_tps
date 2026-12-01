@@ -1,29 +1,46 @@
 #include "TempRecording/TempRecordingWeaponSwap.h"
 
+#include "Data/ItemVisualDataAsset.h"
 #include "Equipment/EquipmentComponent.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "Subsystem/ItemSystemUISettings.h"
 #include "UObject/UnrealType.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogTempWeaponSwap, Log, All);
 
 namespace TempWeaponSwap
 {
-	// 道具 ID → 英雄武器蓝图
-	UClass* ClassForItem(int32 BaseID)
+	const UItemVisualDataAsset* LoadVisualsAsset()
 	{
-		const TCHAR* Path = nullptr;
-		if (BaseID == 201) Path = TEXT("/Game/Items/AdvanceWeaponPack/Blueprints/BP_Sword.BP_Sword_C");
-		if (BaseID == 2010) Path = TEXT("/Game/Items/AdvanceWeaponPack/Blueprints/BP_Axe.BP_Axe_C");
-		if (BaseID == 205) Path = TEXT("/Game/Items/AdvanceWeaponPack/Blueprints/BP_Hammer.BP_Hammer_C");
-		return Path ? LoadClass<AActor>(nullptr, Path) : nullptr;
+		const UItemSystemUISettings* Settings = GetDefault<UItemSystemUISettings>();
+		if (!Settings || Settings->WeaponVisualsAsset.IsNull())
+		{
+			UE_LOG(LogTempWeaponSwap, Warning, TEXT("ItemSystemUISettings.WeaponVisualsAsset 未配置，跳过武器切换"));
+			return nullptr;
+		}
+		const UItemVisualDataAsset* Asset = Settings->WeaponVisualsAsset.LoadSynchronous();
+		if (!Asset)
+		{
+			UE_LOG(LogTempWeaponSwap, Warning, TEXT("加载 WeaponVisualsAsset 失败：%s"), *Settings->WeaponVisualsAsset.ToString());
+		}
+		return Asset;
 	}
 
-	bool IsMeleeWeaponActor(const UObject* Obj)
+	// 道具 ID → 英雄武器蓝图（全部来自 DataAsset，无 C++ 硬编码路径）
+	UClass* ClassForItem(int32 BaseID)
 	{
-		if (!Obj) return false;
-		const FString Name = Obj->GetClass()->GetName();
-		return Name.StartsWith(TEXT("BP_Sword")) || Name.StartsWith(TEXT("BP_Axe")) || Name.StartsWith(TEXT("BP_Hammer"));
+		const UItemVisualDataAsset* Visuals = LoadVisualsAsset();
+		if (!Visuals)
+		{
+			return nullptr;
+		}
+		UClass* Resolved = Visuals->ResolveWeaponClass(BaseID);
+		if (!Resolved)
+		{
+			UE_LOG(LogTempWeaponSwap, Warning, TEXT("DA_WeaponVisuals 中未找到道具 ID=%d 的有效武器蓝图"), BaseID);
+		}
+		return Resolved;
 	}
 
 	int64 ReadInt(const FProperty* Prop, const void* Ptr)
@@ -101,18 +118,35 @@ void UTempRecordingWeaponSwap::SwapHeroMeleeWeapon(UClass* NewClass)
 		return;
 	}
 
-	// 1. 找到当前那把剑/斧及其类型、所挂插槽
+	// 1. 找到当前那把近战武器及其类型、所挂插槽（先精确匹配 DataAsset 登记的武器，未命中再按 WeaponBaseClass 兜底）
+	const UItemVisualDataAsset* Visuals = TempWeaponSwap::LoadVisualsAsset();
 	FScriptMapHelper Map(MapProp, MapProp->ContainerPtrToValuePtr<void>(Hero));
 	int64 WeaponType = -1;
 	AActor* OldWeapon = nullptr;
-	for (FScriptMapHelper::FIterator It(Map); It; ++It)
+	if (Visuals)
 	{
-		UObject* Value = CastField<FObjectPropertyBase>(Map.GetValueProperty())->GetObjectPropertyValue(Map.GetValuePtr(It));
-		if (TempWeaponSwap::IsMeleeWeaponActor(Value))
+		for (FScriptMapHelper::FIterator It(Map); It; ++It)
 		{
-			WeaponType = TempWeaponSwap::ReadInt(Map.GetKeyProperty(), Map.GetKeyPtr(It));
-			OldWeapon = Cast<AActor>(Value);
-			break;
+			UObject* Value = CastField<FObjectPropertyBase>(Map.GetValueProperty())->GetObjectPropertyValue(Map.GetValuePtr(It));
+			if (Visuals->IsRegisteredWeaponActor(Value))
+			{
+				WeaponType = TempWeaponSwap::ReadInt(Map.GetKeyProperty(), Map.GetKeyPtr(It));
+				OldWeapon = Cast<AActor>(Value);
+				break;
+			}
+		}
+		if (!OldWeapon)
+		{
+			for (FScriptMapHelper::FIterator It(Map); It; ++It)
+			{
+				UObject* Value = CastField<FObjectPropertyBase>(Map.GetValueProperty())->GetObjectPropertyValue(Map.GetValuePtr(It));
+				if (Visuals->IsWeaponBaseSubclassActor(Value))
+				{
+					WeaponType = TempWeaponSwap::ReadInt(Map.GetKeyProperty(), Map.GetKeyPtr(It));
+					OldWeapon = Cast<AActor>(Value);
+					break;
+				}
+			}
 		}
 	}
 	if (!OldWeapon || WeaponType < 0)
