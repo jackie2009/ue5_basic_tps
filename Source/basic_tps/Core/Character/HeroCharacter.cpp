@@ -15,6 +15,8 @@
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 #include "Engine/DataTable.h"
 #include "basic_tps/Core/Data/CombatTypes.h"
+#include "basic_tps/Core/Character/SkillComponent.h"
+#include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 #include "Equipment/EquipmentComponent.h"
 #include "GameFramework/Controller.h"
 
@@ -32,6 +34,8 @@ AHeroCharacter::AHeroCharacter()
 		HeroStaminaDefaults::DefaultNormalCapacity,
 		HeroStaminaDefaults::DefaultVigorousCapacity
 	};
+
+	EquippedSkillSlots = { 0, 0, 0, 0 };
 }
 
 // Called when the game starts or when spawned
@@ -42,6 +46,12 @@ void AHeroCharacter::BeginPlay()
 	SyncStaminaZoneConfig();
 	LastBroadcastZone = GetCurrentStaminaZone();
 	LastAttackZoneSnapshot = LastBroadcastZone;
+
+	// 进入关卡立即从技能子系统同步 4 个键位（默认全部未学习时为 0）
+	if (USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(this))
+	{
+		SkillSub->SyncEquippedSkillsToHero(this);
+	}
 
 	if (USkeletalMeshComponent* MeshComp = GetMesh())
 	{
@@ -635,14 +645,62 @@ FString AHeroCharacter::GetSkillDisplayNameByID(int32 SkillID, int32 SkillLevel)
 	return FString();
 }
 
-FString AHeroCharacter::GetSkillQDisplayName() const
+int32 AHeroCharacter::GetEquippedSkillID(int32 SlotIndex) const
 {
-	return GetSkillDisplayNameByID(SkillQ_ID, 1);
+	return EquippedSkillSlots.IsValidIndex(SlotIndex) ? EquippedSkillSlots[SlotIndex] : 0;
 }
 
-FString AHeroCharacter::GetSkillEDisplayName() const
+void AHeroCharacter::SetEquippedSkillID(int32 SlotIndex, int32 SkillID)
 {
-	return GetSkillDisplayNameByID(SkillE_ID, 1);
+	if (SlotIndex < 0)
+	{
+		return;
+	}
+	if (EquippedSkillSlots.Num() <= SlotIndex)
+	{
+		EquippedSkillSlots.SetNumZeroed(SlotIndex + 1);
+	}
+	EquippedSkillSlots[SlotIndex] = FMath::Max(0, SkillID);
+}
+
+bool AHeroCharacter::UseSkillSlot(int32 SlotIndex, int32 CurrentWeaponType, ACombatCharacter* TryToTarget)
+{
+	if (!IsValid(SkillComp) || SlotIndex < 0)
+	{
+		return false;
+	}
+	int32 SkillID = GetEquippedSkillID(SlotIndex);
+	if (USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(this))
+	{
+		SkillSub->SyncEquippedSkillsToHero(this);
+		SkillID = SkillSub->GetEquippedSkill(SlotIndex);
+		if (SkillID <= 0 || !SkillSub->IsSkillUnlocked(SkillID))
+		{
+			return false;
+		}
+	}
+	if (SkillID <= 0)
+	{
+		return false;
+	}
+	return SkillComp->UseSkill(SkillID, CurrentWeaponType, 1, TryToTarget);
+}
+
+FString AHeroCharacter::GetEquippedSkillDisplayName(int32 SlotIndex) const
+{
+	const int32 SkillID = GetEquippedSkillID(SlotIndex);
+	if (SkillID <= 0)
+	{
+		return FString();
+	}
+	if (const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(this))
+	{
+		if (SkillSub->GetEquippedSkill(SlotIndex) == SkillID)
+		{
+			return SkillSub->GetEquippedSkillDisplayName(SlotIndex);
+		}
+	}
+	return GetSkillDisplayNameByID(SkillID, 1);
 }
 
 // ==================== 英雄专属：怒气系统实现 ====================
@@ -852,6 +910,11 @@ void AHeroCharacter::RefreshEquipmentAttributes()
 
 void AHeroCharacter::TryBindEquipment()
 {
+	if (USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(this))
+	{
+		SkillSub->SyncEquippedSkillsToHero(this);
+	}
+
 	const AController* MyController = GetController();
 	UEquipmentComponent* Equipment = MyController ? MyController->FindComponentByClass<UEquipmentComponent>() : nullptr;
 	if (!Equipment || BoundEquipment.Get() == Equipment)

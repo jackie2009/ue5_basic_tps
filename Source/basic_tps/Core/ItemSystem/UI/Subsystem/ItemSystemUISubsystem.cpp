@@ -14,6 +14,7 @@
 #include "UObject/UObjectGlobals.h"
 #include "Widgets/InventoryScreenWidget.h"
 #include "TempRecording/TempRecordingWeaponSwap.h" // [TempRecording]
+#include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 
 /** Slate 输入预处理：不依赖项目的 Enhanced Input 配置，也不用改角色蓝图 */
 class FItemSystemInputProcessor : public IInputProcessor
@@ -110,6 +111,17 @@ void UItemSystemUISubsystem::OpenInventory()
 {
 	APlayerController* PC = GetPlayerController();
 	if (!PC || IsInventoryOpen()) return;
+
+	if (ULocalPlayer* LP = GetLocalPlayer())
+	{
+		if (USkillProgressionSubsystem* SkillSub = LP->GetSubsystem<USkillProgressionSubsystem>())
+		{
+			if (SkillSub->IsSkillScreenOpen())
+			{
+				SkillSub->CloseSkillScreen();
+			}
+		}
+	}
 
 	UInventoryGridComponent* Bag = nullptr;
 	UEquipmentComponent* Equipment = nullptr;

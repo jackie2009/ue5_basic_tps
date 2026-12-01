@@ -11,6 +11,7 @@
 #include "basic_tps/Core/Effect/MagicEffect.h"
 #include "basic_tps/Core/Effect/SkillLogicBase.h"
 #include "basic_tps/Core/NotifyState/CombatGameplayTags.h"
+#include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 #include "basic_tps/Core/TableData/SkillBaseVo.h"
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 #include "basic_tps/Core/Utils/CombatCalculator.h"
@@ -55,6 +56,17 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Ski
     int32 HeroRageCost = 0;
     if (HeroAttacker)
     {
+        // 非普通攻击技能：默认全部未学习，必须通过技能系统消耗技能点学习激活后才可释放
+        if (!HeroAttacker->IsNormalAttackSkill(SkillVo))
+        {
+            if (const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(HeroAttacker))
+            {
+                if (!SkillSub->IsSkillUnlocked(SkillID))
+                {
+                    return false;
+                }
+            }
+        }
         // 无力区禁止发起攻击
         if (bIsOffensiveSkill && !HeroAttacker->CanHeroAttack())
         {

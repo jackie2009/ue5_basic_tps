@@ -1,0 +1,201 @@
+#include "SkillSystemConfigDataAsset.h"
+
+USkillSystemConfigDataAsset::USkillSystemConfigDataAsset()
+{
+	PopulateDefaults();
+}
+
+void USkillSystemConfigDataAsset::PopulateDefaults()
+{
+	SlotCatalogs.Reset();
+
+	// 槽位 0（当前默认展示键位文案：右键）
+	{
+		FSkillSlotCatalog& Slot = SlotCatalogs.AddDefaulted_GetRef();
+		Slot.KeyCapLabel = FText::FromString(TEXT("右键"));
+		Slot.SlotTitle = FText::FromString(TEXT("重击 · 战术"));
+
+		{
+			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
+			E.SkillID = 100004; // 重击
+			E.DisplayNameOverride = FText::FromString(TEXT("重击"));
+			E.DescriptionOverride = FText::FromString(TEXT("消耗 1 点怒气，高举武器全力下劈造成 300% 纯物理伤害（不触发元素效果）。"));
+			E.PointCost = 1;
+			E.Tier = 1;
+			E.bUnlockedByDefault = false;
+		}
+		{
+			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
+			E.SkillID = 200008; // 火球
+			E.DisplayNameOverride = FText::FromString(TEXT("火球术"));
+			E.DescriptionOverride = FText::FromString(TEXT("朝前方释放一枚炽烈火球，对命中目标造成火焰伤害并有机会触发灼烧。"));
+			E.PointCost = 2;
+			E.Tier = 2;
+			E.bUnlockedByDefault = false;
+		}
+		{
+			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
+			E.SkillID = 200006; // 标记
+			E.DisplayNameOverride = FText::FromString(TEXT("猎杀标记"));
+			E.DescriptionOverride = FText::FromString(TEXT("锁定并标记敌方目标，使其在持续时间内更易遭受致命打击。"));
+			E.PointCost = 3;
+			E.Tier = 3;
+			E.bUnlockedByDefault = false;
+		}
+	}
+
+	// 槽位 1（当前默认展示键位文案：Q）
+	{
+		FSkillSlotCatalog& Slot = SlotCatalogs.AddDefaulted_GetRef();
+		Slot.KeyCapLabel = FText::FromString(TEXT("Q"));
+		Slot.SlotTitle = FText::FromString(TEXT("突进 · 先手"));
+
+		{
+			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
+			E.SkillID = 100001; // 盾牌冲锋
+			E.DisplayNameOverride = FText::FromString(TEXT("盾牌冲锋"));
+			E.DescriptionOverride = FText::FromString(TEXT("举盾向前猛烈冲撞，击退并重创前方敌人。"));
+			E.PointCost = 1;
+			E.Tier = 1;
+			E.bUnlockedByDefault = false;
+		}
+		{
+			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
+			E.SkillID = 200004; // 突进技能
+			E.DisplayNameOverride = FText::FromString(TEXT("疾风突进"));
+			E.DescriptionOverride = FText::FromString(TEXT("高速突进至敌人身侧，快速拉近战距并衔接连击。"));
+			E.PointCost = 2;
+			E.Tier = 2;
+			E.bUnlockedByDefault = false;
+		}
+	}
+
+	// 槽位 2（当前默认展示键位文案：E）
+	{
+		FSkillSlotCatalog& Slot = SlotCatalogs.AddDefaulted_GetRef();
+		Slot.KeyCapLabel = FText::FromString(TEXT("E"));
+		Slot.SlotTitle = FText::FromString(TEXT("投掷 · 远程"));
+
+		{
+			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
+			E.SkillID = 200010; // 盾牌投掷
+			E.DisplayNameOverride = FText::FromString(TEXT("盾牌投掷"));
+			E.DescriptionOverride = FText::FromString(TEXT("将盾牌全力掷出打击远处的敌人。"));
+			E.PointCost = 1;
+			E.Tier = 1;
+			E.bUnlockedByDefault = false;
+		}
+		{
+			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
+			E.SkillID = 200001; // 投掷冰弹
+			E.DisplayNameOverride = FText::FromString(TEXT("投掷冰弹"));
+			E.DescriptionOverride = FText::FromString(TEXT("掷出凝聚寒霜的冰弹，对目标造成冰霜伤害并施加减速与冻结威胁。"));
+			E.PointCost = 2;
+			E.Tier = 2;
+			E.bUnlockedByDefault = false;
+		}
+	}
+
+	// 槽位 3（当前默认展示键位文案：C）
+	{
+		FSkillSlotCatalog& Slot = SlotCatalogs.AddDefaulted_GetRef();
+		Slot.KeyCapLabel = FText::FromString(TEXT("C"));
+		Slot.SlotTitle = FText::FromString(TEXT("防护 · 秘术"));
+
+		{
+			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
+			E.SkillID = 200002; // 寒冰盾
+			E.DisplayNameOverride = FText::FromString(TEXT("寒冰护盾"));
+			E.DescriptionOverride = FText::FromString(TEXT("唤起寒冰护壁包裹自身，抵御袭来的致命伤害并震慑近身之敌。"));
+			E.PointCost = 1;
+			E.Tier = 1;
+			E.bUnlockedByDefault = false;
+		}
+		{
+			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
+			E.SkillID = 200005; // 被动-雷电
+			E.DisplayNameOverride = FText::FromString(TEXT("雷霆灌注"));
+			E.DescriptionOverride = FText::FromString(TEXT("引导雷电之力附着战斗姿态，使攻击伴随落雷打击。"));
+			E.PointCost = 2;
+			E.Tier = 2;
+			E.bUnlockedByDefault = false;
+		}
+		{
+			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
+			E.SkillID = 200007; // 被动-雷电链
+			E.DisplayNameOverride = FText::FromString(TEXT("连锁闪电"));
+			E.DescriptionOverride = FText::FromString(TEXT("高阶雷电秘术，触发的电弧会在周围多名敌人之间跳跃传导。"));
+			E.PointCost = 4;
+			E.Tier = 3;
+			E.PrerequisiteSkillID = 200005;
+			E.bUnlockedByDefault = false;
+		}
+	}
+
+	// 经验转技能点单级增量表（对标第一章 1-1 / 1-2 / 1-3 怪物经验产出）
+	ExpThresholdsPerPoint = {
+		400,   // 第 1 点（累计 400）
+		600,   // 第 2 点（累计 1,000）
+		900,   // 第 3 点（累计 1,900）
+		1300,  // 第 4 点（累计 3,200）
+		1800,  // 第 5 点（累计 5,000）
+		2400,  // 第 6 点（累计 7,400）
+		3200,  // 第 7 点（累计 10,600）
+		4200,  // 第 8 点（累计 14,800）
+		5500,  // 第 9 点（累计 20,300）
+		7000   // 第 10 点（累计 27,300）
+	};
+	OverflowGrowthMultiplier = 1.25f;
+	StartingSkillPoints = 0;
+}
+
+int32 USkillSystemConfigDataAsset::GetExpRequiredForPointIndex(int32 PointIndex) const
+{
+	if (PointIndex < 0)
+	{
+		return 1;
+	}
+	if (ExpThresholdsPerPoint.Num() == 0)
+	{
+		return 500;
+	}
+	if (PointIndex < ExpThresholdsPerPoint.Num())
+	{
+		return FMath::Max(1, ExpThresholdsPerPoint[PointIndex]);
+	}
+
+	const int32 LastBase = FMath::Max(1, ExpThresholdsPerPoint.Last());
+	const int32 ExtraSteps = PointIndex - (ExpThresholdsPerPoint.Num() - 1);
+	const float Growth = FMath::Max(1.0f, OverflowGrowthMultiplier);
+	const double Scaled = static_cast<double>(LastBase) * FMath::Pow(static_cast<double>(Growth), static_cast<double>(ExtraSteps));
+	return FMath::Clamp(static_cast<int32>(FMath::RoundToDouble(Scaled)), 1, MAX_int32 / 2);
+}
+
+const FSkillSlotCatalog* USkillSystemConfigDataAsset::FindSlotCatalog(int32 SlotIndex) const
+{
+	return SlotCatalogs.IsValidIndex(SlotIndex) ? &SlotCatalogs[SlotIndex] : nullptr;
+}
+
+const FSkillUnlockEntry* USkillSystemConfigDataAsset::FindSkillEntry(int32 SkillID, int32* OutSlotIndex) const
+{
+	if (SkillID <= 0)
+	{
+		return nullptr;
+	}
+	for (int32 SlotIdx = 0; SlotIdx < SlotCatalogs.Num(); ++SlotIdx)
+	{
+		const FSkillSlotCatalog& Slot = SlotCatalogs[SlotIdx];
+		for (const FSkillUnlockEntry& Entry : Slot.Skills)
+		{
+			if (Entry.SkillID == SkillID)
+			{
+				if (OutSlotIndex)
+				{
+					*OutSlotIndex = SlotIdx;
+				}
+				return &Entry;
+			}
+		}
+	}
+	return nullptr;
+}

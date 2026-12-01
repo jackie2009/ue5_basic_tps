@@ -117,18 +117,18 @@ public:
 	UFUNCTION(BlueprintPure, Category = "HUD|Stamina")
 	float GetAppliedStaminaZonePercent(EStaminaZone Zone) const;
 
-	/** 读取右上角动态按键提示文本 */
+	/** 读取右上角动态按键提示文本（按技能槽位数组下标 0, 1, 2, ... 查询） */
 	UFUNCTION(BlueprintPure, Category = "HUD|Hints")
-	FString GetHintSkillQText() const;
-
-	UFUNCTION(BlueprintPure, Category = "HUD|Hints")
-	FString GetHintSkillEText() const;
+	FString GetHintSkillSlotText(int32 SlotIndex) const;
 
 	UFUNCTION(BlueprintPure, Category = "HUD|Hints")
 	FString GetHintDodgeText() const;
 
 	UFUNCTION(BlueprintPure, Category = "HUD|Hints")
 	FString GetHintJumpText() const;
+
+	UFUNCTION(BlueprintPure, Category = "HUD|Hints")
+	FString GetHintSkillMenuText() const;
 
 	/** 测试与外部查询：当前 HUD 显示的已激活怒气点数 / 下一格积累进度 / 单格状态 */
 	UFUNCTION(BlueprintPure, Category = "HUD|Rage")
@@ -191,16 +191,31 @@ private:
 	TObjectPtr<UImage> ControlHintsOrnamentImage = nullptr;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> HintSkillQLabelText = nullptr;
+	TArray<TObjectPtr<UTextBlock>> HintSkillSlotKeyTexts;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> HintSkillELabelText = nullptr;
+	TArray<TObjectPtr<UTextBlock>> HintSkillSlotLabelTexts;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UHorizontalBox>> HintSkillSlotRows;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> HintDodgeLabelText = nullptr;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> HintJumpLabelText = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> HintSkillMenuLabelText = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UHorizontalBox> HintDodgeRow = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UHorizontalBox> HintJumpRow = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UHorizontalBox> HintSkillMenuRow = nullptr;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UHorizontalBox>> ControlHintRows;

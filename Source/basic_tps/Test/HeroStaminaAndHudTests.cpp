@@ -200,18 +200,18 @@ bool FHeroStaminaHudProportions::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Updated Normal slot weight"), Hud->GetAppliedStaminaZoneSlotWeight(EStaminaZone::Normal), 80.0f);
 	TestEqual(TEXT("Updated Vigorous slot weight"), Hud->GetAppliedStaminaZoneSlotWeight(EStaminaZone::Vigorous), 30.0f);
 
-	// 右上角动态键位提示：Q/E 读取 SkillBaseVo 技能名，Shift=闪避，Space=跳跃
-	TestEqual(TEXT("Hint Q reads skill 100001 name"), Hud->GetHintSkillQText(), FString(TEXT("盾牌冲锋")));
-	TestEqual(TEXT("Hint E reads skill 200010 name"), Hud->GetHintSkillEText(), FString(TEXT("盾牌投掷")));
+	// 右上角动态槽位提示：默认未配置，设置槽位技能 ID 后动态读取 SkillBaseVo 技能名
+	TestEqual(TEXT("Hint slot 1 initially unequipped"), Hud->GetHintSkillSlotText(1), FString(TEXT("未配置")));
+	TestEqual(TEXT("Hint slot 2 initially unequipped"), Hud->GetHintSkillSlotText(2), FString(TEXT("未配置")));
 	TestEqual(TEXT("Hint Shift is Dodge"), Hud->GetHintDodgeText(), FString(TEXT("闪避")));
 	TestEqual(TEXT("Hint Space is Jump"), Hud->GetHintJumpText(), FString(TEXT("跳跃")));
 
-	// 切换英雄技能槽 ID 后，HUD 动态更新技能名称
-	Hero->SkillQ_ID = 200001; // 投掷冰弹
-	Hero->SkillE_ID = 200002; // 寒冰盾
+	// 按数组下标切换英雄技能槽位 ID 后，HUD 动态更新技能名称
+	Hero->SetEquippedSkillID(1, 200001); // 投掷冰弹
+	Hero->SetEquippedSkillID(2, 200002); // 寒冰盾
 	Hud->RefreshHUDFromHero(Hero);
-	TestEqual(TEXT("Hint Q updates dynamically when SkillQ_ID changes"), Hud->GetHintSkillQText(), FString(TEXT("投掷冰弹")));
-	TestEqual(TEXT("Hint E updates dynamically when SkillE_ID changes"), Hud->GetHintSkillEText(), FString(TEXT("寒冰盾")));
+	TestEqual(TEXT("Hint slot 1 updates dynamically"), Hud->GetHintSkillSlotText(1), FString(TEXT("投掷冰弹")));
+	TestEqual(TEXT("Hint slot 2 updates dynamically"), Hud->GetHintSkillSlotText(2), FString(TEXT("寒冰盾")));
 
 	return true;
 }

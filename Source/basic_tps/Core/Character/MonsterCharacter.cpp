@@ -18,6 +18,7 @@
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/Data/MonsterDataComponent.h"
 #include "basic_tps/Core/Loot/LootDropComponent.h"
+#include "basic_tps/Core/TableData/MonsterBaseVo.h"
 
 #if WITH_EDITOR
 #include "EdGraph/EdGraph.h"
@@ -246,6 +247,20 @@ void AMonsterCharacter::SelfOnDead()
 {
 	PlayMonsterDeathFeedback();
 	Super::SelfOnDead();
+}
+
+int32 AMonsterCharacter::ConsumeKillSkillExp()
+{
+	if (bKillSkillExpGranted)
+	{
+		return 0;
+	}
+	bKillSkillExpGranted = true;
+	if (IsValid(MonsterDataComp) && MonsterDataComp->baseVo)
+	{
+		return FMath::Max(0, MonsterDataComp->baseVo->Exp);
+	}
+	return 0;
 }
 
 #if WITH_EDITOR

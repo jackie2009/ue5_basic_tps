@@ -23,6 +23,9 @@
 #include "basic_tps/Core/Character/CombatCharacter.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
+#include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
+#include "basic_tps/Core/SkillSystem/SkillSystemConfigDataAsset.h"
+#include "basic_tps/Core/SkillSystem/SkillSystemSettings.h"
 #include "basic_tps/Core/Targeting/CombatTargetingComponent.h"
 
 namespace CombatHUDLayout
@@ -192,6 +195,9 @@ void UCombatHUDWidget::EnsureHudLayoutBuilt()
 	RageMiniGaugeBars.Reset();
 	RageFlameOverlays.Reset();
 	RageActivationFlashTimers.Reset();
+	HintSkillSlotKeyTexts.Reset();
+	HintSkillSlotLabelTexts.Reset();
+	HintSkillSlotRows.Reset();
 	ControlHintRows.Reset();
 	for (int32 i = 0; i < HeroStaminaDefaults::ZoneCount; ++i)
 	{
@@ -339,7 +345,8 @@ void UCombatHUDWidget::BuildControlHintsSection(UCanvasPanel* Root)
 		RowsSlot->SetVerticalAlignment(VAlign_Center);
 	}
 
-	auto AddHintRow = [&](const FName& Suffix, const FText& KeyLabel, float KeycapWidth, const FText& InitialActionText) -> UTextBlock*
+	auto AddHintRow = [&](const FName& Suffix, const FText& KeyLabel, float KeycapWidth, const FText& InitialActionText,
+		UTextBlock** OutKeyText = nullptr, UHorizontalBox** OutRow = nullptr) -> UTextBlock*
 	{
 		UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(
 			UHorizontalBox::StaticClass(),
@@ -431,13 +438,48 @@ void UCombatHUDWidget::BuildControlHintsSection(UCanvasPanel* Root)
 		}
 
 		ControlHintRows.Add(Row);
+		if (OutKeyText) *OutKeyText = KeyText;
+		if (OutRow) *OutRow = Row;
 		return ActionText;
 	};
 
-	HintSkillQLabelText = AddHintRow(TEXT("SkillQ"), FText::FromString(TEXT("Q")), CombatHUDLayout::HintsSmallKeyW, FText::FromString(TEXT("技能一")));
-	HintSkillELabelText = AddHintRow(TEXT("SkillE"), FText::FromString(TEXT("E")), CombatHUDLayout::HintsSmallKeyW, FText::FromString(TEXT("技能二")));
-	HintDodgeLabelText  = AddHintRow(TEXT("Dodge"), FText::FromString(TEXT("Shift")), CombatHUDLayout::HintsWideKeyW, DodgeHintText);
-	HintJumpLabelText   = AddHintRow(TEXT("Jump"), JumpKeyText, CombatHUDLayout::HintsWideKeyW, JumpHintText);
+	// 技能槽位提示行按 DA_SkillSystemConfig 的 SlotCatalogs 数组动态生成，不硬编码按键名
+	const USkillSystemSettings* SkillSettings = GetDefault<USkillSystemSettings>();
+	const USkillSystemConfigDataAsset* SkillConfig = (SkillSettings && !SkillSettings->SkillConfigAsset.IsNull())
+		? SkillSettings->SkillConfigAsset.LoadSynchronous() : nullptr;
+	const int32 SlotCount = (SkillConfig && SkillConfig->GetSlotCount() > 0) ? SkillConfig->GetSlotCount() : 4;
+
+	for (int32 SlotIdx = 0; SlotIdx < SlotCount; ++SlotIdx)
+	{
+		FText KeyCap = FText::FromString(FString::Printf(TEXT("槽%d"), SlotIdx + 1));
+		if (const FSkillSlotCatalog* Catalog = SkillConfig ? SkillConfig->FindSlotCatalog(SlotIdx) : nullptr)
+		{
+			if (!Catalog->KeyCapLabel.IsEmpty())
+			{
+				KeyCap = Catalog->KeyCapLabel;
+			}
+		}
+		const float CapWidth = (KeyCap.ToString().Len() > 1) ? CombatHUDLayout::HintsWideKeyW : CombatHUDLayout::HintsSmallKeyW;
+		UTextBlock* KeyTextPtr = nullptr;
+		UHorizontalBox* RowPtr = nullptr;
+		UTextBlock* LabelPtr = AddHintRow(
+			FName(*FString::Printf(TEXT("SkillSlot_%d"), SlotIdx)),
+			KeyCap, CapWidth, FText::FromString(TEXT("未配置")), &KeyTextPtr, &RowPtr);
+		HintSkillSlotKeyTexts.Add(KeyTextPtr);
+		HintSkillSlotLabelTexts.Add(LabelPtr);
+		HintSkillSlotRows.Add(RowPtr);
+	}
+
+	const FText ToggleSkillKey = SkillSettings ? SkillSettings->ToggleKey.GetDisplayName(false) : FText::FromString(TEXT("K"));
+	UHorizontalBox* DodgeRowPtr = nullptr;
+	UHorizontalBox* JumpRowPtr = nullptr;
+	UHorizontalBox* SkillMenuRowPtr = nullptr;
+	HintDodgeLabelText     = AddHintRow(TEXT("Dodge"),     FText::FromString(TEXT("Shift")), CombatHUDLayout::HintsWideKeyW,  DodgeHintText, nullptr, &DodgeRowPtr);
+	HintJumpLabelText      = AddHintRow(TEXT("Jump"),      JumpKeyText,                      CombatHUDLayout::HintsWideKeyW,  JumpHintText, nullptr, &JumpRowPtr);
+	HintSkillMenuLabelText = AddHintRow(TEXT("SkillMenu"), ToggleSkillKey,                   CombatHUDLayout::HintsSmallKeyW, FText::FromString(TEXT("技能")), nullptr, &SkillMenuRowPtr);
+	HintDodgeRow = DodgeRowPtr;
+	HintJumpRow = JumpRowPtr;
+	HintSkillMenuRow = SkillMenuRowPtr;
 }
 
 void UCombatHUDWidget::BuildPlayerStatusSection(UCanvasPanel* Root)
@@ -1055,13 +1097,12 @@ void UCombatHUDWidget::ApplyDesignTimePreview()
 	{
 		PlayerHealthFillBar->SetPercent(0.82f);
 	}
-	if (IsValid(HintSkillQLabelText))
+	for (int32 SlotIdx = 0; SlotIdx < HintSkillSlotLabelTexts.Num(); ++SlotIdx)
 	{
-		HintSkillQLabelText->SetText(FText::FromString(TEXT("盾牌冲锋")));
-	}
-	if (IsValid(HintSkillELabelText))
-	{
-		HintSkillELabelText->SetText(FText::FromString(TEXT("盾牌投掷")));
+		if (IsValid(HintSkillSlotLabelTexts[SlotIdx]))
+		{
+			HintSkillSlotLabelTexts[SlotIdx]->SetText(FText::FromString(FString::Printf(TEXT("技能槽 %d"), SlotIdx + 1)));
+		}
 	}
 	if (IsValid(HintDodgeLabelText))
 	{
@@ -1123,17 +1164,29 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 		}
 	}
 
-	// 4. 右上角动态键位提示（Q/E 从技能表读取技能名，Shift=闪避，Space=跳跃；无力区时微暗提示）
-	if (IsValid(HintSkillQLabelText))
+	// 4. 右上角动态槽位提示（按 Hero->EquippedSkillSlots 数组下标动态刷新，与具体快捷键解耦）
+	const bool bExhausted = (InHero->GetCurrentStaminaZone() == EStaminaZone::Exhausted);
+	const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(InHero);
+
+	for (int32 SlotIdx = 0; SlotIdx < HintSkillSlotLabelTexts.Num(); ++SlotIdx)
 	{
-		const FString QName = InHero->GetSkillQDisplayName();
-		HintSkillQLabelText->SetText(FText::FromString(QName.IsEmpty() ? TEXT("技能一") : QName));
+		if (SkillSub && HintSkillSlotKeyTexts.IsValidIndex(SlotIdx) && IsValid(HintSkillSlotKeyTexts[SlotIdx]))
+		{
+			HintSkillSlotKeyTexts[SlotIdx]->SetText(SkillSub->GetSlotKeyCapLabel(SlotIdx));
+		}
+		const int32 EquippedID = InHero->GetEquippedSkillID(SlotIdx);
+		if (IsValid(HintSkillSlotLabelTexts[SlotIdx]))
+		{
+			const FString Name = InHero->GetEquippedSkillDisplayName(SlotIdx);
+			HintSkillSlotLabelTexts[SlotIdx]->SetText(FText::FromString(Name.IsEmpty() ? TEXT("未配置") : Name));
+		}
+		if (HintSkillSlotRows.IsValidIndex(SlotIdx) && IsValid(HintSkillSlotRows[SlotIdx]))
+		{
+			const bool bSlotUsable = (EquippedID > 0) && !bExhausted && InHero->HasEnoughRage(InHero->GetSkillRageCostByID(EquippedID));
+			HintSkillSlotRows[SlotIdx]->SetRenderOpacity(bSlotUsable ? 1.0f : 0.42f);
+		}
 	}
-	if (IsValid(HintSkillELabelText))
-	{
-		const FString EName = InHero->GetSkillEDisplayName();
-		HintSkillELabelText->SetText(FText::FromString(EName.IsEmpty() ? TEXT("技能二") : EName));
-	}
+
 	if (IsValid(HintDodgeLabelText))
 	{
 		HintDodgeLabelText->SetText(DodgeHintText);
@@ -1142,17 +1195,24 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 	{
 		HintJumpLabelText->SetText(JumpHintText);
 	}
-	const bool bExhausted = (InHero->GetCurrentStaminaZone() == EStaminaZone::Exhausted);
-	const bool bSkillQReady = !bExhausted && InHero->HasEnoughRage(InHero->GetSkillRageCostByID(InHero->SkillQ_ID));
-	const bool bSkillEReady = !bExhausted && InHero->HasEnoughRage(InHero->GetSkillRageCostByID(InHero->SkillE_ID));
-	const bool RowUsable[4] = { bSkillQReady, bSkillEReady, !bExhausted, !bExhausted };
-	for (int32 i = 0; i < ControlHintRows.Num() && i < 4; ++i)
+	if (IsValid(HintDodgeRow)) HintDodgeRow->SetRenderOpacity(!bExhausted ? 1.0f : 0.42f);
+	if (IsValid(HintJumpRow))  HintJumpRow->SetRenderOpacity(!bExhausted ? 1.0f : 0.42f);
+
+	const int32 AvailableSkillPts = SkillSub ? SkillSub->GetAvailableSkillPoints() : 0;
+	if (IsValid(HintSkillMenuLabelText))
 	{
-		if (IsValid(ControlHintRows[i]))
+		if (AvailableSkillPts > 0)
 		{
-			ControlHintRows[i]->SetRenderOpacity(RowUsable[i] ? 1.0f : 0.42f);
+			HintSkillMenuLabelText->SetText(FText::FromString(FString::Printf(TEXT("技能 (+%d点)"), AvailableSkillPts)));
+			HintSkillMenuLabelText->SetColorAndOpacity(FSlateColor(FLinearColor(0.98f, 0.82f, 0.36f, 1.0f)));
+		}
+		else
+		{
+			HintSkillMenuLabelText->SetText(FText::FromString(TEXT("技能")));
+			HintSkillMenuLabelText->SetColorAndOpacity(FSlateColor(FLinearColor(0.94f, 0.89f, 0.76f, 1.0f)));
 		}
 	}
+	if (IsValid(HintSkillMenuRow)) HintSkillMenuRow->SetRenderOpacity(1.0f);
 
 	// 5. 顶部敌人血条与名称
 	ACombatCharacter* Enemy = ResolveEnemyTarget(InHero);
@@ -1200,14 +1260,11 @@ float UCombatHUDWidget::GetAppliedStaminaZonePercent(EStaminaZone Zone) const
 	return 0.0f;
 }
 
-FString UCombatHUDWidget::GetHintSkillQText() const
+FString UCombatHUDWidget::GetHintSkillSlotText(int32 SlotIndex) const
 {
-	return IsValid(HintSkillQLabelText) ? HintSkillQLabelText->GetText().ToString() : FString();
-}
-
-FString UCombatHUDWidget::GetHintSkillEText() const
-{
-	return IsValid(HintSkillELabelText) ? HintSkillELabelText->GetText().ToString() : FString();
+	return (HintSkillSlotLabelTexts.IsValidIndex(SlotIndex) && IsValid(HintSkillSlotLabelTexts[SlotIndex]))
+		? HintSkillSlotLabelTexts[SlotIndex]->GetText().ToString()
+		: FString();
 }
 
 FString UCombatHUDWidget::GetHintDodgeText() const
@@ -1218,6 +1275,11 @@ FString UCombatHUDWidget::GetHintDodgeText() const
 FString UCombatHUDWidget::GetHintJumpText() const
 {
 	return IsValid(HintJumpLabelText) ? HintJumpLabelText->GetText().ToString() : FString();
+}
+
+FString UCombatHUDWidget::GetHintSkillMenuText() const
+{
+	return IsValid(HintSkillMenuLabelText) ? HintSkillMenuLabelText->GetText().ToString() : FString();
 }
 
 bool UCombatHUDWidget::IsRagePipActivated(int32 Index) const

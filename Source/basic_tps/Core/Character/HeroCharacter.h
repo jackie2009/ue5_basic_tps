@@ -7,6 +7,7 @@
 
 #include "CombatCharacter.h"
 #include "basic_tps/Core/Data/HeroStaminaTypes.h"
+#include "basic_tps/Core/SkillSystem/SkillSystemTypes.h"
 #include "Stats/CharacterStatsProvider.h"
 
 #include "HeroCharacter.generated.h"
@@ -204,25 +205,35 @@ public:
 	/** 背包界面左侧属性面板的数据：当前总属性 + 状态，按分类整理（实现在 HeroCharacterStats.cpp） */
 	virtual void GetCharacterStatSections(TArray<FCharacterStatSection>& OutSections) override;
 
-	// ==================== 技能键位配置（供 HUD 动态读取技能名） ====================
+	// ==================== 技能槽位数组（按槽位下标 0, 1, 2, ... 管理，与具体快捷键解耦） ====================
 
-	/** Q 键绑定的技能 ID（对应 IA_Skill1，默认 100001 盾牌冲锋） */
+	/** 各技能槽位当前装备的技能 ID 数组（0 表示空槽；由技能系统自动同步，蓝图按 SlotIndex 读取或释放） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Skills")
-	int32 SkillQ_ID = 100001;
+	TArray<int32> EquippedSkillSlots;
 
-	/** E 键绑定的技能 ID（对应 IA_Skill2，默认 200010 盾牌投掷） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Skills")
-	int32 SkillE_ID = 200010;
+	/** 当前技能槽位总数 */
+	UFUNCTION(BlueprintPure, Category = "Combat|Skills")
+	int32 GetSkillSlotCount() const { return EquippedSkillSlots.Num(); }
+
+	/** 读取指定槽位下标（0, 1, 2, ...）当前装备的技能 ID */
+	UFUNCTION(BlueprintPure, Category = "Combat|Skills")
+	int32 GetEquippedSkillID(int32 SlotIndex) const;
+
+	/** 设置指定槽位下标的技能 ID（自动扩容数组；通常由技能系统同步或测试调用） */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Skills")
+	void SetEquippedSkillID(int32 SlotIndex, int32 SkillID);
+
+	/** 释放指定槽位下标（0, 1, 2, ...）当前装备的已学技能（蓝图输入直接传下标，不耦合具体按键名） */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Skills", meta = (ExpandBoolAsExecs = "ReturnValue"))
+	bool UseSkillSlot(int32 SlotIndex, int32 CurrentWeaponType = 1, ACombatCharacter* TryToTarget = nullptr);
 
 	/** 从 SkillBaseVo 技能表动态查询技能显示名称 */
 	UFUNCTION(BlueprintPure, Category = "Combat|Skills")
 	FString GetSkillDisplayNameByID(int32 SkillID, int32 SkillLevel = 1) const;
 
+	/** 读取指定槽位下标当前装备技能的显示名称 */
 	UFUNCTION(BlueprintPure, Category = "Combat|Skills")
-	FString GetSkillQDisplayName() const;
-
-	UFUNCTION(BlueprintPure, Category = "Combat|Skills")
-	FString GetSkillEDisplayName() const;
+	FString GetEquippedSkillDisplayName(int32 SlotIndex) const;
 
 	// ==================== 体力区域查询与控制 API ====================
 

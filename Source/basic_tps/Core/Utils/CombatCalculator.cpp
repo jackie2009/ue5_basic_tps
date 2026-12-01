@@ -11,7 +11,9 @@
 #include "basic_tps/Core/Character/BuffComponent.h"
 #include "basic_tps/Core/Character/CombatComponent.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
+#include "basic_tps/Core/Character/MonsterCharacter.h"
 #include "basic_tps/Core/Character/SkillComponent.h"
+#include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 #include "basic_tps/Core/Effect/BuffLogicBase.h"
 #include "basic_tps/Core/Effect/SkillLogicBase.h"
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
@@ -61,13 +63,33 @@ namespace CombatCalcInternal
 		return Character && Character->CharacterDataComp && Character->CharacterDataComp->Faction == ECombatFaction::Hero;
 	}
 
-	static void GrantKillRewards(ACombatCharacter* Attacker)
+	static void GrantKillRewards(ACombatCharacter* Attacker, ACombatCharacter* Victim)
 	{
-		if (!IsValid(Attacker) || !Attacker->IsAlive()) return;
-		const int32 LifeOnKill = GetAttr(Attacker, AttributeEnum::LifeOnKill);
-		if (LifeOnKill > 0)
+		if (!IsValid(Attacker)) return;
+
+		if (Attacker->IsAlive())
 		{
-			Attacker->CharacterDataComp->AddCurrentHP(LifeOnKill);
+			const int32 LifeOnKill = GetAttr(Attacker, AttributeEnum::LifeOnKill);
+			if (LifeOnKill > 0)
+			{
+				Attacker->CharacterDataComp->AddCurrentHP(LifeOnKill);
+			}
+		}
+
+		// 击杀怪物发放总技能经验（MonsterBaseVo.Exp -> 自动累计并转化为技能点）
+		if (IsHero(Attacker))
+		{
+			if (AMonsterCharacter* MonsterVictim = Cast<AMonsterCharacter>(Victim))
+			{
+				const int32 KillExp = MonsterVictim->ConsumeKillSkillExp();
+				if (KillExp > 0)
+				{
+					if (USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(Attacker))
+					{
+						SkillSub->AddSkillExp(KillExp);
+					}
+				}
+			}
 		}
 	}
 
@@ -518,7 +540,7 @@ void UCombatCalculator::PostDamageProcess( FCombatResult& Result, bool bVictimAl
     }
     if (!Victim->IsAlive())
     {
-        GrantKillRewards(Attacker);
+        GrantKillRewards(Attacker, Victim);
     }
 
     // 3. 元素状态判定（只算是否触发、持续时间、Buff 值；加 Buff 交给技能逻辑蓝图）
@@ -549,7 +571,7 @@ int32 UCombatCalculator::ApplyExtraDamage(ACombatCharacter* Attacker, ACombatCha
     // 附加伤害打死目标也算击杀（击杀回血），但不回命中血、不产怒气、不再触发状态
     if (!Victim->IsAlive())
     {
-        GrantKillRewards(Extra.Attacker);
+        GrantKillRewards(Extra.Attacker, Victim);
     }
     return Extra.FinalDamage;
 }

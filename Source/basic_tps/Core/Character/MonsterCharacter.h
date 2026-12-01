@@ -102,6 +102,10 @@ public:
 	virtual void SelfOnHurt(float Damage, FVector HitLocation, bool bHitReact = true) override;
 	virtual void SelfOnDead() override;
 
+	/** 首次被英雄击杀时领取该怪物在 MonsterBaseVo.Exp 中配置的技能经验（防止同一怪物重复结算） */
+	UFUNCTION(BlueprintCallable, Category = "Monster|Rewards")
+	int32 ConsumeKillSkillExp();
+
 	// ---- 编辑器迁移辅助（仅在构建/重整 BP_MonsterBase 继承体系时使用） ----
 
 	UFUNCTION(BlueprintCallable, Category = "Monster|Editor")
@@ -129,6 +133,7 @@ protected:
 private:
 	void TriggerDeathRagdoll();
 	FTimerHandle RagdollTimerHandle;
+	bool bKillSkillExpGranted = false;
 
 public:
 	virtual void Tick(float DeltaTime) override;
