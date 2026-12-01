@@ -6,6 +6,7 @@
 #include "BuffComponent.h"
 #include "CombatCharacter.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
+#include "basic_tps/Core/Presentation/DamagePopUpSystem.h"
 #include "basic_tps/Core/Effect/BuffLogicBase.h"
 #include "basic_tps/Core/Effect/FVfxSpawnConfig.h"
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
@@ -60,28 +61,28 @@ void UCombatComponent::HandleHurt( FCombatResult& Result)
 	if (character->IsAlive()==false)return;
 	if (Result.bIsMiss)
 	{
-		
-		GEngine->AddOnScreenDebugMessage(-1, 5, FColor::Green,   TEXT("--------------Miss------------------"));
+		UE_LOG(LogTemp, Verbose, TEXT("[Combat] Miss on %s"), *character->GetName());
 		return;
-		
 	}
 	if (Result.bIsBlock)
 	{
-		GEngine->AddOnScreenDebugMessage(-1, 5, FColor::Green,   TEXT("--------------Block------------------"));
+		UE_LOG(LogTemp, Verbose, TEXT("[Combat] Block on %s"), *character->GetName());
 	}
 	if (Result.bIsDeathBlow)
 	{
-		GEngine->AddOnScreenDebugMessage(-1, 5, FColor::Green,   TEXT("--------------DeathBlow------------------"));
+		UE_LOG(LogTemp, Verbose, TEXT("[Combat] DeathBlow on %s"), *character->GetName());
 	}
 	if (Result.bIsCritical)
 	{
-		GEngine->AddOnScreenDebugMessage(-1, 5, FColor::Green,   TEXT("--------------Critical------------------"));
+		UE_LOG(LogTemp, Verbose, TEXT("[Combat] Critical on %s"), *character->GetName());
 	}
 	if (Result.FinalDamage>0)
 	{
 		Result.FinalDamage=FMath::Min(Result.FinalDamage,character->CharacterDataComp->GetCurrentHP());
 	   // 附加伤害（闪电连锁等）和 Buff 周期作用里的伤害（灼烧每跳）不播受击动作，不打断
 	   const bool bHitReact = !Result.Calc.bIsExtraDamage && NoHitReactDepth == 0;
+	   // 统一弹出写实中世纪伤害飘字（区分暴击、三元素、灼烧 DoT、连锁、玩家受击、格挡）
+	   UDamagePopUpSubsystem::SpawnFromCombatResult(character, Result);
 	   character->SelfOnHurt(Result.FinalDamage, FVector::Zero(), bHitReact);
 	}
 	// 通知蓝图显示伤害数字、播受击动画

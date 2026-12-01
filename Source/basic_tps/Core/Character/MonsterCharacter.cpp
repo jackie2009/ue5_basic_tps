@@ -385,6 +385,61 @@ bool AMonsterCharacter::PruneMonsterBaseBlueprint(UBlueprint* MonsterBaseBP)
 #endif
 }
 
+bool AMonsterCharacter::DisableLegacyDamagePopUpInMonsterBase(UBlueprint* MonsterBaseBP)
+{
+#if WITH_EDITOR
+	if (!IsValid(MonsterBaseBP))
+	{
+		return false;
+	}
+
+	bool bModified = false;
+	MonsterBaseBP->Modify();
+
+	for (UEdGraph* Graph : MonsterBaseBP->UbergraphPages)
+	{
+		if (!Graph)
+		{
+			continue;
+		}
+		Graph->Modify();
+
+		TArray<UEdGraphNode*> SpawnNodesToRemove;
+		for (UEdGraphNode* Node : Graph->Nodes)
+		{
+			if (!Node || !Node->GetClass()->GetName().Contains(TEXT("SpawnActorFromClass")))
+			{
+				continue;
+			}
+			for (UEdGraphPin* Pin : Node->Pins)
+			{
+				if (Pin && (Pin->PinName == TEXT("Class") || Pin->PinName == TEXT("ActorClass")) &&
+					Pin->DefaultObject && Pin->DefaultObject->GetName().Contains(TEXT("BP_DamagePopUp")))
+				{
+					SpawnNodesToRemove.Add(Node);
+					break;
+				}
+			}
+		}
+
+		for (UEdGraphNode* Node : SpawnNodesToRemove)
+		{
+			Node->BreakAllNodeLinks();
+			Graph->RemoveNode(Node);
+			bModified = true;
+		}
+	}
+
+	if (bModified)
+	{
+		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(MonsterBaseBP);
+	}
+	return bModified;
+#else
+	return false;
+#endif
+}
+
 bool AMonsterCharacter::CleanupMonsterChildBlueprint(UBlueprint* ChildBP)
 {
 #if WITH_EDITOR

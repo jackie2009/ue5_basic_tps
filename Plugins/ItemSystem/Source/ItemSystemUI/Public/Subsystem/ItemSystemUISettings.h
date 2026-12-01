@@ -33,7 +33,11 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "UI")
 	int32 ZOrder = 50;
 
-	/** 首次打开时放入测试装备（每个部位第一件穿上，其余进背包） */
-	UPROPERTY(Config, EditAnywhere, Category = "Test")
-	bool bSeedTestItems = true;
+	/** 新建角色起手装备（类似暗黑2圣骑士：白装剑 + 白装盾，其余部位留空）。填 ItemBase.csv 中的道具 ID，自动发放白色普通品质并穿戴（非装备进背包）。 */
+	UPROPERTY(Config, EditAnywhere, Category = "Starter", meta = (DisplayName = "新角色起手装备 ID 列表"))
+	TArray<int32> StarterItemIDs = { 201, 801 };
+
+	/** 开发测试用：开启后忽略起手装备，改为每个部位自动塞 1 件表里首个装备 */
+	UPROPERTY(Config, EditAnywhere, Category = "Test", meta = (DisplayName = "（测试用）全身塞满各部位首个装备"))
+	bool bSeedTestItems = false;
 };

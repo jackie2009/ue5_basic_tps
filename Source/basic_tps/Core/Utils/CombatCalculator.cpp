@@ -540,6 +540,7 @@ int32 UCombatCalculator::ApplyExtraDamage(ACombatCharacter* Attacker, ACombatCha
     Extra.Attacker = IsValid(Attacker) ? Attacker : nullptr;
     Extra.Victim = Victim;
     Extra.Calc.bIsExtraDamage = true;
+    Extra.Calc.ExtraDamageElement = Element;
     Extra.Calc.DamageValue = Damage;
     Extra.Damage = Extra.FinalDamage = FMath::Max(1, FMath::RoundToInt32(Damage));
     Extra.Calc.DamageBeforeCommit = Extra.FinalDamage;

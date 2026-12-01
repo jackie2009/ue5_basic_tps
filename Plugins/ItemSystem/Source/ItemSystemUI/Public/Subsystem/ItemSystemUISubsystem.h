@@ -53,6 +53,10 @@ public:
 	/** 输入预处理器回调；返回 true 表示消费该按键 */
 	bool HandleKeyDown(const FKey& Key, bool bIsRepeat);
 
+	/** 按 ItemSystemUISettings::StarterItemIDs 给角色发放最小起手装备（白色 0 词缀；装备优先自动穿戴，非装备进背包） */
+	UFUNCTION(BlueprintCallable, Category = "ItemSystem")
+	static void GrantStarterItems(UInventoryGridComponent* Bag, UEquipmentComponent* Equipment);
+
 private:
 	APlayerController* GetPlayerController() const;
 	bool IsGameViewportFocused() const;

@@ -190,6 +190,7 @@ struct FCombatCalcDetail
 	float DamageValue = 0.0f;						// 浮点伤害，写回 FinalDamage 时取整
 	int32 DamageBeforeCommit = 0;					// 扣血前的最终伤害
 	bool bIsExtraDamage = false;					// 附加伤害（连锁、灼烧）不产怒气、不回血、不再触发状态
+	int32 ExtraDamageElement = -1;					// 附加伤害的元素下标（DamageElementEnum，-1 表示无/物理）
 
 	bool bProc[ProcCount] = {};
 	float ProcDuration[ProcCount] = {};

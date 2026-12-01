@@ -107,6 +107,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Monster|Editor")
 	static bool PruneMonsterBaseBlueprint(UBlueprint* MonsterBaseBP);
 
+	/** 断开 BP_MonsterBase 中旧版红色 SpawnActor(BP_DamagePopUp) 节点，保留血条更新与 AI 感知 */
+	UFUNCTION(BlueprintCallable, Category = "Monster|Editor")
+	static bool DisableLegacyDamagePopUpInMonsterBase(UBlueprint* MonsterBaseBP);
+
 	UFUNCTION(BlueprintCallable, Category = "Monster|Editor")
 	static bool CleanupMonsterChildBlueprint(UBlueprint* ChildBP);
 

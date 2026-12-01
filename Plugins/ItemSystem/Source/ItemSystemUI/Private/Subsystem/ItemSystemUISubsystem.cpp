@@ -156,31 +156,46 @@ void UItemSystemUISubsystem::EnsureComponents(APlayerController* PC, UInventoryG
 {
 	OutBag = PC->FindComponentByClass<UInventoryGridComponent>();
 	OutEquipment = PC->FindComponentByClass<UEquipmentComponent>();
-	bool bCreated = false;
+	bool bCreatedBag = false;
+	bool bCreatedEquipment = false;
 	if (!OutBag)
 	{
 		OutBag = NewObject<UInventoryGridComponent>(PC, TEXT("ItemSystem_Bag"));
 		OutBag->RegisterComponent();
 		PC->AddInstanceComponent(OutBag);
-		bCreated = true;
+		bCreatedBag = true;
 	}
 	if (!OutEquipment)
 	{
 		OutEquipment = NewObject<UEquipmentComponent>(PC, TEXT("ItemSystem_Equipment"));
 		OutEquipment->RegisterComponent();
 		PC->AddInstanceComponent(OutEquipment);
-		bCreated = true;
-	}
-	if (bCreated && !(CarryOver.bValid && CarryOver.bHadEquipment) && GetDefault<UItemSystemUISettings>()->bSeedTestItems)
-	{
-		SeedTestItems(OutBag, OutEquipment);
+		bCreatedEquipment = true;
 	}
 
-	// [TempRecording] 录像用：单手武器 201/2010 → 英雄换 BP_Sword/BP_Axe。删除时去掉这两行
-	if (bCreated) { UTempRecordingWeaponSwap* Swap = NewObject<UTempRecordingWeaponSwap>(this); Swap->Bind(OutEquipment, PC); TempWeaponSwap = Swap; }
+	// 先绑定武器外观切换器，这样无论是跨关还原还是新角色起手装备（甚至改起手武器为斧/锤）都能自动同步手持武器
+	if (bCreatedEquipment)
+	{
+		UTempRecordingWeaponSwap* Swap = NewObject<UTempRecordingWeaponSwap>(this);
+		Swap->Bind(OutEquipment, PC);
+		TempWeaponSwap = Swap;
+	}
+
+	const bool bHasCarryOverEquipment = CarryOver.bValid && CarryOver.bHadEquipment;
+	if (bCreatedEquipment && !bHasCarryOverEquipment)
+	{
+		if (GetDefault<UItemSystemUISettings>()->bSeedTestItems)
+		{
+			SeedTestItems(OutBag, OutEquipment);
+		}
+		else
+		{
+			GrantStarterItems(OutBag, OutEquipment);
+		}
+	}
 
 	// 从上一个关卡带过来的东西（放在武器外观绑定之后，穿装备时外观会跟着换）
-	if (bCreated && CarryOver.bValid)
+	if ((bCreatedBag || bCreatedEquipment) && CarryOver.bValid)
 	{
 		RestoreCarryOver(OutBag, OutEquipment);
 	}
@@ -214,8 +229,8 @@ void UItemSystemUISubsystem::HandlePreLoadMap(const FString& MapName)
 
 void UItemSystemUISubsystem::HandlePostLogin(AGameModeBase* GameMode, APlayerController* NewPlayer)
 {
-	// 新关卡里本地玩家登录：有快照就马上挂组件并还原，英雄开局就带着装备属性
-	if (!CarryOver.bValid || !NewPlayer || NewPlayer->GetLocalPlayer() != GetLocalPlayer()) return;
+	// 本地玩家进入关卡时立刻挂好背包/装备组件：跨关则还原快照，新角色则发放最小起手装备，开局即生效
+	if (!NewPlayer || NewPlayer->GetLocalPlayer() != GetLocalPlayer()) return;
 	UInventoryGridComponent* Bag = nullptr;
 	UEquipmentComponent* Equipment = nullptr;
 	EnsureComponents(NewPlayer, Bag, Equipment);
@@ -248,6 +263,40 @@ void UItemSystemUISubsystem::RestoreCarryOver(UInventoryGridComponent* Bag, UEqu
 	}
 }
 
+void UItemSystemUISubsystem::GrantStarterItems(UInventoryGridComponent* Bag, UEquipmentComponent* Equipment)
+{
+	const UObject* WorldContext = Equipment ? static_cast<const UObject*>(Equipment) : static_cast<const UObject*>(Bag);
+	const UItemDatabaseSubsystem* DB = UItemDatabaseSubsystem::Get(WorldContext);
+	const UItemSystemUISettings* Settings = GetDefault<UItemSystemUISettings>();
+	if (!DB || !Settings) return;
+
+	for (int32 ID : Settings->StarterItemIDs)
+	{
+		const FItemBaseRow* Row = DB->Find(ID);
+		if (!Row) continue;
+
+		// 起手装备强制白色普通品质（Quality = 0，无随机词缀），对标暗黑2圣骑士起手白装
+		const FItemInstance Item = DB->CreateInstanceWithQuality(ID, 0);
+		if (!Item.IsValid()) continue;
+
+		bool bEquipped = false;
+		if (Equipment && Row->IsEquipment())
+		{
+			const EEquipSlot Slot = Equipment->ResolveSlot(Item);
+			if (Slot != EEquipSlot::None && !Equipment->GetItem(Slot).IsValid())
+			{
+				FItemInstance Replaced;
+				bEquipped = Equipment->Equip(Item, Slot, Replaced);
+			}
+		}
+
+		if (!bEquipped && Bag)
+		{
+			Bag->AddItem(Item);
+		}
+	}
+}
+
 void UItemSystemUISubsystem::SeedTestItems(UInventoryGridComponent* Bag, UEquipmentComponent* Equipment)
 {
 	const UItemDatabaseSubsystem* DB = UItemDatabaseSubsystem::Get(Bag);
@@ -269,3 +318,61 @@ void UItemSystemUISubsystem::SeedTestItems(UInventoryGridComponent* Bag, UEquipm
 		}
 	}
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "Misc/AutomationTest.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FItemSystemStarterEquipmentTest, "ItemSystem.StarterEquipment",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FItemSystemStarterEquipmentTest::RunTest(const FString& Parameters)
+{
+	const UItemSystemUISettings* Settings = GetDefault<UItemSystemUISettings>();
+	if (!TestNotNull(TEXT("ItemSystemUISettings exists"), Settings)) return false;
+
+	// 验证 DefaultGame.ini 中配置的起手装备未重复叠加（应精确为 [201, 801]）
+	TestEqual(TEXT("StarterItemIDs has 2 items"), Settings->StarterItemIDs.Num(), 2);
+	TestFalse(TEXT("bSeedTestItems is false by default"), Settings->bSeedTestItems);
+
+	UGameInstance* GI = NewObject<UGameInstance>(GEngine);
+	GI->Init();
+	const auto Values = UWorld::InitializationValues().AllowAudioPlayback(false)
+		.CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false).ShouldSimulatePhysics(false);
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &Values);
+	World->SetGameInstance(GI);
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	APlayerController* PC = World->SpawnActor<APlayerController>(FVector::ZeroVector, FRotator::ZeroRotator, Params);
+	UInventoryGridComponent* Bag = NewObject<UInventoryGridComponent>(PC, TEXT("ItemSystem_Bag"));
+	UEquipmentComponent* Equipment = NewObject<UEquipmentComponent>(PC, TEXT("ItemSystem_Equipment"));
+	Bag->RegisterComponent();
+	Equipment->RegisterComponent();
+
+	UItemSystemUISubsystem::GrantStarterItems(Bag, Equipment);
+
+	const FItemInstance MainHand = Equipment->GetItem(EEquipSlot::MainHand);
+	const FItemInstance SubHand = Equipment->GetItem(EEquipSlot::SubHand);
+	TestEqual(TEXT("MainHand equipped starter sword 201"), MainHand.BaseID, 201);
+	TestEqual(TEXT("MainHand starter sword is Normal(white) quality"), MainHand.Quality, 0);
+	TestEqual(TEXT("MainHand starter sword has 0 affixes"), MainHand.DynamicAttributes.Num(), 0);
+	TestEqual(TEXT("SubHand equipped starter shield 801"), SubHand.BaseID, 801);
+	TestEqual(TEXT("SubHand starter shield is Normal(white) quality"), SubHand.Quality, 0);
+	TestEqual(TEXT("SubHand starter shield has 0 affixes"), SubHand.DynamicAttributes.Num(), 0);
+
+	// 其余 8 个槽位应全部留空，背包为空
+	for (EEquipSlot EmptySlot : { EEquipSlot::Head, EEquipSlot::Body, EEquipSlot::Wrist, EEquipSlot::Feet,
+		EEquipSlot::Finger1, EEquipSlot::Finger2, EEquipSlot::Neck, EEquipSlot::Belt })
+	{
+		TestFalse(FString::Printf(TEXT("Slot %d is empty"), static_cast<int32>(EmptySlot)), Equipment->GetItem(EmptySlot).IsValid());
+	}
+	TestEqual(TEXT("Bag has 0 items when starter gear fits slots"), Bag->GetEntries().Num(), 0);
+
+	World->DestroyWorld(false);
+	GI->Shutdown();
+	return true;
+}
+#endif
