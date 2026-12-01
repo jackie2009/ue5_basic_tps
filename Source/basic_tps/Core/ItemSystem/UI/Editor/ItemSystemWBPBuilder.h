@@ -6,7 +6,7 @@
 
 /**
  * 编辑器一次性/可重复执行的辅助工具：
- * 将 SourceArt/UI/Inventory/*.png 导入为标准 UTexture2D 资产，
+ * 将 SourceArt/UI/Inventory 目录下的 PNG 文件导入为标准 UTexture2D 资产，
  * 并基于 Widgets/ 下的 7 个 C++ 基类生成正式可编辑的 UMG 控件蓝图（/Game/UI/Inventory/WBP_*）。
  */
 UCLASS()
