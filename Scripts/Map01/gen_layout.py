@@ -50,7 +50,7 @@ STAGES = {
             "Area4_Tight": dict(kind="normal", label="紧凑·小场", wall_h=3.0, approach="Area2_Hub",
                                 rects=[(46, 53, 18, 15, -10)],
                                 obstacles=[(41, 48, 2, 2, 1.5, 20), (51, 57, 2, 2, 1.5, -10)],
-                                spawns={A: 1, B: 1, C: 1}),
+                                spawns={A: 1, B: 2}),  # Boss 前厅偏 B（09 第 5 节第 5 条）
             "Area5_Boss": dict(kind="boss", label="Boss", wall_h=5.0, approach="Area4_Tight",
                                rects=[(89, 48, 30, 28, 0), (89, 48, 25, 25, 45), (104, 50, 7, 12, 0)],
                                obstacles=[(81, 40, 2, 2, 5, 45), (97, 40, 2, 2, 5, 45),
@@ -94,7 +94,7 @@ STAGES = {
                                     rects=[(83, 1, 24, 13, 0)],
                                     obstacles=[(76, -3.5, 1.2, 1.2, 4, 0), (83, -3.5, 1.2, 1.2, 4, 0), (90, -3.5, 1.2, 1.2, 4, 0),
                                                (76, 5.5, 1.2, 1.2, 4, 0), (83, 5.5, 1.2, 1.2, 4, 0), (90, 5.5, 1.2, 1.2, 4, 0)],
-                                    spawns={A: 2, B: 1, C: 1}),
+                                    spawns={A: 1, B: 2, C: 1}),  # Boss 前厅偏 B
             "Area6_Pit": dict(kind="normal", label="塌陷坑", wall_h=3.0, approach="Area0_Entry",
                               rects=[(24, 30, 19, 19, 20)],
                               obstacles=[(25, 31, 6, 6, 1.2, 20)],
@@ -412,7 +412,7 @@ def render(data, areas, path, title):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.patches import Polygon
-    plt.rcParams["font.sans-serif"] = ["Noto Sans CJK SC", "DejaVu Sans"]
+    plt.rcParams["font.sans-serif"] = ["Noto Sans CJK SC", "Noto Sans CJK JP", "PingFang SC", "DejaVu Sans"]
     fig, ax = plt.subplots(figsize=(14, 9))
     colors = {"entry": "#f5c242", "normal": "#cfcfcf", "boss": "#4a7cff"}
     for f in data["floors"]:

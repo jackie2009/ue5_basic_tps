@@ -1191,13 +1191,13 @@
    "boss": false
   },
   {
-   "name": "Area4_Tight_C17",
+   "name": "Area4_Tight_B17",
    "group": "Area4_Tight",
-   "base_id": 1113,
+   "base_id": 1112,
    "x": 4319.5,
    "y": 5724.2,
    "yaw": -123.2,
-   "scale": 0.92,
+   "scale": 1.12,
    "boss": false
   },
   {

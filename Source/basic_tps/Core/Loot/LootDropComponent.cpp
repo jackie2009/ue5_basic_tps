@@ -66,7 +66,22 @@ void ULootDropComponent::HandleOwnerDeath(ACombatCharacter* DeadCharacter)
 			}
 		}
 	}
-	TriggerDrop(MagicFind, false, GoldFind);
+	// 首杀判定：同一次游戏里第一次杀这种怪（按 MonsterBaseID），用于 bFirstKillOnly 的首杀保底
+	bool bFirstKill = false;
+	if (ULootGeneratorSubsystem* LootSub = ULootGeneratorSubsystem::Get(this))
+	{
+		if (const AMonsterCharacter* Monster = Cast<AMonsterCharacter>(GetOwner()))
+		{
+			if (const UMonsterDataComponent* DataComp = Monster->FindComponentByClass<UMonsterDataComponent>())
+			{
+				if (DataComp->baseVo)
+				{
+					bFirstKill = LootSub->RegisterKill(DataComp->baseVo->ID);
+				}
+			}
+		}
+	}
+	TriggerDrop(MagicFind, bFirstKill, GoldFind);
 }
 
 void ULootDropComponent::BuildLootContext(float MagicFind, bool bIsFirstKill, FLootContext& OutContext, int32& OutDropId, float GoldFindPercent) const

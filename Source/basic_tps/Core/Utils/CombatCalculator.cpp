@@ -219,9 +219,10 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
     int32 SkillEffectType = SkillVo.EffectType;
     bool bIsHarmSkill = SkillEffectType > 0;
     bool isPureBuffEffect = !bIsHarmSkill;
-    // 技能表：Power[0] = 技能倍率 %（不填按 100%），Power[1] = 技能自带固定伤害
-    Result.Calc.SkillMultiplier = SkillVo.Power.Num() > 0 ? FMath::Max(0, SkillVo.Power[0]) / 100.0f : 1.0f;
-    Result.SkillBaseHarm = SkillVo.Power.Num() > 1 ? SkillVo.Power[1] : 0;
+    // 技能倍率 / 固定伤害取技能逻辑蓝图的类默认值（没有技能逻辑按 100% + 0），蓝图在 ExecuteOnDealSigleTarget 里可以按目标覆盖
+    const USkillLogicBase* Logic = IsValid(EffectContext.SkillLogic) ? EffectContext.SkillLogic.Get() : nullptr;
+    Result.Calc.SkillMultiplier = Logic ? FMath::Max(0, Logic->DamagePercent) / 100.0f : 1.0f;
+    Result.SkillBaseHarm = Logic ? FMath::Max(0, Logic->BaseHarm) : 0;
     // 设置 基础伤害 与创建buff 等具体逻辑蓝图执行
     // 是否带装备附加元素伤害：取技能逻辑上的勾选
     Result.Calc.bUseGearElements = IsValid(EffectContext.SkillLogic) ? EffectContext.SkillLogic->bUseGearElements : true;

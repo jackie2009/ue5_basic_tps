@@ -417,6 +417,14 @@ TArray<FString> ULootGeneratorSubsystem::ValidateConfigs() const
 	return Errors;
 }
 
+bool ULootGeneratorSubsystem::RegisterKill(int32 MonsterBaseId)
+{
+	if (MonsterBaseId <= 0) return false;
+	bool bAlreadyKilled = false;
+	KilledMonsterBaseIds.Add(MonsterBaseId, &bAlreadyKilled);
+	return !bAlreadyKilled;
+}
+
 FName ULootGeneratorSubsystem::ResolveProfileId(FName ExplicitProfileId, int32 DropId, EMonsterLootTier FallbackTier) const
 {
 	if (!ExplicitProfileId.IsNone() && Profiles.Contains(ExplicitProfileId))
@@ -583,10 +591,19 @@ void ULootGeneratorSubsystem::RollFromPool(
 	const FLootPoolConfig* Pool = Pools.Find(PoolId);
 	if (!Pool) return;
 
+	// 不允许重复时，本次掉落已经出过的固定道具不再参与抽取（例：Boss 一次掉 4~6 件不出两件同款）
+	auto EntryWeight = [&](const FLootPoolEntry& Entry) -> float
+	{
+		if (!bAllowDuplicate && Entry.Type == ELootPoolEntryType::FixedItem && UsedItemIds.Contains(Entry.ItemID))
+		{
+			return 0.0f;
+		}
+		return FMath::Max(0.0f, Entry.Weight);
+	};
 	float TotalWeight = FMath::Max(0.0f, Pool->NoDropWeight);
 	for (const FLootPoolEntry& Entry : Pool->Entries)
 	{
-		TotalWeight += FMath::Max(0.0f, Entry.Weight);
+		TotalWeight += EntryWeight(Entry);
 	}
 	if (TotalWeight <= KINDA_SMALL_NUMBER) return;
 
@@ -600,7 +617,8 @@ void ULootGeneratorSubsystem::RollFromPool(
 	const FLootPoolEntry* Chosen = nullptr;
 	for (const FLootPoolEntry& Entry : Pool->Entries)
 	{
-		const float W = FMath::Max(0.0f, Entry.Weight);
+		const float W = EntryWeight(Entry);
+		if (W <= 0.0f) continue;
 		if (Roll < W)
 		{
 			Chosen = &Entry;
@@ -608,9 +626,13 @@ void ULootGeneratorSubsystem::RollFromPool(
 		}
 		Roll -= W;
 	}
-	if (!Chosen && Pool->Entries.Num() > 0)
+	if (!Chosen)
 	{
-		Chosen = &Pool->Entries.Last();
+		// 浮点误差兜底：取最后一个仍可抽的条目
+		for (int32 i = Pool->Entries.Num() - 1; i >= 0 && !Chosen; --i)
+		{
+			if (EntryWeight(Pool->Entries[i]) > 0.0f) Chosen = &Pool->Entries[i];
+		}
 	}
 	if (!Chosen) return;
 

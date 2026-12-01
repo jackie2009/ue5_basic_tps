@@ -15,6 +15,7 @@
 #include "basic_tps/Core/NotifyState/CombatGameplayTags.h"
 #include "basic_tps/Core/UI/CombatHUDWidget.h"
 #include "basic_tps/Core/Utils/CombatCalculator.h"
+#include "CombatTestSkillLogic.h"
 
 namespace HeroStaminaTests
 {
@@ -280,12 +281,12 @@ bool FHeroRageSystemAndHud::RunTest(const FString& Parameters)
 	NormalAttackVo.ID = 100003;
 	NormalAttackVo.skillVisualDataID = TEXT("weapon");
 	NormalAttackVo.EffectType = SkillEffectTypeEnum::Physical;
-	NormalAttackVo.Power = { 100, 20 }; // 倍率 100%，固定伤害 20
 
 	FEffectContext HitCtx;
 	HitCtx.Instigator = Hero;
 	HitCtx.TargetActor = Enemy;
 	HitCtx.SkillBaseVo = &NormalAttackVo;
+	HitCtx.SkillLogic = UCombatTestSkillLogic::Make(100, 20); // 倍率 100%，固定伤害 20
 
 	const float RageBeforeHit = Hero->GetCurrentRage();
 	UCombatCalculator::DamagePipeline(Hero, Enemy, HitCtx);

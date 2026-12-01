@@ -55,8 +55,24 @@ public:
 	void AdjustFinalDamage_Ref( FCombatResult& InOutResult);
 	void PostDamageProcess_Ref( FCombatResult& InOutResult);
 	//以下函数 不能在 start里调用 这时候还没 CombatResult
-	UFUNCTION(BlueprintCallable)
+	/** 这次对当前目标的技能固定伤害（覆盖类默认值“技能固定伤害”），在 ExecuteOnDealSigleTarget 里调用 */
+	UFUNCTION(BlueprintCallable, meta = (DisplayName = "设置技能固定伤害"))
 	void SetSkillBaseHarm(int32 attackPoint);
+
+	/** 这次对当前目标的技能倍率 %（覆盖类默认值“技能倍率%”），在 ExecuteOnDealSigleTarget 里调用 */
+	UFUNCTION(BlueprintCallable, meta = (DisplayName = "设置技能倍率"))
+	void SetSkillDamagePercent(int32 Percent);
+
+	/**
+	 * 技能伤害设置（原来在技能表 Power 列，已删除）：
+	 * 物理技能 =（武器伤害 + 攻击力 + 固定伤害）× 倍率；元素技能 =（本元素装备附加 + 固定伤害）× 倍率。
+	 * 需要按目标、按条件变化时，在 ExecuteOnDealSigleTarget 里用“设置技能倍率 / 设置技能固定伤害”覆盖。
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damage", meta = (DisplayName = "技能倍率%", ClampMin = "0"))
+	int32 DamagePercent = 100;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damage", meta = (DisplayName = "技能固定伤害", ClampMin = "0"))
+	int32 BaseHarm = 0;
 
 	/** 元素状态判定结果（在 PostDamageProcess 里读）：触发了返回 true，并给出持续时间与 Buff 的值 */
 	UFUNCTION(BlueprintPure, meta = (DisplayName = "元素状态判定"))

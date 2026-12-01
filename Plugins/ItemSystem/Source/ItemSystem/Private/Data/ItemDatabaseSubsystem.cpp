@@ -480,6 +480,15 @@ FString UItemDatabaseSubsystem::GetItemDisplayName(const FItemInstance& Item) co
 	{
 		TArray<int32> Keys;
 		Item.DynamicAttributes.GetKeys(Keys);
+		// 底材固定属性（ExtraAttributes，例：锐器自带暴击 +5%）不参与前后缀命名
+		Keys.RemoveAll([Row](int32 Key)
+		{
+			for (const FIntPoint& Extra : Row->ExtraAttributes)
+			{
+				if (Key == Row->EquipType * 1000 + Extra.X) return true;
+			}
+			return false;
+		});
 		Keys.Sort();
 
 		FString Prefix;

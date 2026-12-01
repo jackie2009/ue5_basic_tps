@@ -32,6 +32,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItemSystem|Loot")
 	bool ReloadAllLootConfigs();
 
+	/**
+	 * 记录一次击杀，返回这是不是本次游戏里第一次杀这种怪（按 MonsterBaseID）。
+	 * 记录放在 GameInstance 上，切关卡不丢；不进存档（和背包一样，只在同一次游戏内有效）。
+	 * 用于 MonsterLootProfiles.json 里 bFirstKillOnly 的首杀保底（例：第一章 Boss 首杀必掉戒指）。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "ItemSystem|Loot")
+	bool RegisterKill(int32 MonsterBaseId);
+
+	/** 清空首杀记录（新开一局时调用） */
+	UFUNCTION(BlueprintCallable, Category = "ItemSystem|Loot")
+	void ResetKillRecords() { KilledMonsterBaseIds.Reset(); }
+
 	/** 3 级优先级解析怪物掉落配置：蓝图直选 > MonsterBaseVo.dropID 映射 > 阶级默认兜底 */
 	UFUNCTION(BlueprintPure, Category = "ItemSystem|Loot")
 	FName ResolveProfileId(FName ExplicitProfileId, int32 DropId, EMonsterLootTier FallbackTier) const;
@@ -79,6 +91,7 @@ private:
 	TMap<FName, FLootPoolConfig> Pools;
 	TMap<FName, FMonsterLootProfileConfig> Profiles;
 	TMap<int32, FName> DropIdMap;
+	TSet<int32> KilledMonsterBaseIds;
 
 	FString ContentDir;
 	TArray<IConsoleObject*> ConsoleCommands;

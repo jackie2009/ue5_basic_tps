@@ -155,6 +155,530 @@
           "ForcedQuality": 2
         }
       ]
+    },
+    "Pool_Ch1_S1_Weapon": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "FixedItem",
+          "Weight": 33.333,
+          "ItemID": 11071,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 33.333,
+          "ItemID": 11072,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 33.333,
+          "ItemID": 11073,
+          "ForcedQuality": -1
+        }
+      ]
+    },
+    "Pool_Ch1_S1_Shield": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "FixedItem",
+          "Weight": 100.0,
+          "ItemID": 11110,
+          "ForcedQuality": -1
+        }
+      ]
+    },
+    "Pool_Ch1_S1_Armor": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "FixedItem",
+          "Weight": 20.0,
+          "ItemID": 11010,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 20.0,
+          "ItemID": 11020,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 20.0,
+          "ItemID": 11030,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 20.0,
+          "ItemID": 11040,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 20.0,
+          "ItemID": 11120,
+          "ForcedQuality": -1
+        }
+      ]
+    },
+    "Pool_Ch1_S1_Equip": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "SubPool",
+          "Weight": 35,
+          "SubPoolId": "Pool_Ch1_S1_Weapon"
+        },
+        {
+          "Type": "SubPool",
+          "Weight": 10,
+          "SubPoolId": "Pool_Ch1_S1_Shield"
+        },
+        {
+          "Type": "SubPool",
+          "Weight": 55,
+          "SubPoolId": "Pool_Ch1_S1_Armor"
+        }
+      ]
+    },
+    "Pool_Ch1_S1_Mob": {
+      "NoDropWeight": 60,
+      "Entries": [
+        {
+          "Type": "SubPool",
+          "Weight": 25,
+          "SubPoolId": "Pool_Ch1_S1_Equip"
+        },
+        {
+          "Type": "Gold",
+          "Weight": 15,
+          "GoldScaleMin": 0.8,
+          "GoldScaleMax": 1.3
+        }
+      ]
+    },
+    "Pool_Ch1_S2_Weapon": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "FixedItem",
+          "Weight": 23.333,
+          "ItemID": 11071,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 33.333,
+          "ItemID": 11072,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 23.333,
+          "ItemID": 11073,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 10.0,
+          "ItemID": 12071,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 5.0,
+          "ItemID": 12074,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 5.0,
+          "ItemID": 12076,
+          "ForcedQuality": -1
+        }
+      ]
+    },
+    "Pool_Ch1_S2_Shield": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "FixedItem",
+          "Weight": 70.0,
+          "ItemID": 11110,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 30.0,
+          "ItemID": 12110,
+          "ForcedQuality": -1
+        }
+      ]
+    },
+    "Pool_Ch1_S2_Armor": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "FixedItem",
+          "Weight": 14.0,
+          "ItemID": 11010,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 14.0,
+          "ItemID": 11020,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 20.0,
+          "ItemID": 11030,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 14.0,
+          "ItemID": 11040,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 20.0,
+          "ItemID": 11120,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 6.0,
+          "ItemID": 12010,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 6.0,
+          "ItemID": 12020,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 6.0,
+          "ItemID": 12040,
+          "ForcedQuality": -1
+        }
+      ]
+    },
+    "Pool_Ch1_S2_Jewelry": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "FixedItem",
+          "Weight": 100.0,
+          "ItemID": 12050,
+          "ForcedQuality": -1
+        }
+      ]
+    },
+    "Pool_Ch1_S2_Equip": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "SubPool",
+          "Weight": 34,
+          "SubPoolId": "Pool_Ch1_S2_Weapon"
+        },
+        {
+          "Type": "SubPool",
+          "Weight": 10,
+          "SubPoolId": "Pool_Ch1_S2_Shield"
+        },
+        {
+          "Type": "SubPool",
+          "Weight": 51,
+          "SubPoolId": "Pool_Ch1_S2_Armor"
+        },
+        {
+          "Type": "SubPool",
+          "Weight": 5,
+          "SubPoolId": "Pool_Ch1_S2_Jewelry"
+        }
+      ]
+    },
+    "Pool_Ch1_S2_Mob": {
+      "NoDropWeight": 60,
+      "Entries": [
+        {
+          "Type": "SubPool",
+          "Weight": 25,
+          "SubPoolId": "Pool_Ch1_S2_Equip"
+        },
+        {
+          "Type": "Gold",
+          "Weight": 15,
+          "GoldScaleMin": 0.8,
+          "GoldScaleMax": 1.3
+        }
+      ]
+    },
+    "Pool_Ch1_S3_Weapon": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "FixedItem",
+          "Weight": 10.0,
+          "ItemID": 11071,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 33.333,
+          "ItemID": 11072,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 10.0,
+          "ItemID": 11073,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 23.333,
+          "ItemID": 12071,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 11.667,
+          "ItemID": 12074,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 11.667,
+          "ItemID": 12076,
+          "ForcedQuality": -1
+        }
+      ]
+    },
+    "Pool_Ch1_S3_Shield": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "FixedItem",
+          "Weight": 30.0,
+          "ItemID": 11110,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 70.0,
+          "ItemID": 12110,
+          "ForcedQuality": -1
+        }
+      ]
+    },
+    "Pool_Ch1_S3_Armor": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "FixedItem",
+          "Weight": 6.0,
+          "ItemID": 11010,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 6.0,
+          "ItemID": 11020,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 20.0,
+          "ItemID": 11030,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 6.0,
+          "ItemID": 11040,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 20.0,
+          "ItemID": 11120,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 14.0,
+          "ItemID": 12010,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 14.0,
+          "ItemID": 12020,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 14.0,
+          "ItemID": 12040,
+          "ForcedQuality": -1
+        }
+      ]
+    },
+    "Pool_Ch1_S3_Jewelry": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "FixedItem",
+          "Weight": 100.0,
+          "ItemID": 12050,
+          "ForcedQuality": -1
+        }
+      ]
+    },
+    "Pool_Ch1_S3_Equip": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "SubPool",
+          "Weight": 34,
+          "SubPoolId": "Pool_Ch1_S3_Weapon"
+        },
+        {
+          "Type": "SubPool",
+          "Weight": 10,
+          "SubPoolId": "Pool_Ch1_S3_Shield"
+        },
+        {
+          "Type": "SubPool",
+          "Weight": 51,
+          "SubPoolId": "Pool_Ch1_S3_Armor"
+        },
+        {
+          "Type": "SubPool",
+          "Weight": 5,
+          "SubPoolId": "Pool_Ch1_S3_Jewelry"
+        }
+      ]
+    },
+    "Pool_Ch1_S3_Mob": {
+      "NoDropWeight": 60,
+      "Entries": [
+        {
+          "Type": "SubPool",
+          "Weight": 25,
+          "SubPoolId": "Pool_Ch1_S3_Equip"
+        },
+        {
+          "Type": "Gold",
+          "Weight": 15,
+          "GoldScaleMin": 0.8,
+          "GoldScaleMax": 1.3
+        }
+      ]
+    },
+    "Pool_Ch1_T2_Weapon": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "FixedItem",
+          "Weight": 50.0,
+          "ItemID": 12071,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 25.0,
+          "ItemID": 12074,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 25.0,
+          "ItemID": 12076,
+          "ForcedQuality": -1
+        }
+      ]
+    },
+    "Pool_Ch1_T2_Shield": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "FixedItem",
+          "Weight": 100.0,
+          "ItemID": 12110,
+          "ForcedQuality": -1
+        }
+      ]
+    },
+    "Pool_Ch1_T2_Armor": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "FixedItem",
+          "Weight": 33.333,
+          "ItemID": 12010,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 33.333,
+          "ItemID": 12020,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 33.333,
+          "ItemID": 12040,
+          "ForcedQuality": -1
+        }
+      ]
+    },
+    "Pool_Ch1_T2_Jewelry": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "FixedItem",
+          "Weight": 100.0,
+          "ItemID": 12050,
+          "ForcedQuality": -1
+        }
+      ]
+    },
+    "Pool_Ch1_BossF_T2": {
+      "NoDropWeight": 0,
+      "Entries": [
+        {
+          "Type": "SubPool",
+          "Weight": 34,
+          "SubPoolId": "Pool_Ch1_T2_Weapon"
+        },
+        {
+          "Type": "SubPool",
+          "Weight": 10,
+          "SubPoolId": "Pool_Ch1_T2_Shield"
+        },
+        {
+          "Type": "SubPool",
+          "Weight": 51,
+          "SubPoolId": "Pool_Ch1_T2_Armor"
+        },
+        {
+          "Type": "SubPool",
+          "Weight": 5,
+          "SubPoolId": "Pool_Ch1_T2_Jewelry"
+        }
+      ]
     }
   }
 }

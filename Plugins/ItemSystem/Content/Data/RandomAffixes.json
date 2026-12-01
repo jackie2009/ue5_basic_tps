@@ -125,7 +125,7 @@
     {
       "ID": 12007,
       "Name": "暴击率",
-      "bEnable": true,
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "渡鸦之",
       "LastName": "精准的",
@@ -155,7 +155,7 @@
     {
       "ID": 12008,
       "Name": "格挡几率",
-      "bEnable": true,
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "雄鹿之",
       "LastName": "抵抗的",
@@ -1355,7 +1355,7 @@
     {
       "ID": 1007,
       "Name": "暴击率",
-      "bEnable": true,
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "渡鸦之",
       "LastName": "精准的",
@@ -1385,7 +1385,7 @@
     {
       "ID": 1008,
       "Name": "格挡几率",
-      "bEnable": true,
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "雄鹿之",
       "LastName": "抵抗的",
@@ -2255,7 +2255,7 @@
     {
       "ID": 1037,
       "Name": "活力区容量",
-      "bEnable": false,
+      "bEnable": true,
       "bPercentData": false,
       "PreName": "公牛之",
       "LastName": "活力的",
@@ -2585,7 +2585,7 @@
     {
       "ID": 2007,
       "Name": "暴击率",
-      "bEnable": true,
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "渡鸦之",
       "LastName": "精准的",
@@ -2615,7 +2615,7 @@
     {
       "ID": 2008,
       "Name": "格挡几率",
-      "bEnable": true,
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "雄鹿之",
       "LastName": "抵抗的",
@@ -3845,7 +3845,7 @@
     {
       "ID": 3008,
       "Name": "格挡几率",
-      "bEnable": true,
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "雄鹿之",
       "LastName": "抵抗的",
@@ -5045,7 +5045,7 @@
     {
       "ID": 4007,
       "Name": "暴击率",
-      "bEnable": true,
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "渡鸦之",
       "LastName": "精准的",
@@ -5075,7 +5075,7 @@
     {
       "ID": 4008,
       "Name": "格挡几率",
-      "bEnable": true,
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "雄鹿之",
       "LastName": "抵抗的",
@@ -6275,7 +6275,7 @@
     {
       "ID": 11007,
       "Name": "暴击率",
-      "bEnable": true,
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "渡鸦之",
       "LastName": "精准的",
@@ -7535,7 +7535,7 @@
     {
       "ID": 5008,
       "Name": "格挡几率",
-      "bEnable": true,
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "雄鹿之",
       "LastName": "抵抗的",
@@ -8765,7 +8765,7 @@
     {
       "ID": 8008,
       "Name": "格挡几率",
-      "bEnable": true,
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "雄鹿之",
       "LastName": "抵抗的",
@@ -9995,7 +9995,7 @@
     {
       "ID": 7008,
       "Name": "格挡几率",
-      "bEnable": true,
+      "bEnable": false,
       "bPercentData": true,
       "PreName": "雄鹿之",
       "LastName": "抵抗的",

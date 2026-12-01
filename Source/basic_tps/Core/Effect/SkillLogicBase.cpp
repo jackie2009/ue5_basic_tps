@@ -12,6 +12,11 @@ void USkillLogicBase::SetSkillBaseHarm(int32 attackPoint)
 	CombatResult.SkillBaseHarm=attackPoint;
 }
 
+void USkillLogicBase::SetSkillDamagePercent(int32 Percent)
+{
+	CombatResult.Calc.SkillMultiplier = FMath::Max(0, Percent) / 100.0f;
+}
+
 void USkillLogicBase::Init(ACombatCharacter* InOwner, USkillComponent* InSkillComp,FEffectContext InInitEffectContext)
 {
 	Owner=InOwner;

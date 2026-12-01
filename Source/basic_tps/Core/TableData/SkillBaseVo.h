@@ -37,8 +37,6 @@ public:
 	UPROPERTY(EditAnywhere)
 	int32 Spell;               // 每次使用技能使用的魔法值
 	UPROPERTY(EditAnywhere)
-	TArray<int32> Power;       // 技能的伤害值参数
-	UPROPERTY(EditAnywhere)
 	int32 needLevel;           // 技能升级需要玩家等级
 	UPROPERTY(EditAnywhere)
 	int32 needExp;             // 技能升级需要技能经验

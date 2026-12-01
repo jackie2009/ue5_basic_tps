@@ -20,6 +20,7 @@
 #include "basic_tps/Core/TableData/SkillBaseVo.h"
 #include "basic_tps/Core/Utils/CombatCalculator.h"
 #include "basic_tps/Core/Utils/CombatElementSettings.h"
+#include "CombatTestSkillLogic.h"
 
 namespace CombatAttributeTests
 {
@@ -116,19 +117,19 @@ struct FCombatTestScene
 	}
 };
 
-/** 用一个临时技能打一次，返回伤害结果（扣血前的最终伤害在 DamageBeforeCommit） */
-static FCombatResult Hit(ACombatCharacter* Attacker, ACombatCharacter* Victim, int32 EffectType, const TArray<int32>& Power,
+/** 用一个临时技能打一次，返回伤害结果（扣血前的最终伤害在 DamageBeforeCommit）。SkillDamage = { 技能倍率%, 技能固定伤害 } */
+static FCombatResult Hit(ACombatCharacter* Attacker, ACombatCharacter* Victim, int32 EffectType, const TArray<int32>& SkillDamage,
 	int32 SkillID = 900001, const TCHAR* Visual = TEXT(""))
 {
 	FSkillBaseVo Vo;
 	Vo.ID = SkillID;
 	Vo.skillVisualDataID = Visual;
 	Vo.EffectType = EffectType;
-	Vo.Power = Power;
 	FEffectContext Ctx;
 	Ctx.Instigator = Attacker;
 	Ctx.TargetActor = Victim;
 	Ctx.SkillBaseVo = &Vo;
+	Ctx.SkillLogic = UCombatTestSkillLogic::Make(SkillDamage.Num() > 0 ? SkillDamage[0] : 100, SkillDamage.Num() > 1 ? SkillDamage[1] : 0);
 	return UCombatCalculator::DamagePipeline(Attacker, Victim, Ctx);
 }
 

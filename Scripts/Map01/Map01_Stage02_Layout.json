@@ -1811,13 +1811,13 @@
    "boss": false
   },
   {
-   "name": "Area5_Colonnade_A19",
+   "name": "Area5_Colonnade_B19",
    "group": "Area5_Colonnade",
-   "base_id": 1121,
+   "base_id": 1122,
    "x": 9278.7,
    "y": -214.2,
    "yaw": 191.5,
-   "scale": 1.0,
+   "scale": 1.12,
    "boss": false
   },
   {

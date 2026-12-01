@@ -82,7 +82,7 @@ namespace DamageElementEnum
 
 /**
  * 技能表 EffectType：> 0 为伤害技能，同时决定伤害类型。
- * 技能表 Power[0] = 技能倍率 %（不填按 100%），Power[1] = 技能自带的固定伤害。
+ * 技能倍率 % 和技能固定伤害在技能逻辑蓝图（SKLG）上配置：类默认值“技能倍率%”“技能固定伤害”，可用“设置技能倍率 / 设置技能固定伤害”按目标覆盖。
  */
 namespace SkillEffectTypeEnum
 {
@@ -179,7 +179,7 @@ struct FCombatCalcDetail
 {
 	static constexpr int32 ProcCount = static_cast<int32>(EElementProc::Count);
 
-	float SkillMultiplier = 1.0f;					// 技能倍率（技能表 Power[0] / 100）
+	float SkillMultiplier = 1.0f;					// 技能倍率（SKLG 技能倍率% / 100）
 	int32 EncounterLevel = 1;						// 算护甲 K 用的区域等级
 	int32 PhysType = 0;								// EWeaponPhysType
 	bool bUseGearElements = true;					// 是否带装备附加元素伤害（取技能逻辑的勾选）
@@ -234,7 +234,7 @@ struct FCombatResult
 	 
 	 
 	 
-	int SkillBaseHarm = 0; // 技能自带固定伤害（技能表 Power[1]）
+	int SkillBaseHarm = 0; // 技能自带固定伤害（SKLG 技能固定伤害）
 
 	 
 	//这次伤害计算结束 给目标挂上去的  buff 持续时间>0，

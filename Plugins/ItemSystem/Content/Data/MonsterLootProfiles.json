@@ -146,7 +146,7 @@
       "GoldScaleMax": 1.4,
       "RollGroups": [
         {
-          "PoolId": "Pool_CommonEquip",
+          "PoolId": "Pool_Ch1_S1_Equip",
           "RollCountMin": 2,
           "RollCountMax": 3,
           "bAllowDuplicate": false
@@ -160,7 +160,7 @@
       "GoldScaleMax": 1.5,
       "RollGroups": [
         {
-          "PoolId": "Pool_CommonEquip",
+          "PoolId": "Pool_Ch1_S2_Equip",
           "RollCountMin": 3,
           "RollCountMax": 4,
           "bAllowDuplicate": false
@@ -175,21 +175,63 @@
       "UniqueWeightMultiplier": 1.5,
       "GuaranteedDrops": [
         {
-          "ItemID": 32009,
-          "ForcedQuality": 3,
+          "ItemID": 12050,
+          "ForcedQuality": -1,
           "Count": 1,
           "bFirstKillOnly": true
         }
       ],
       "RollGroups": [
         {
-          "PoolId": "Pool_CommonEquip",
+          "PoolId": "Pool_Ch1_S3_Equip",
           "RollCountMin": 4,
           "RollCountMax": 6,
           "bAllowDuplicate": false
         },
         {
-          "PoolId": "Pool_SkeletonKingExclusive",
+          "PoolId": "Pool_Ch1_BossF_T2",
+          "RollCountMin": 1,
+          "RollCountMax": 1,
+          "bAllowDuplicate": false
+        }
+      ]
+    },
+    "Mob_Valley1": {
+      "Tier": "Normal",
+      "GoldChance": 0.65,
+      "GoldScaleMin": 0.8,
+      "GoldScaleMax": 1.25,
+      "RollGroups": [
+        {
+          "PoolId": "Pool_Ch1_S1_Mob",
+          "RollCountMin": 1,
+          "RollCountMax": 1,
+          "bAllowDuplicate": true
+        }
+      ]
+    },
+    "Mob_Valley2": {
+      "Tier": "Normal",
+      "GoldChance": 0.65,
+      "GoldScaleMin": 0.8,
+      "GoldScaleMax": 1.25,
+      "RollGroups": [
+        {
+          "PoolId": "Pool_Ch1_S2_Mob",
+          "RollCountMin": 1,
+          "RollCountMax": 1,
+          "bAllowDuplicate": true
+        }
+      ]
+    },
+    "Mob_Valley3": {
+      "Tier": "Normal",
+      "GoldChance": 0.65,
+      "GoldScaleMin": 0.8,
+      "GoldScaleMax": 1.25,
+      "RollGroups": [
+        {
+          "PoolId": "Pool_Ch1_S3_Mob",
           "RollCountMin": 1,
           "RollCountMax": 1,
           "bAllowDuplicate": true
@@ -207,8 +249,11 @@
     "25": "Boss_SpiderQueen",
     "35": "Default_Champion",
     "38": "Boss_SkeletonKing",
+    "1110": "Mob_Valley1",
     "1119": "Boss_ValleyD",
+    "1120": "Mob_Valley2",
     "1129": "Boss_ValleyE",
+    "1130": "Mob_Valley3",
     "1139": "Boss_ValleyF"
   }
 }
