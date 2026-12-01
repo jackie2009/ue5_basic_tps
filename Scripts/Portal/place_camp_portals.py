@@ -11,8 +11,9 @@ CAMP = "/Game/Maps/Camp/Lvl_Camp01"
 PORTAL_BP = "/Game/World/Portal/BP_Portal"
 FOLDER = "Portals"
 TARGETS = [  # (目标关卡, 门上名字, 颜色, 位置 x, y)——营地 +Y 墙边那片空地（中间高台和坡道之外）
-    ("/Game/Maps/Map01/Lvl_Map01_01", "骷髅山谷 · 一", "Blue", -450.0, 1500.0),
-    ("/Game/Maps/Map01/Lvl_Map01_02", "骷髅山谷 · 二", "Purple", 450.0, 1500.0),
+    ("/Game/Maps/Map01/Lvl_Map01_01", "骷髅山谷 · 一", "Blue", -650.0, 1500.0),
+    ("/Game/Maps/Map01/Lvl_Map01_02", "骷髅山谷 · 二", "Purple", 0.0, 1500.0),
+    ("/Game/Maps/Map01/Lvl_Map01_03", "骷髅山谷 · 三", "Red", 650.0, 1500.0),
 ]
 
 eal = unreal.EditorAssetLibrary

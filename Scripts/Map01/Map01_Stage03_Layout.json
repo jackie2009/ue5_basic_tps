@@ -1,0 +1,2570 @@
+{
+ "stage": 3,
+ "units": "cm",
+ "floor_thickness": 50.0,
+ "wall_thickness": 50.0,
+ "floors": [
+  {
+   "group": "Area0_Entry",
+   "name": "Area0_Entry_Floor0",
+   "cx": 0,
+   "cy": 0,
+   "sx": 1600,
+   "sy": 1600,
+   "yaw": 15,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area0_Entry",
+   "name": "Area0_Entry_Floor1",
+   "cx": -500,
+   "cy": 200,
+   "sx": 1000,
+   "sy": 1200,
+   "yaw": -20,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area1_Watch",
+   "name": "Area1_Watch_Floor0",
+   "cx": 3600,
+   "cy": -2500,
+   "sx": 2000,
+   "sy": 1400,
+   "yaw": -30,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area1_Watch",
+   "name": "Area1_Watch_Floor1",
+   "cx": 4100,
+   "cy": -3100,
+   "sx": 800,
+   "sy": 800,
+   "yaw": 15,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area2_BoneHall",
+   "name": "Area2_BoneHall_Floor0",
+   "cx": 7600,
+   "cy": -3700,
+   "sx": 2700,
+   "sy": 1100,
+   "yaw": -8,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area3_Cliff",
+   "name": "Area3_Cliff_Floor0",
+   "cx": 11700,
+   "cy": -3300,
+   "sx": 1800,
+   "sy": 1800,
+   "yaw": 25,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area3_Cliff",
+   "name": "Area3_Cliff_Floor1",
+   "cx": 12300,
+   "cy": -4000,
+   "sx": 800,
+   "sy": 800,
+   "yaw": 25,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area4_Rift",
+   "name": "Area4_Rift_Floor0",
+   "cx": 9000,
+   "cy": -1200,
+   "sx": 1300,
+   "sy": 1300,
+   "yaw": 45,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area5_Plaza",
+   "name": "Area5_Plaza_Floor0",
+   "cx": 5800,
+   "cy": 700,
+   "sx": 3000,
+   "sy": 2400,
+   "yaw": 0,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area5_Plaza",
+   "name": "Area5_Plaza_Floor1",
+   "cx": 5800,
+   "cy": 700,
+   "sx": 2200,
+   "sy": 3200,
+   "yaw": 0,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area6_Altar",
+   "name": "Area6_Altar_Floor0",
+   "cx": 11300,
+   "cy": 900,
+   "sx": 2000,
+   "sy": 1600,
+   "yaw": 10,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area7_Alley",
+   "name": "Area7_Alley_Floor0",
+   "cx": 2600,
+   "cy": 2700,
+   "sx": 1400,
+   "sy": 2200,
+   "yaw": 15,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area8_Hollow",
+   "name": "Area8_Hollow_Floor0",
+   "cx": 6500,
+   "cy": 4700,
+   "sx": 2400,
+   "sy": 1600,
+   "yaw": -5,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area8_Hollow",
+   "name": "Area8_Hollow_Floor1",
+   "cx": 5600,
+   "cy": 5300,
+   "sx": 1000,
+   "sy": 800,
+   "yaw": -5,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area9_Scree",
+   "name": "Area9_Scree_Floor0",
+   "cx": 10300,
+   "cy": 4400,
+   "sx": 1800,
+   "sy": 1400,
+   "yaw": 20,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area10_Antechamber",
+   "name": "Area10_Antechamber_Floor0",
+   "cx": 13700,
+   "cy": 3100,
+   "sx": 1600,
+   "sy": 1600,
+   "yaw": 0,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area11_Boss",
+   "name": "Area11_Boss_Floor0",
+   "cx": 17600,
+   "cy": 2800,
+   "sx": 3400,
+   "sy": 3400,
+   "yaw": 45,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area11_Boss",
+   "name": "Area11_Boss_Floor1",
+   "cx": 17600,
+   "cy": 2800,
+   "sx": 2800,
+   "sy": 2800,
+   "yaw": 0,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Area11_Boss",
+   "name": "Area11_Boss_Floor2",
+   "cx": 19200,
+   "cy": 2800,
+   "sx": 600,
+   "sy": 1000,
+   "yaw": 0,
+   "z_offset": 0.0
+  },
+  {
+   "group": "Corr_Entry_Watch",
+   "name": "Corr_Entry_Watch_Floor",
+   "cx": 1800.0,
+   "cy": -1350.0,
+   "sx": 5022.0,
+   "sy": 500.0,
+   "yaw": -35.27,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Entry_Alley",
+   "name": "Corr_Entry_Alley_Floor",
+   "cx": 1175.0,
+   "cy": 1400.0,
+   "sx": 3857.8,
+   "sy": 550.0,
+   "yaw": 42.37,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Watch_BoneHall",
+   "name": "Corr_Watch_BoneHall_Floor",
+   "cx": 5725.0,
+   "cy": -3250.0,
+   "sx": 3856.5,
+   "sy": 450.0,
+   "yaw": -13.5,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Watch_Plaza",
+   "name": "Corr_Watch_Plaza_Floor",
+   "cx": 4825.0,
+   "cy": -1050.0,
+   "sx": 4006.6,
+   "sy": 500.0,
+   "yaw": 60.88,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_BoneHall_Cliff",
+   "name": "Corr_BoneHall_Cliff_Floor",
+   "cx": 9800.0,
+   "cy": -3675.0,
+   "sx": 4400.3,
+   "sy": 450.0,
+   "yaw": 0.65,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Cliff_Rift",
+   "name": "Corr_Cliff_Rift_Floor",
+   "cx": 10500.0,
+   "cy": -2425.0,
+   "sx": 3873.3,
+   "sy": 400.0,
+   "yaw": 140.76,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Rift_Plaza",
+   "name": "Corr_Rift_Plaza_Floor",
+   "cx": 7400.0,
+   "cy": -250.0,
+   "sx": 3721.6,
+   "sy": 450.0,
+   "yaw": 149.3,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Plaza_Altar",
+   "name": "Corr_Plaza_Altar_Floor",
+   "cx": 8550.0,
+   "cy": 800.0,
+   "sx": 5503.6,
+   "sy": 600.0,
+   "yaw": 2.08,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Plaza_Alley",
+   "name": "Corr_Plaza_Alley_Floor",
+   "cx": 4200.0,
+   "cy": 1700.0,
+   "sx": 3773.6,
+   "sy": 500.0,
+   "yaw": 147.99,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Plaza_Hollow",
+   "name": "Corr_Plaza_Hollow_Floor",
+   "cx": 5925.0,
+   "cy": 2850.0,
+   "sx": 4307.3,
+   "sy": 500.0,
+   "yaw": 86.67,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Alley_Hollow",
+   "name": "Corr_Alley_Hollow_Floor",
+   "cx": 4325.0,
+   "cy": 3850.0,
+   "sx": 4146.4,
+   "sy": 450.0,
+   "yaw": 33.69,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Hollow_Scree",
+   "name": "Corr_Hollow_Scree_Floor",
+   "cx": 8175.0,
+   "cy": 4700.0,
+   "sx": 4292.1,
+   "sy": 500.0,
+   "yaw": -8.04,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Scree_Antechamber",
+   "name": "Corr_Scree_Antechamber_Floor",
+   "cx": 12000.0,
+   "cy": 3750.0,
+   "sx": 3640.1,
+   "sy": 450.0,
+   "yaw": -20.92,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Altar_Antechamber",
+   "name": "Corr_Altar_Antechamber_Floor",
+   "cx": 12500.0,
+   "cy": 2000.0,
+   "sx": 3255.8,
+   "sy": 500.0,
+   "yaw": 42.51,
+   "z_offset": -0.5
+  },
+  {
+   "group": "Corr_Antechamber_Boss",
+   "name": "Corr_Antechamber_Boss_Floor",
+   "cx": 15916.7,
+   "cy": 2950.0,
+   "sx": 4443.5,
+   "sy": 600.0,
+   "yaw": -3.87,
+   "z_offset": -0.5
+  }
+ ],
+ "walls": [
+  {
+   "name": "Wall_000",
+   "group": "Area11_Boss",
+   "cx": 19512.6,
+   "cy": 2280.8,
+   "sx": 1464.2,
+   "sy": 50.0,
+   "h": 600.0,
+   "yaw": -135.0
+  },
+  {
+   "name": "Wall_001",
+   "group": "Area11_Boss",
+   "cx": 19019.9,
+   "cy": 1598.4,
+   "sx": 450.0,
+   "sy": 50.0,
+   "h": 600.0,
+   "yaw": -90.0
+  },
+  {
+   "name": "Wall_002",
+   "group": "Area11_Boss",
+   "cx": 18799.9,
+   "cy": 1373.4,
+   "sx": 440.0,
+   "sy": 50.0,
+   "h": 600.0,
+   "yaw": 180.0
+  },
+  {
+   "name": "Wall_003",
+   "group": "Area11_Boss",
+   "cx": 18117.6,
+   "cy": 875.8,
+   "sx": 1478.4,
+   "sy": 50.0,
+   "h": 600.0,
+   "yaw": -135.0
+  },
+  {
+   "name": "Wall_004",
+   "group": "Area11_Boss",
+   "cx": 17072.3,
+   "cy": 875.8,
+   "sx": 1478.4,
+   "sy": 50.0,
+   "h": 600.0,
+   "yaw": 135.0
+  },
+  {
+   "name": "Wall_005",
+   "group": "Area11_Boss",
+   "cx": 16389.9,
+   "cy": 1373.4,
+   "sx": 440.0,
+   "sy": 50.0,
+   "h": 600.0,
+   "yaw": 180.0
+  },
+  {
+   "name": "Wall_006",
+   "group": "Area11_Boss",
+   "cx": 16169.9,
+   "cy": 1598.4,
+   "sx": 450.0,
+   "sy": 50.0,
+   "h": 600.0,
+   "yaw": 90.0
+  },
+  {
+   "name": "Wall_007",
+   "group": "Area11_Boss",
+   "cx": 15732.3,
+   "cy": 2225.8,
+   "sx": 1308.7,
+   "sy": 50.0,
+   "h": 600.0,
+   "yaw": 135.0
+  },
+  {
+   "name": "Wall_008",
+   "group": "Area10_Antechamber",
+   "cx": 14898.7,
+   "cy": 2683.5,
+   "sx": 861.0,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 177.17
+  },
+  {
+   "name": "Wall_009",
+   "group": "Area10_Antechamber",
+   "cx": 14519.9,
+   "cy": 2513.4,
+   "sx": 480.0,
+   "sy": 50.0,
+   "h": 450.0,
+   "yaw": -90.0
+  },
+  {
+   "name": "Wall_010",
+   "group": "Area10_Antechamber",
+   "cx": 13844.9,
+   "cy": 2273.4,
+   "sx": 1350.0,
+   "sy": 50.0,
+   "h": 450.0,
+   "yaw": 180.0
+  },
+  {
+   "name": "Wall_011",
+   "group": "Area10_Antechamber",
+   "cx": 12726.8,
+   "cy": 1835.0,
+   "sx": 1366.4,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -137.46
+  },
+  {
+   "name": "Wall_012",
+   "group": "Area6_Altar",
+   "cx": 12344.6,
+   "cy": 857.6,
+   "sx": 1176.1,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -80.29
+  },
+  {
+   "name": "Wall_013",
+   "group": "Area6_Altar",
+   "cx": 12417.6,
+   "cy": 265.8,
+   "sx": 92.4,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -135.0
+  },
+  {
+   "name": "Wall_014",
+   "group": "Area6_Altar",
+   "cx": 11419.1,
+   "cy": 78.8,
+   "sx": 2017.9,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -170.35
+  },
+  {
+   "name": "Wall_015",
+   "group": "Area6_Altar",
+   "cx": 10365.3,
+   "cy": 244.1,
+   "sx": 679.7,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 100.06
+  },
+  {
+   "name": "Wall_016",
+   "group": "Area4_Rift",
+   "cx": 8820.8,
+   "cy": 478.4,
+   "sx": 3082.0,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -177.92
+  },
+  {
+   "name": "Wall_017",
+   "group": "Area5_Plaza",
+   "cx": 7334.9,
+   "cy": 249.1,
+   "sx": 450.1,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": -88.57
+  },
+  {
+   "name": "Wall_018",
+   "group": "Area4_Rift",
+   "cx": 7957.7,
+   "cy": -305.1,
+   "sx": 1516.3,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -30.76
+  },
+  {
+   "name": "Wall_019",
+   "group": "Area4_Rift",
+   "cx": 8767.3,
+   "cy": -473.9,
+   "sx": 644.0,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 45.0
+  },
+  {
+   "name": "Wall_020",
+   "group": "Area4_Rift",
+   "cx": 9472.6,
+   "cy": -723.9,
+   "sx": 1351.1,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": -45.0
+  },
+  {
+   "name": "Wall_021",
+   "group": "Area4_Rift",
+   "cx": 9797.6,
+   "cy": -1354.2,
+   "sx": 431.8,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": -135.0
+  },
+  {
+   "name": "Wall_022",
+   "group": "Area4_Rift",
+   "cx": 10360.8,
+   "cy": -2027.3,
+   "sx": 1861.8,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -39.4
+  },
+  {
+   "name": "Wall_023",
+   "group": "Area3_Cliff",
+   "cx": 11579.3,
+   "cy": -2343.9,
+   "sx": 1253.4,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 25.07
+  },
+  {
+   "name": "Wall_024",
+   "group": "Area3_Cliff",
+   "cx": 12537.6,
+   "cy": -2916.0,
+   "sx": 1848.5,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -65.0
+  },
+  {
+   "name": "Wall_025",
+   "group": "Area3_Cliff",
+   "cx": 12790.7,
+   "cy": -3819.1,
+   "sx": 305.0,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -154.44
+  },
+  {
+   "name": "Wall_026",
+   "group": "Area3_Cliff",
+   "cx": 12767.7,
+   "cy": -4016.2,
+   "sx": 434.8,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -65.43
+  },
+  {
+   "name": "Wall_027",
+   "group": "Area3_Cliff",
+   "cx": 12480.5,
+   "cy": -4389.2,
+   "sx": 832.9,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -155.07
+  },
+  {
+   "name": "Wall_028",
+   "group": "Area3_Cliff",
+   "cx": 12002.7,
+   "cy": -4368.0,
+   "sx": 443.6,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 117.22
+  },
+  {
+   "name": "Wall_029",
+   "group": "Area3_Cliff",
+   "cx": 11605.6,
+   "cy": -4364.2,
+   "sx": 801.5,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -154.8
+  },
+  {
+   "name": "Wall_030",
+   "group": "Area3_Cliff",
+   "cx": 11087.4,
+   "cy": -4207.3,
+   "sx": 725.4,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 115.43
+  },
+  {
+   "name": "Wall_031",
+   "group": "Area3_Cliff",
+   "cx": 9950.2,
+   "cy": -3926.6,
+   "sx": 2080.1,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -179.44
+  },
+  {
+   "name": "Wall_032",
+   "group": "Area2_BoneHall",
+   "cx": 8924.7,
+   "cy": -4160.1,
+   "sx": 545.0,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -98.13
+  },
+  {
+   "name": "Wall_033",
+   "group": "Area2_BoneHall",
+   "cx": 8862.6,
+   "cy": -4439.2,
+   "sx": 106.6,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -135.0
+  },
+  {
+   "name": "Wall_034",
+   "group": "Area2_BoneHall",
+   "cx": 7501.4,
+   "cy": -4276.3,
+   "sx": 2717.2,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 171.81
+  },
+  {
+   "name": "Wall_035",
+   "group": "Area2_BoneHall",
+   "cx": 6190.2,
+   "cy": -3857.9,
+   "sx": 454.5,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 81.47
+  },
+  {
+   "name": "Wall_036",
+   "group": "Area2_BoneHall",
+   "cx": 6211.2,
+   "cy": -3639.5,
+   "sx": 113.2,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 108.43
+  },
+  {
+   "name": "Wall_037",
+   "group": "Area1_Watch",
+   "cx": 5389.1,
+   "cy": -3425.9,
+   "sx": 1757.5,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 166.45
+  },
+  {
+   "name": "Wall_038",
+   "group": "Area1_Watch",
+   "cx": 4563.8,
+   "cy": -3232.4,
+   "sx": 86.1,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -146.31
+  },
+  {
+   "name": "Wall_039",
+   "group": "Area1_Watch",
+   "cx": 4583.9,
+   "cy": -3299.5,
+   "sx": 227.2,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -73.61
+  },
+  {
+   "name": "Wall_040",
+   "group": "Area1_Watch",
+   "cx": 4391.0,
+   "cy": -3465.8,
+   "sx": 462.3,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -165.96
+  },
+  {
+   "name": "Wall_041",
+   "group": "Area1_Watch",
+   "cx": 4171.5,
+   "cy": -3564.2,
+   "sx": 188.9,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -120.26
+  },
+  {
+   "name": "Wall_042",
+   "group": "Area1_Watch",
+   "cx": 4042.3,
+   "cy": -3598.2,
+   "sx": 188.9,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 149.74
+  },
+  {
+   "name": "Wall_043",
+   "group": "Area1_Watch",
+   "cx": 3911.6,
+   "cy": -3590.7,
+   "sx": 236.8,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -164.48
+  },
+  {
+   "name": "Wall_044",
+   "group": "Area1_Watch",
+   "cx": 3761.1,
+   "cy": -3504.1,
+   "sx": 249.2,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 107.53
+  },
+  {
+   "name": "Wall_045",
+   "group": "Area1_Watch",
+   "cx": 3052.5,
+   "cy": -3028.3,
+   "sx": 1640.1,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 150.21
+  },
+  {
+   "name": "Wall_046",
+   "group": "Area1_Watch",
+   "cx": 2463.3,
+   "cy": -2409.0,
+   "sx": 489.1,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 59.93
+  },
+  {
+   "name": "Wall_047",
+   "group": "Area0_Entry",
+   "cx": 1555.4,
+   "cy": -1521.9,
+   "sx": 2566.8,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 144.54
+  },
+  {
+   "name": "Wall_048",
+   "group": "Area0_Entry",
+   "cx": 478.0,
+   "cy": -763.5,
+   "sx": 175.3,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 151.39
+  },
+  {
+   "name": "Wall_049",
+   "group": "Area0_Entry",
+   "cx": -63.6,
+   "cy": -870.7,
+   "sx": 1095.5,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -165.03
+  },
+  {
+   "name": "Wall_050",
+   "group": "Area0_Entry",
+   "cx": -679.2,
+   "cy": -682.9,
+   "sx": 680.6,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 104.7
+  },
+  {
+   "name": "Wall_051",
+   "group": "Area0_Entry",
+   "cx": -964.1,
+   "cy": -309.9,
+   "sx": 521.7,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 158.88
+  },
+  {
+   "name": "Wall_052",
+   "group": "Area0_Entry",
+   "cx": -1088.5,
+   "cy": 107.0,
+   "sx": 689.1,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 69.86
+  },
+  {
+   "name": "Wall_053",
+   "group": "Area0_Entry",
+   "cx": -994.6,
+   "cy": 473.8,
+   "sx": 212.8,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 100.62
+  },
+  {
+   "name": "Wall_054",
+   "group": "Area0_Entry",
+   "cx": -942.2,
+   "cy": 597.4,
+   "sx": 154.4,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 16.7
+  },
+  {
+   "name": "Wall_055",
+   "group": "Area0_Entry",
+   "cx": -848.6,
+   "cy": 766.8,
+   "sx": 410.6,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 70.56
+  },
+  {
+   "name": "Wall_056",
+   "group": "Area0_Entry",
+   "cx": -511.4,
+   "cy": 861.9,
+   "sx": 572.0,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -20.17
+  },
+  {
+   "name": "Wall_057",
+   "group": "Area0_Entry",
+   "cx": -46.7,
+   "cy": 837.5,
+   "sx": 537.6,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 15.46
+  },
+  {
+   "name": "Wall_058",
+   "group": "Area7_Alley",
+   "cx": 1048.1,
+   "cy": 1691.9,
+   "sx": 2407.1,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 42.42
+  },
+  {
+   "name": "Wall_059",
+   "group": "Area7_Alley",
+   "cx": 1760.8,
+   "cy": 3016.9,
+   "sx": 1199.8,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 105.12
+  },
+  {
+   "name": "Wall_060",
+   "group": "Area7_Alley",
+   "cx": 2303.5,
+   "cy": 3782.6,
+   "sx": 1447.2,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 14.93
+  },
+  {
+   "name": "Wall_061",
+   "group": "Area7_Alley",
+   "cx": 3094.0,
+   "cy": 3640.1,
+   "sx": 683.2,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -74.43
+  },
+  {
+   "name": "Wall_062",
+   "group": "Area8_Hollow",
+   "cx": 4211.1,
+   "cy": 4064.2,
+   "sx": 2623.8,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 33.75
+  },
+  {
+   "name": "Wall_063",
+   "group": "Area8_Hollow",
+   "cx": 5269.9,
+   "cy": 4838.4,
+   "sx": 210.0,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 90.0
+  },
+  {
+   "name": "Wall_064",
+   "group": "Area8_Hollow",
+   "cx": 5177.8,
+   "cy": 4903.5,
+   "sx": 280.9,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 175.03
+  },
+  {
+   "name": "Wall_065",
+   "group": "Area8_Hollow",
+   "cx": 5075.0,
+   "cy": 5340.6,
+   "sx": 853.1,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 85.0
+  },
+  {
+   "name": "Wall_066",
+   "group": "Area8_Hollow",
+   "cx": 5632.2,
+   "cy": 5718.3,
+   "sx": 1044.1,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -5.19
+  },
+  {
+   "name": "Wall_067",
+   "group": "Area8_Hollow",
+   "cx": 6149.9,
+   "cy": 5588.4,
+   "sx": 170.0,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -90.0
+  },
+  {
+   "name": "Wall_068",
+   "group": "Area8_Hollow",
+   "cx": 6947.1,
+   "cy": 5483.3,
+   "sx": 1696.0,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -4.88
+  },
+  {
+   "name": "Wall_069",
+   "group": "Area8_Hollow",
+   "cx": 7784.9,
+   "cy": 5192.8,
+   "sx": 440.1,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -91.47
+  },
+  {
+   "name": "Wall_070",
+   "group": "Area9_Scree",
+   "cx": 8503.4,
+   "cy": 4918.2,
+   "sx": 1554.7,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -8.02
+  },
+  {
+   "name": "Wall_071",
+   "group": "Area9_Scree",
+   "cx": 9311.4,
+   "cy": 4823.2,
+   "sx": 191.4,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 8.13
+  },
+  {
+   "name": "Wall_072",
+   "group": "Area9_Scree",
+   "cx": 10136.4,
+   "cy": 5106.9,
+   "sx": 1666.4,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 19.89
+  },
+  {
+   "name": "Wall_073",
+   "group": "Area9_Scree",
+   "cx": 11143.3,
+   "cy": 4807.4,
+   "sx": 1249.7,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -69.0
+  },
+  {
+   "name": "Wall_074",
+   "group": "Area10_Antechamber",
+   "cx": 12113.9,
+   "cy": 3966.8,
+   "sx": 1699.2,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -20.96
+  },
+  {
+   "name": "Wall_075",
+   "group": "Area10_Antechamber",
+   "cx": 12860.0,
+   "cy": 3775.4,
+   "sx": 300.8,
+   "sy": 50.0,
+   "h": 450.0,
+   "yaw": 85.43
+  },
+  {
+   "name": "Wall_076",
+   "group": "Area10_Antechamber",
+   "cx": 13694.9,
+   "cy": 3923.4,
+   "sx": 1650.0,
+   "sy": 50.0,
+   "h": 450.0,
+   "yaw": 0.0
+  },
+  {
+   "name": "Wall_077",
+   "group": "Area10_Antechamber",
+   "cx": 14524.9,
+   "cy": 3623.9,
+   "sx": 600.1,
+   "sy": 50.0,
+   "h": 450.0,
+   "yaw": -88.96
+  },
+  {
+   "name": "Wall_078",
+   "group": "Area10_Antechamber",
+   "cx": 15086.7,
+   "cy": 3333.4,
+   "sx": 1212.8,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -3.95
+  },
+  {
+   "name": "Wall_079",
+   "group": "Area11_Boss",
+   "cx": 15912.3,
+   "cy": 3551.1,
+   "sx": 799.5,
+   "sy": 50.0,
+   "h": 600.0,
+   "yaw": 45.0
+  },
+  {
+   "name": "Wall_080",
+   "group": "Area11_Boss",
+   "cx": 16169.9,
+   "cy": 3998.4,
+   "sx": 450.0,
+   "sy": 50.0,
+   "h": 600.0,
+   "yaw": 90.0
+  },
+  {
+   "name": "Wall_081",
+   "group": "Area11_Boss",
+   "cx": 16394.9,
+   "cy": 4223.4,
+   "sx": 450.0,
+   "sy": 50.0,
+   "h": 600.0,
+   "yaw": 0.0
+  },
+  {
+   "name": "Wall_082",
+   "group": "Area11_Boss",
+   "cx": 17077.3,
+   "cy": 4716.1,
+   "sx": 1464.2,
+   "sy": 50.0,
+   "h": 600.0,
+   "yaw": 45.0
+  },
+  {
+   "name": "Wall_083",
+   "group": "Area11_Boss",
+   "cx": 18112.6,
+   "cy": 4716.1,
+   "sx": 1464.2,
+   "sy": 50.0,
+   "h": 600.0,
+   "yaw": -45.0
+  },
+  {
+   "name": "Wall_084",
+   "group": "Area11_Boss",
+   "cx": 18794.9,
+   "cy": 4223.4,
+   "sx": 450.0,
+   "sy": 50.0,
+   "h": 600.0,
+   "yaw": 0.0
+  },
+  {
+   "name": "Wall_085",
+   "group": "Area11_Boss",
+   "cx": 19019.9,
+   "cy": 3998.4,
+   "sx": 450.0,
+   "sy": 50.0,
+   "h": 600.0,
+   "yaw": -90.0
+  },
+  {
+   "name": "Wall_086",
+   "group": "Area11_Boss",
+   "cx": 19512.6,
+   "cy": 3316.1,
+   "sx": 1464.2,
+   "sy": 50.0,
+   "h": 600.0,
+   "yaw": -45.0
+  },
+  {
+   "name": "Wall_087",
+   "group": "Area7_Alley",
+   "cx": 3863.3,
+   "cy": 2224.6,
+   "sx": 1195.9,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -32.16
+  },
+  {
+   "name": "Wall_088",
+   "group": "Area5_Plaza",
+   "cx": 4514.2,
+   "cy": 1928.4,
+   "sx": 410.1,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 1.59
+  },
+  {
+   "name": "Wall_089",
+   "group": "Area5_Plaza",
+   "cx": 4669.9,
+   "cy": 2103.4,
+   "sx": 440.0,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 90.0
+  },
+  {
+   "name": "Wall_090",
+   "group": "Area5_Plaza",
+   "cx": 5159.9,
+   "cy": 2323.4,
+   "sx": 980.0,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 0.0
+  },
+  {
+   "name": "Wall_091",
+   "group": "Area8_Hollow",
+   "cx": 5655.0,
+   "cy": 3125.1,
+   "sx": 1703.7,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 86.19
+  },
+  {
+   "name": "Wall_092",
+   "group": "Area8_Hollow",
+   "cx": 5477.5,
+   "cy": 3948.5,
+   "sx": 562.4,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 174.4
+  },
+  {
+   "name": "Wall_093",
+   "group": "Area8_Hollow",
+   "cx": 5195.0,
+   "cy": 4087.0,
+   "sx": 230.3,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 93.18
+  },
+  {
+   "name": "Wall_094",
+   "group": "Area7_Alley",
+   "cx": 4268.8,
+   "cy": 3517.6,
+   "sx": 2357.6,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -146.31
+  },
+  {
+   "name": "Wall_095",
+   "group": "Area7_Alley",
+   "cx": 3308.2,
+   "cy": 2864.1,
+   "sx": 103.9,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -111.8
+  },
+  {
+   "name": "Wall_096",
+   "group": "Area7_Alley",
+   "cx": 3344.1,
+   "cy": 2684.8,
+   "sx": 401.7,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -75.17
+  },
+  {
+   "name": "Wall_097",
+   "group": "Area5_Plaza",
+   "cx": 6515.3,
+   "cy": 2328.4,
+   "sx": 810.1,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": -0.75
+  },
+  {
+   "name": "Wall_098",
+   "group": "Area5_Plaza",
+   "cx": 6919.9,
+   "cy": 2103.4,
+   "sx": 440.0,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": -90.0
+  },
+  {
+   "name": "Wall_099",
+   "group": "Area5_Plaza",
+   "cx": 7095.6,
+   "cy": 1928.4,
+   "sx": 450.1,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": -1.43
+  },
+  {
+   "name": "Wall_100",
+   "group": "Area5_Plaza",
+   "cx": 7324.9,
+   "cy": 1478.7,
+   "sx": 890.1,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": -89.32
+  },
+  {
+   "name": "Wall_101",
+   "group": "Area4_Rift",
+   "cx": 8764.1,
+   "cy": 1133.4,
+   "sx": 2971.7,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 1.96
+  },
+  {
+   "name": "Wall_102",
+   "group": "Area6_Altar",
+   "cx": 10175.2,
+   "cy": 1329.9,
+   "sx": 403.6,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 98.13
+  },
+  {
+   "name": "Wall_103",
+   "group": "Area6_Altar",
+   "cx": 11050.6,
+   "cy": 1688.1,
+   "sx": 1837.1,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 9.99
+  },
+  {
+   "name": "Wall_104",
+   "group": "Area10_Antechamber",
+   "cx": 12398.0,
+   "cy": 2276.9,
+   "sx": 1352.3,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 42.51
+  },
+  {
+   "name": "Wall_105",
+   "group": "Area10_Antechamber",
+   "cx": 12869.9,
+   "cy": 2928.4,
+   "sx": 510.0,
+   "sy": 50.0,
+   "h": 450.0,
+   "yaw": 90.0
+  },
+  {
+   "name": "Wall_106",
+   "group": "Area10_Antechamber",
+   "cx": 11930.9,
+   "cy": 3505.1,
+   "sx": 2098.3,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 158.82
+  },
+  {
+   "name": "Wall_107",
+   "group": "Area9_Scree",
+   "cx": 10343.4,
+   "cy": 3639.9,
+   "sx": 1432.4,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -160.12
+  },
+  {
+   "name": "Wall_108",
+   "group": "Area9_Scree",
+   "cx": 9501.5,
+   "cy": 3844.6,
+   "sx": 958.2,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 110.63
+  },
+  {
+   "name": "Wall_109",
+   "group": "Area9_Scree",
+   "cx": 8526.5,
+   "cy": 4368.7,
+   "sx": 1735.8,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 172.16
+  },
+  {
+   "name": "Wall_110",
+   "group": "Area8_Hollow",
+   "cx": 7684.8,
+   "cy": 4151.0,
+   "sx": 763.4,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -95.63
+  },
+  {
+   "name": "Wall_111",
+   "group": "Area8_Hollow",
+   "cx": 6928.0,
+   "cy": 3828.5,
+   "sx": 1444.3,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 175.48
+  },
+  {
+   "name": "Wall_112",
+   "group": "Area8_Hollow",
+   "cx": 6209.9,
+   "cy": 3106.9,
+   "sx": 1653.1,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -93.58
+  },
+  {
+   "name": "Wall_113",
+   "group": "Area1_Watch",
+   "cx": 4338.2,
+   "cy": -1344.3,
+   "sx": 1415.7,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 60.62
+  },
+  {
+   "name": "Wall_114",
+   "group": "Area5_Plaza",
+   "cx": 4665.0,
+   "cy": -632.5,
+   "sx": 310.2,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 92.2
+  },
+  {
+   "name": "Wall_115",
+   "group": "Area5_Plaza",
+   "cx": 4489.9,
+   "cy": -526.6,
+   "sx": 440.0,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 180.0
+  },
+  {
+   "name": "Wall_116",
+   "group": "Area5_Plaza",
+   "cx": 4269.9,
+   "cy": 413.4,
+   "sx": 1880.0,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 90.0
+  },
+  {
+   "name": "Wall_117",
+   "group": "Area7_Alley",
+   "cx": 3906.5,
+   "cy": 1547.4,
+   "sx": 940.4,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 147.38
+  },
+  {
+   "name": "Wall_118",
+   "group": "Area7_Alley",
+   "cx": 2881.4,
+   "cy": 1604.3,
+   "sx": 1437.5,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -164.96
+  },
+  {
+   "name": "Wall_119",
+   "group": "Area7_Alley",
+   "cx": 2121.0,
+   "cy": 1641.2,
+   "sx": 467.6,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 106.7
+  },
+  {
+   "name": "Wall_120",
+   "group": "Area0_Entry",
+   "cx": 1396.8,
+   "cy": 1185.0,
+   "sx": 1961.1,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -137.54
+  },
+  {
+   "name": "Wall_121",
+   "group": "Area0_Entry",
+   "cx": 834.1,
+   "cy": 59.9,
+   "sx": 1095.5,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": -75.03
+  },
+  {
+   "name": "Wall_122",
+   "group": "Area1_Watch",
+   "cx": 1904.4,
+   "cy": -1101.2,
+   "sx": 2366.8,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -35.34
+  },
+  {
+   "name": "Wall_123",
+   "group": "Area1_Watch",
+   "cx": 2933.7,
+   "cy": -1583.5,
+   "sx": 507.9,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 58.39
+  },
+  {
+   "name": "Wall_124",
+   "group": "Area1_Watch",
+   "cx": 3562.5,
+   "cy": -1654.9,
+   "sx": 1147.7,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -30.07
+  },
+  {
+   "name": "Wall_125",
+   "group": "Area3_Cliff",
+   "cx": 10602.3,
+   "cy": -3167.3,
+   "sx": 658.4,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 115.3
+  },
+  {
+   "name": "Wall_126",
+   "group": "Area3_Cliff",
+   "cx": 10546.8,
+   "cy": -2820.3,
+   "sx": 202.6,
+   "sy": 50.0,
+   "h": 300.0,
+   "yaw": 31.61
+  },
+  {
+   "name": "Wall_127",
+   "group": "Area4_Rift",
+   "cx": 9974.1,
+   "cy": -2300.9,
+   "sx": 1691.5,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 140.69
+  },
+  {
+   "name": "Wall_128",
+   "group": "Area4_Rift",
+   "cx": 9192.6,
+   "cy": -1959.2,
+   "sx": 559.1,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": -135.0
+  },
+  {
+   "name": "Wall_129",
+   "group": "Area4_Rift",
+   "cx": 8517.3,
+   "cy": -1679.2,
+   "sx": 1351.1,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 135.0
+  },
+  {
+   "name": "Wall_130",
+   "group": "Area4_Rift",
+   "cx": 8135.8,
+   "cy": -1090.5,
+   "sx": 298.4,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 49.9
+  },
+  {
+   "name": "Wall_131",
+   "group": "Area4_Rift",
+   "cx": 7757.2,
+   "cy": -758.1,
+   "sx": 1130.5,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 149.4
+  },
+  {
+   "name": "Wall_132",
+   "group": "Area4_Rift",
+   "cx": 7324.2,
+   "cy": -487.6,
+   "sx": 91.2,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -104.04
+  },
+  {
+   "name": "Wall_133",
+   "group": "Area5_Plaza",
+   "cx": 7095.6,
+   "cy": -531.6,
+   "sx": 450.1,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": -178.57
+  },
+  {
+   "name": "Wall_134",
+   "group": "Area5_Plaza",
+   "cx": 6919.9,
+   "cy": -706.6,
+   "sx": 440.0,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": -90.0
+  },
+  {
+   "name": "Wall_135",
+   "group": "Area5_Plaza",
+   "cx": 6049.9,
+   "cy": -926.6,
+   "sx": 1740.0,
+   "sy": 50.0,
+   "h": 400.0,
+   "yaw": 180.0
+  },
+  {
+   "name": "Wall_136",
+   "group": "Area1_Watch",
+   "cx": 4861.7,
+   "cy": -1558.9,
+   "sx": 1532.2,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -119.51
+  },
+  {
+   "name": "Wall_137",
+   "group": "Area1_Watch",
+   "cx": 4658.1,
+   "cy": -2275.3,
+   "sx": 449.6,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -31.7
+  },
+  {
+   "name": "Wall_138",
+   "group": "Area1_Watch",
+   "cx": 4742.1,
+   "cy": -2593.2,
+   "sx": 457.1,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -117.82
+  },
+  {
+   "name": "Wall_139",
+   "group": "Area1_Watch",
+   "cx": 5465.8,
+   "cy": -2937.3,
+   "sx": 1767.2,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -13.47
+  },
+  {
+   "name": "Wall_140",
+   "group": "Area2_BoneHall",
+   "cx": 6290.5,
+   "cy": -3061.4,
+   "sx": 244.2,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": 78.11
+  },
+  {
+   "name": "Wall_141",
+   "group": "Area2_BoneHall",
+   "cx": 7653.4,
+   "cy": -3131.8,
+   "sx": 2705.9,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -8.01
+  },
+  {
+   "name": "Wall_142",
+   "group": "Area2_BoneHall",
+   "cx": 8991.0,
+   "cy": -3322.3,
+   "sx": 91.2,
+   "sy": 50.0,
+   "h": 350.0,
+   "yaw": -14.04
+  },
+  {
+   "name": "Wall_143",
+   "group": "Area2_BoneHall",
+   "cx": 9029.9,
+   "cy": -3406.6,
+   "sx": 160.0,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": -90.0
+  },
+  {
+   "name": "Wall_144",
+   "group": "Area3_Cliff",
+   "cx": 9879.5,
+   "cy": -3421.6,
+   "sx": 1800.3,
+   "sy": 50.0,
+   "h": 250.0,
+   "yaw": 0.98
+  }
+ ],
+ "obstacles": [
+  {
+   "name": "Area0_Entry_Block0",
+   "group": "Area0_Entry",
+   "cx": -700,
+   "cy": -400,
+   "sx": 120.0,
+   "sy": 120.0,
+   "h": 100.0,
+   "yaw": 0
+  },
+  {
+   "name": "Area0_Entry_Block1",
+   "group": "Area0_Entry",
+   "cx": -600,
+   "cy": 700,
+   "sx": 120.0,
+   "sy": 120.0,
+   "h": 100.0,
+   "yaw": 30
+  },
+  {
+   "name": "Area1_Watch_Block0",
+   "group": "Area1_Watch",
+   "cx": 3500,
+   "cy": -2400,
+   "sx": 300,
+   "sy": 300,
+   "h": 400,
+   "yaw": -30
+  },
+  {
+   "name": "Area2_BoneHall_Block0",
+   "group": "Area2_BoneHall",
+   "cx": 7000,
+   "cy": -3600,
+   "sx": 160.0,
+   "sy": 160.0,
+   "h": 100.0,
+   "yaw": 20
+  },
+  {
+   "name": "Area2_BoneHall_Block1",
+   "group": "Area2_BoneHall",
+   "cx": 7700,
+   "cy": -3700,
+   "sx": 160.0,
+   "sy": 160.0,
+   "h": 100.0,
+   "yaw": -10
+  },
+  {
+   "name": "Area2_BoneHall_Block2",
+   "group": "Area2_BoneHall",
+   "cx": 8400,
+   "cy": -3800,
+   "sx": 160.0,
+   "sy": 160.0,
+   "h": 100.0,
+   "yaw": 35
+  },
+  {
+   "name": "Area3_Cliff_Block0",
+   "group": "Area3_Cliff",
+   "cx": 11600,
+   "cy": -3100,
+   "sx": 400,
+   "sy": 300,
+   "h": 200,
+   "yaw": 25
+  },
+  {
+   "name": "Area5_Plaza_Block0",
+   "group": "Area5_Plaza",
+   "cx": 5000,
+   "cy": 100,
+   "sx": 160.0,
+   "sy": 160.0,
+   "h": 400,
+   "yaw": 0
+  },
+  {
+   "name": "Area5_Plaza_Block1",
+   "group": "Area5_Plaza",
+   "cx": 6600,
+   "cy": 100,
+   "sx": 160.0,
+   "sy": 160.0,
+   "h": 400,
+   "yaw": 0
+  },
+  {
+   "name": "Area5_Plaza_Block2",
+   "group": "Area5_Plaza",
+   "cx": 5000,
+   "cy": 1300,
+   "sx": 160.0,
+   "sy": 160.0,
+   "h": 400,
+   "yaw": 0
+  },
+  {
+   "name": "Area5_Plaza_Block3",
+   "group": "Area5_Plaza",
+   "cx": 6600,
+   "cy": 1300,
+   "sx": 160.0,
+   "sy": 160.0,
+   "h": 400,
+   "yaw": 0
+  },
+  {
+   "name": "Area5_Plaza_Block4",
+   "group": "Area5_Plaza",
+   "cx": 5800,
+   "cy": 700,
+   "sx": 300,
+   "sy": 300,
+   "h": 100.0,
+   "yaw": 45
+  },
+  {
+   "name": "Area6_Altar_Block0",
+   "group": "Area6_Altar",
+   "cx": 11400,
+   "cy": 900,
+   "sx": 400,
+   "sy": 400,
+   "h": 120.0,
+   "yaw": 10
+  },
+  {
+   "name": "Area7_Alley_Block0",
+   "group": "Area7_Alley",
+   "cx": 2300,
+   "cy": 2400,
+   "sx": 500,
+   "sy": 80.0,
+   "h": 200.0,
+   "yaw": 15
+  },
+  {
+   "name": "Area7_Alley_Block1",
+   "group": "Area7_Alley",
+   "cx": 2900,
+   "cy": 3100,
+   "sx": 500,
+   "sy": 80.0,
+   "h": 200.0,
+   "yaw": 15
+  },
+  {
+   "name": "Area8_Hollow_Block0",
+   "group": "Area8_Hollow",
+   "cx": 6200,
+   "cy": 4600,
+   "sx": 250.0,
+   "sy": 200,
+   "h": 150.0,
+   "yaw": 15
+  },
+  {
+   "name": "Area8_Hollow_Block1",
+   "group": "Area8_Hollow",
+   "cx": 7000,
+   "cy": 5000,
+   "sx": 200,
+   "sy": 250.0,
+   "h": 150.0,
+   "yaw": -20
+  },
+  {
+   "name": "Area9_Scree_Block0",
+   "group": "Area9_Scree",
+   "cx": 9900,
+   "cy": 4200,
+   "sx": 150.0,
+   "sy": 150.0,
+   "h": 100.0,
+   "yaw": 10
+  },
+  {
+   "name": "Area9_Scree_Block1",
+   "group": "Area9_Scree",
+   "cx": 10600,
+   "cy": 4600,
+   "sx": 150.0,
+   "sy": 150.0,
+   "h": 100.0,
+   "yaw": 40
+  },
+  {
+   "name": "Area9_Scree_Block2",
+   "group": "Area9_Scree",
+   "cx": 10300,
+   "cy": 4800,
+   "sx": 120.0,
+   "sy": 120.0,
+   "h": 100.0,
+   "yaw": 0
+  },
+  {
+   "name": "Area10_Antechamber_Block0",
+   "group": "Area10_Antechamber",
+   "cx": 13300,
+   "cy": 2700,
+   "sx": 160.0,
+   "sy": 160.0,
+   "h": 450.0,
+   "yaw": 0
+  },
+  {
+   "name": "Area10_Antechamber_Block1",
+   "group": "Area10_Antechamber",
+   "cx": 13300,
+   "cy": 3500,
+   "sx": 160.0,
+   "sy": 160.0,
+   "h": 450.0,
+   "yaw": 0
+  },
+  {
+   "name": "Area11_Boss_Block0",
+   "group": "Area11_Boss",
+   "cx": 16800,
+   "cy": 2000,
+   "sx": 200,
+   "sy": 200,
+   "h": 600,
+   "yaw": 45
+  },
+  {
+   "name": "Area11_Boss_Block1",
+   "group": "Area11_Boss",
+   "cx": 18400,
+   "cy": 2000,
+   "sx": 200,
+   "sy": 200,
+   "h": 600,
+   "yaw": 45
+  },
+  {
+   "name": "Area11_Boss_Block2",
+   "group": "Area11_Boss",
+   "cx": 16800,
+   "cy": 3600,
+   "sx": 200,
+   "sy": 200,
+   "h": 600,
+   "yaw": 45
+  },
+  {
+   "name": "Area11_Boss_Block3",
+   "group": "Area11_Boss",
+   "cx": 18400,
+   "cy": 3600,
+   "sx": 200,
+   "sy": 200,
+   "h": 600,
+   "yaw": 45
+  }
+ ],
+ "monsters": [
+  {
+   "name": "Area1_Watch_A00",
+   "group": "Area1_Watch",
+   "base_id": 1131,
+   "x": 3539.4,
+   "y": -2908.8,
+   "yaw": 152.8,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area1_Watch_A01",
+   "group": "Area1_Watch",
+   "base_id": 1131,
+   "x": 4202.9,
+   "y": -3270.3,
+   "yaw": 115.1,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area1_Watch_B02",
+   "group": "Area1_Watch",
+   "base_id": 1132,
+   "x": 4134.8,
+   "y": -2780.9,
+   "yaw": 163.2,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area1_Watch_C03",
+   "group": "Area1_Watch",
+   "base_id": 1133,
+   "x": 3073.9,
+   "y": -2759.4,
+   "yaw": 133.0,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area2_BoneHall_A04",
+   "group": "Area2_BoneHall",
+   "base_id": 1131,
+   "x": 7862.8,
+   "y": -3423.0,
+   "yaw": 172.8,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area2_BoneHall_A05",
+   "group": "Area2_BoneHall",
+   "base_id": 1131,
+   "x": 7387.6,
+   "y": -3445.3,
+   "yaw": 173.9,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area2_BoneHall_B06",
+   "group": "Area2_BoneHall",
+   "base_id": 1132,
+   "x": 8436.5,
+   "y": -4118.4,
+   "yaw": 143.0,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area2_BoneHall_C07",
+   "group": "Area2_BoneHall",
+   "base_id": 1133,
+   "x": 8476.4,
+   "y": -3456.3,
+   "yaw": 186.6,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area3_Cliff_A08",
+   "group": "Area3_Cliff",
+   "base_id": 1131,
+   "x": 12064.9,
+   "y": -3405.7,
+   "yaw": -165.7,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area3_Cliff_B09",
+   "group": "Area3_Cliff",
+   "base_id": 1132,
+   "x": 12295.4,
+   "y": -4214.1,
+   "yaw": 176.5,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area3_Cliff_B10",
+   "group": "Area3_Cliff",
+   "base_id": 1132,
+   "x": 12080.0,
+   "y": -3956.6,
+   "yaw": 161.8,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area3_Cliff_C11",
+   "group": "Area3_Cliff",
+   "base_id": 1133,
+   "x": 11998.9,
+   "y": -2411.6,
+   "yaw": -142.4,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area4_Rift_A12",
+   "group": "Area4_Rift",
+   "base_id": 1131,
+   "x": 9032.1,
+   "y": -1040.8,
+   "yaw": -47.1,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area4_Rift_B13",
+   "group": "Area4_Rift",
+   "base_id": 1132,
+   "x": 9331.7,
+   "y": -951.5,
+   "yaw": -86.3,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area4_Rift_C14",
+   "group": "Area4_Rift",
+   "base_id": 1133,
+   "x": 8529.3,
+   "y": -1254.6,
+   "yaw": 3.0,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area5_Plaza_A15",
+   "group": "Area5_Plaza",
+   "base_id": 1131,
+   "x": 5298.4,
+   "y": 134.0,
+   "yaw": 172.9,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area5_Plaza_A16",
+   "group": "Area5_Plaza",
+   "base_id": 1131,
+   "x": 5345.4,
+   "y": 1063.2,
+   "yaw": -146.7,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area5_Plaza_A17",
+   "group": "Area5_Plaza",
+   "base_id": 1131,
+   "x": 6121.9,
+   "y": -82.5,
+   "yaw": 176.5,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area5_Plaza_B18",
+   "group": "Area5_Plaza",
+   "base_id": 1132,
+   "x": 4691.1,
+   "y": 1193.8,
+   "yaw": -136.5,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area5_Plaza_B19",
+   "group": "Area5_Plaza",
+   "base_id": 1132,
+   "x": 5377.9,
+   "y": 1515.1,
+   "yaw": -161.9,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area5_Plaza_C20",
+   "group": "Area5_Plaza",
+   "base_id": 1133,
+   "x": 6760.2,
+   "y": 373.8,
+   "yaw": 192.3,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area6_Altar_A21",
+   "group": "Area6_Altar",
+   "base_id": 1131,
+   "x": 11827.9,
+   "y": 798.3,
+   "yaw": 159.1,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area6_Altar_A22",
+   "group": "Area6_Altar",
+   "base_id": 1131,
+   "x": 11254.4,
+   "y": 1332.6,
+   "yaw": -156.1,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area6_Altar_B23",
+   "group": "Area6_Altar",
+   "base_id": 1132,
+   "x": 12053.4,
+   "y": 599.7,
+   "yaw": 146.8,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area6_Altar_C24",
+   "group": "Area6_Altar",
+   "base_id": 1133,
+   "x": 11776.8,
+   "y": 1577.1,
+   "yaw": -173.6,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area6_Altar_C25",
+   "group": "Area6_Altar",
+   "base_id": 1133,
+   "x": 11097.1,
+   "y": 552.6,
+   "yaw": 177.4,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area7_Alley_A26",
+   "group": "Area7_Alley",
+   "base_id": 1131,
+   "x": 3121.9,
+   "y": 2004.3,
+   "yaw": 158.0,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area7_Alley_A27",
+   "group": "Area7_Alley",
+   "base_id": 1131,
+   "x": 2483.9,
+   "y": 3272.4,
+   "yaw": -129.6,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area7_Alley_B28",
+   "group": "Area7_Alley",
+   "base_id": 1132,
+   "x": 2877.9,
+   "y": 3357.5,
+   "yaw": -109.8,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area7_Alley_C29",
+   "group": "Area7_Alley",
+   "base_id": 1133,
+   "x": 2553.7,
+   "y": 2822.6,
+   "yaw": -134.4,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area8_Hollow_A30",
+   "group": "Area8_Hollow",
+   "base_id": 1131,
+   "x": 5444.0,
+   "y": 5365.8,
+   "yaw": -100.7,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area8_Hollow_A31",
+   "group": "Area8_Hollow",
+   "base_id": 1131,
+   "x": 6474.8,
+   "y": 5046.4,
+   "yaw": -179.7,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area8_Hollow_B32",
+   "group": "Area8_Hollow",
+   "base_id": 1132,
+   "x": 7010.3,
+   "y": 4090.5,
+   "yaw": 145.2,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area8_Hollow_B33",
+   "group": "Area8_Hollow",
+   "base_id": 1132,
+   "x": 5916.2,
+   "y": 5428.9,
+   "yaw": -145.2,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area8_Hollow_C34",
+   "group": "Area8_Hollow",
+   "base_id": 1133,
+   "x": 6926.1,
+   "y": 4513.6,
+   "yaw": -199.6,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area9_Scree_A35",
+   "group": "Area9_Scree",
+   "base_id": 1131,
+   "x": 10647.3,
+   "y": 4021.1,
+   "yaw": 178.4,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area9_Scree_A36",
+   "group": "Area9_Scree",
+   "base_id": 1131,
+   "x": 10128.7,
+   "y": 4333.4,
+   "yaw": 176.2,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area9_Scree_B37",
+   "group": "Area9_Scree",
+   "base_id": 1132,
+   "x": 10938.4,
+   "y": 4541.9,
+   "yaw": 155.8,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area9_Scree_C38",
+   "group": "Area9_Scree",
+   "base_id": 1133,
+   "x": 10279.1,
+   "y": 4608.4,
+   "yaw": -197.7,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area10_Antechamber_A39",
+   "group": "Area10_Antechamber",
+   "base_id": 1131,
+   "x": 13907.8,
+   "y": 3389.8,
+   "yaw": -131.4,
+   "scale": 1.0,
+   "boss": false
+  },
+  {
+   "name": "Area10_Antechamber_B40",
+   "group": "Area10_Antechamber",
+   "base_id": 1132,
+   "x": 14116.9,
+   "y": 3661.0,
+   "yaw": -129.3,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area10_Antechamber_B41",
+   "group": "Area10_Antechamber",
+   "base_id": 1132,
+   "x": 14106.8,
+   "y": 2780.2,
+   "yaw": -176.8,
+   "scale": 1.12,
+   "boss": false
+  },
+  {
+   "name": "Area10_Antechamber_C42",
+   "group": "Area10_Antechamber",
+   "base_id": 1133,
+   "x": 13393.6,
+   "y": 3223.3,
+   "yaw": -98.3,
+   "scale": 0.92,
+   "boss": false
+  },
+  {
+   "name": "Area11_Boss_Boss43",
+   "group": "Area11_Boss",
+   "base_id": 1139,
+   "x": 18300,
+   "y": 2800,
+   "yaw": 176.3,
+   "scale": 1.8,
+   "boss": true
+  }
+ ],
+ "player_start": {
+  "x": -300,
+  "y": 0,
+  "yaw": 6.5
+ },
+ "bounds": {
+  "min": [
+   -1975.1,
+   -5331.6
+  ],
+  "max": [
+   20804.9,
+   6548.4
+  ]
+ },
+ "area_stats": {
+  "Area0_Entry": {
+   "area_m2": 285,
+   "monsters": 0
+  },
+  "Area1_Watch": {
+   "area_m2": 294,
+   "monsters": 4
+  },
+  "Area2_BoneHall": {
+   "area_m2": 300,
+   "monsters": 4
+  },
+  "Area3_Cliff": {
+   "area_m2": 359,
+   "monsters": 4
+  },
+  "Area4_Rift": {
+   "area_m2": 171,
+   "monsters": 3
+  },
+  "Area5_Plaza": {
+   "area_m2": 902,
+   "monsters": 6
+  },
+  "Area6_Altar": {
+   "area_m2": 323,
+   "monsters": 5
+  },
+  "Area7_Alley": {
+   "area_m2": 311,
+   "monsters": 4
+  },
+  "Area8_Hollow": {
+   "area_m2": 418,
+   "monsters": 5
+  },
+  "Area9_Scree": {
+   "area_m2": 256,
+   "monsters": 4
+  },
+  "Area10_Antechamber": {
+   "area_m2": 259,
+   "monsters": 4
+  },
+  "Area11_Boss": {
+   "area_m2": 1192,
+   "monsters": 1
+  }
+ },
+ "problems": []
+}

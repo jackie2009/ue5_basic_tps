@@ -2,7 +2,7 @@
 """
 传送门资产（编辑器里执行，可重复执行）：
   /Game/World/Portal/M_Portal               发光材质（Unlit，Color × Intensity）
-  /Game/World/Portal/MI_Portal_Blue/Purple/Gold
+  /Game/World/Portal/MI_Portal_Blue/Purple/Red/Gold
   /Game/World/Portal/BP_Portal              继承 C++ APortalActor：底座圆台 + 竖立光面
 另外：BP_ThirdPersonGameMode 的默认 Pawn 改成 BP_Hero_Sword（战斗关卡不再摆英雄，由 GameMode 在 PlayerStart 生成）
 并把营地 Lvl_Camp01 的布局信息写到 Saved/PortalSetup.txt，供摆放用。
@@ -13,7 +13,8 @@ OUT = os.path.join(unreal.Paths.project_saved_dir(), "PortalSetup.txt")
 log = []
 DIR = "/Game/World/Portal"
 CYL = "/Engine/BasicShapes/Cylinder"
-COLORS = {"Blue": (0.15, 0.45, 1.0), "Purple": (0.65, 0.2, 1.0), "Gold": (1.0, 0.7, 0.2)}
+COLORS = {"Blue": (0.15, 0.45, 1.0), "Purple": (0.65, 0.2, 1.0), "Red": (1.0, 0.15, 0.1), "Gold": (1.0, 0.7, 0.2)}
+INTENSITY = 1.3  # 太亮会发白
 
 eal = unreal.EditorAssetLibrary
 at = unreal.AssetToolsHelpers.get_asset_tools()
@@ -52,6 +53,7 @@ def instances(parent):
             mi = at.create_asset(f"MI_Portal_{name}", DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
             mi.set_editor_property("parent", parent)
         mel.set_material_instance_vector_parameter_value(mi, "Color", unreal.LinearColor(rgb[0], rgb[1], rgb[2], 1.0))
+        mel.set_material_instance_scalar_parameter_value(mi, "Intensity", INTENSITY)
         eal.save_loaded_asset(mi)
         out[name] = mi
     log.append("材质实例 " + ", ".join(out))
