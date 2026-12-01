@@ -56,8 +56,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Loot")
 	TArray<FGuaranteedDropConfig> ExtraGuaranteedDrops;
 
-	/** 地面掉落物 Actor 类（默认 ALootPickupActor，可替换为自定义蓝图子类） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Loot|Visual")
+	/** 旧版单独配置，当前掉落统一使用项目设置中的通用蓝图。 */
+	UPROPERTY()
 	TSubclassOf<ALootPickupActor> PickupActorClass;
 
 	/** 掉落物扇形散开最小半径（cm） */

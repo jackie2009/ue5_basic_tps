@@ -85,9 +85,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Loot|Pickup")
 	bool bAutoPickupItems = false;
 
+	/** 是否套用占位方块的外观（按品质缩放、染色）。使用真实模型的蓝图子类（如 BP_Loot）应关闭，保留蓝图里设置的缩放和材质 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Loot|Visual")
+	bool bApplyPlaceholderVisualStyle = false;
+
 	/** 金币自动拾取半径（cm） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Loot|Pickup")
 	float AutoPickupRadius = 150.0f;
+
+	/** 解析要生成的掉落物类：Override 为空或就是本基类时，使用 Project Settings > Game > Loot 里配置的通用掉落物蓝图 */
+	static UClass* ResolvePickupClass(UClass* Override = nullptr);
 
 	/** 初始化掉落数据并启动抛物线落地动画 */
 	UFUNCTION(BlueprintCallable, Category = "Loot")
@@ -141,6 +148,7 @@ private:
 
 	FVector StartLoc = FVector::ZeroVector;
 	FVector TargetLoc = FVector::ZeroVector;
+	FRotator LaunchStartRotation = FRotator::ZeroRotator;
 	float ElapsedLaunchTime = 0.0f;
 	bool bLaunching = false;
 	bool bHasLanded = false;

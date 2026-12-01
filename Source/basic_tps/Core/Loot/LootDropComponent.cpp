@@ -17,7 +17,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogLootDropComp, Log, All);
 ULootDropComponent::ULootDropComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
-	PickupActorClass = ALootPickupActor::StaticClass();
+	PickupActorClass = nullptr; // 留空 = 使用 Project Settings > Game > Loot 里的通用掉落物蓝图
 }
 
 TArray<FString> ULootDropComponent::GetAvailableLootProfileIds()
@@ -185,7 +185,7 @@ void ULootDropComponent::SpawnDropActorsAt(const FVector& Origin, const TArray<F
 	UWorld* World = GetWorld();
 	if (!World || Results.Num() == 0) return;
 
-	UClass* SpawnClass = PickupActorClass ? PickupActorClass.Get() : ALootPickupActor::StaticClass();
+	UClass* SpawnClass = ALootPickupActor::ResolvePickupClass();
 	const int32 Count = Results.Num();
 	const float BaseAngle = FMath::FRandRange(0.f, TWO_PI);
 

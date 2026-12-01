@@ -167,7 +167,7 @@ void ULootWorldSubsystem::SpawnTestLootAtPlayer(FName ProfileId, int32 MonsterLe
 
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		if (ALootPickupActor* Pickup = World->SpawnActor<ALootPickupActor>(ALootPickupActor::StaticClass(), Origin, FRotator::ZeroRotator, Params))
+		if (ALootPickupActor* Pickup = World->SpawnActor<ALootPickupActor>(ALootPickupActor::ResolvePickupClass(), Origin, FRotator::ZeroRotator, Params))
 		{
 			Pickup->InitializeLoot(Results[i], Origin, Target, 100.f);
 		}

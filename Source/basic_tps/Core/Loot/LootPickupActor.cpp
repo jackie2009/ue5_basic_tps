@@ -17,6 +17,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
+#include "basic_tps/Core/Loot/LootSettings.h"
 #include "basic_tps/Core/Loot/LootWorldSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLootPickup, Log, All);
@@ -73,14 +74,17 @@ ALootPickupActor::ALootPickupActor()
 	VisualMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("VisualMesh"));
 	VisualMesh->SetupAttachment(RootComponent);
 	VisualMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	VisualMesh->SetRelativeScale3D(FVector(0.28f, 0.28f, 0.18f));
-	VisualMesh->SetRelativeLocation(FVector(0.f, 0.f, 12.f));
+	// 模型原点偏离袋子，按资源包围盒居中并让底部贴近落地点。
+	VisualMesh->SetRelativeScale3D(FVector(12.0f));
+	VisualMesh->SetRelativeLocation(FVector(-3.54f, 52.2f, 6.04f));
 
 	BeamMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BeamMesh"));
 	BeamMesh->SetupAttachment(RootComponent);
 	BeamMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	BeamMesh->SetCastShadow(false);
 	BeamMesh->SetVisibility(false);
+	BeamMesh->SetRelativeScale3D(FVector(0.06f, 0.06f, 1.2f));
+	BeamMesh->SetRelativeLocation(FVector(0.f, 0.f, 60.f));
 
 	LabelWidgetComp = CreateDefaultSubobject<UWidgetComponent>(TEXT("LabelWidgetComp"));
 	LabelWidgetComp->SetupAttachment(RootComponent);
@@ -89,10 +93,10 @@ ALootPickupActor::ALootPickupActor()
 	LabelWidgetComp->SetRelativeLocation(FVector(0.f, 0.f, 52.f));
 	LabelWidgetComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	if (CubeMesh.Succeeded())
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BagMesh(TEXT("/Game/Items/Loots/LootBag/photoscan_bag/StaticMeshes/photoscan_bag.photoscan_bag"));
+	if (BagMesh.Succeeded())
 	{
-		VisualMesh->SetStaticMesh(CubeMesh.Object);
+		VisualMesh->SetStaticMesh(BagMesh.Object);
 	}
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
@@ -104,9 +108,28 @@ ALootPickupActor::ALootPickupActor()
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BasicMat(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 	if (BasicMat.Succeeded())
 	{
-		VisualMesh->SetMaterial(0, BasicMat.Object);
 		BeamMesh->SetMaterial(0, BasicMat.Object);
 	}
+}
+
+UClass* ALootPickupActor::ResolvePickupClass(UClass* Override)
+{
+	if (Override && Override != ALootPickupActor::StaticClass() && Override->IsChildOf(ALootPickupActor::StaticClass()))
+	{
+		return Override;
+	}
+	if (const ULootSettings* Settings = GetDefault<ULootSettings>())
+	{
+		if (UClass* Configured = Settings->PickupActorClass.LoadSynchronous())
+		{
+			return Configured;
+		}
+		if (!Settings->PickupActorClass.IsNull())
+		{
+			UE_LOG(LogLootPickup, Warning, TEXT("通用掉落物蓝图加载失败：%s，改用默认掉落物"), *Settings->PickupActorClass.ToString());
+		}
+	}
+	return ALootPickupActor::StaticClass();
 }
 
 void ALootPickupActor::BeginPlay()
@@ -132,6 +155,7 @@ void ALootPickupActor::InitializeLoot(const FLootDropResult& InDropResult, const
 	DropResult = InDropResult;
 	StartLoc = InStartLocation;
 	TargetLoc = InTargetLocation;
+	LaunchStartRotation = GetActorRotation();
 	LaunchArcHeight = FMath::Max(10.0f, InArcHeight);
 	ElapsedLaunchTime = 0.0f;
 	bLaunching = true;
@@ -176,17 +200,8 @@ void ALootPickupActor::SetupVisuals()
 {
 	const FLinearColor Color = GetDisplayColor();
 
-	if (VisualMesh)
+	if (VisualMesh && bApplyPlaceholderVisualStyle)
 	{
-		if (DropResult.bIsGold)
-		{
-			VisualMesh->SetRelativeScale3D(FVector(0.22f, 0.22f, 0.10f));
-		}
-		else
-		{
-			VisualMesh->SetRelativeScale3D(FVector(0.30f, 0.24f, 0.16f));
-		}
-
 		if (UMaterialInterface* BaseMat = VisualMesh->GetMaterial(0))
 		{
 			VisualMID = UMaterialInstanceDynamic::Create(BaseMat, this);
@@ -204,12 +219,6 @@ void ALootPickupActor::SetupVisuals()
 		BeamMesh->SetVisibility(bShowBeam);
 		if (bShowBeam)
 		{
-			// 品质越高光柱越高、越醒目（蓝 1.2m / 稀有 2.0m / 暗金 3.2m）
-			const float HeightScale = DropResult.Item.Quality >= 3 ? 3.2f : (DropResult.Item.Quality == 2 ? 2.0f : 1.2f);
-			const float WidthScale = DropResult.Item.Quality >= 3 ? 0.10f : 0.06f;
-			BeamMesh->SetRelativeScale3D(FVector(WidthScale, WidthScale, HeightScale));
-			BeamMesh->SetRelativeLocation(FVector(0.f, 0.f, HeightScale * 50.0f));
-
 			if (UMaterialInterface* BaseMat = BeamMesh->GetMaterial(0))
 			{
 				BeamMID = UMaterialInstanceDynamic::Create(BaseMat, this);
@@ -259,21 +268,13 @@ void ALootPickupActor::Tick(float DeltaTime)
 		FVector Pos = FMath::Lerp(StartLoc, TargetLoc, Alpha);
 		Pos.Z += FMath::Sin(PI * Alpha) * LaunchArcHeight;
 		SetActorLocation(Pos);
-
-		if (VisualMesh)
-		{
-			VisualMesh->AddLocalRotation(FRotator(0.f, 360.f * DeltaTime, 0.f));
-		}
+		SetActorRotation(LaunchStartRotation + FRotator(0.f, 360.f * Alpha, 0.f));
 
 		if (Alpha >= 1.0f)
 		{
 			bLaunching = false;
 			bHasLanded = true;
 			SetActorLocation(TargetLoc);
-			if (VisualMesh)
-			{
-				VisualMesh->SetRelativeRotation(FRotator::ZeroRotator);
-			}
 			OnLootLanded(DropResult);
 		}
 		return;
