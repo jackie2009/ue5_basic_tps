@@ -20,8 +20,7 @@ public class basic_tps : ModuleRules
 			"UMG",
 			"Slate",
 			"SlateCore",
-			"DeveloperSettings",
-			"EnhancedInput" });
+			"DeveloperSettings" });
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "AIModule", "Json", "JsonUtilities" });
 

@@ -26,6 +26,8 @@
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 #include "basic_tps/Core/SkillSystem/SkillSystemConfigDataAsset.h"
 #include "basic_tps/Core/SkillSystem/SkillSystemSettings.h"
+#include "basic_tps/Core/TableData/SkillBaseVo.h"
+#include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 #include "basic_tps/Core/Targeting/CombatTargetingComponent.h"
 
 namespace CombatHUDLayout
@@ -1182,7 +1184,22 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 		}
 		if (HintSkillSlotRows.IsValidIndex(SlotIdx) && IsValid(HintSkillSlotRows[SlotIdx]))
 		{
-			const bool bSlotUsable = (EquippedID > 0) && !bExhausted && InHero->HasEnoughRage(InHero->GetSkillRageCostByID(EquippedID));
+			bool bRequiresStamina = true;
+			if (EquippedID > 0)
+			{
+				if (UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::Get())
+				{
+					if (const TArray<FSkillBaseVo*>* Levels = Tables->SkillBaseMap.Find(EquippedID))
+					{
+						if (Levels->Num() > 0 && (*Levels)[0] && (*Levels)[0]->Spell <= 0)
+						{
+							bRequiresStamina = false;
+						}
+					}
+				}
+			}
+			const bool bSlotUsable = (EquippedID > 0) && (!bRequiresStamina || !bExhausted)
+				&& InHero->HasEnoughRage(InHero->GetSkillRageCostByID(EquippedID));
 			HintSkillSlotRows[SlotIdx]->SetRenderOpacity(bSlotUsable ? 1.0f : 0.42f);
 		}
 	}

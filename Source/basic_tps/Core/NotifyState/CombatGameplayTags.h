@@ -11,6 +11,8 @@ namespace FCombatTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_LockSkill);
 	// 定义“移动锁定”标签
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_LockMove);
+	// 允许移动但不允许移动打断当前蒙太奇（如旋风斩边转边走）
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_NoMoveCancel);
 	// 无敌：带这个标签时不吃任何伤害（跳斩滞空等，由动画通知加减）
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Invulnerable);
  

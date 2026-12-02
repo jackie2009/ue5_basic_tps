@@ -52,12 +52,13 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Ski
 
     auto* HeroAttacker = Cast<AHeroCharacter>(Attacker);
     const bool bIsOffensiveSkill = SkillVo->EffectType > 0;
-    int32 HeroStaminaCost = SkillVo->Spell;
+    int32 HeroStaminaCost = FMath::Max(0, SkillVo->Spell);
     int32 HeroRageCost = 0;
     if (HeroAttacker)
     {
+        const bool bIsNormalAttack = HeroAttacker->IsNormalAttackSkill(SkillVo);
         // 非普通攻击技能：默认全部未学习，必须通过技能系统消耗技能点学习激活后才可释放
-        if (!HeroAttacker->IsNormalAttackSkill(SkillVo))
+        if (!bIsNormalAttack)
         {
             if (const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(HeroAttacker))
             {
@@ -67,8 +68,13 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Ski
                 }
             }
         }
-        // 无力区禁止发起攻击
-        if (bIsOffensiveSkill && !HeroAttacker->CanHeroAttack())
+        // 仅普攻在表格 Spell <= 0 时回落到默认普攻体力消耗；其他技能填 0 即代表不消耗体力
+        if (HeroStaminaCost <= 0 && bIsNormalAttack)
+        {
+            HeroStaminaCost = HeroAttacker->DefaultAttackStaminaCost;
+        }
+        // 消耗体力的进攻技能：无力区禁止发起攻击
+        if (bIsOffensiveSkill && HeroStaminaCost > 0 && !HeroAttacker->CanHeroAttack())
         {
             return false;
         }
@@ -78,12 +84,8 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Ski
         {
             return false;
         }
-        if (HeroStaminaCost <= 0 && bIsOffensiveSkill)
-        {
-            HeroStaminaCost = HeroAttacker->DefaultAttackStaminaCost;
-        }
-        // 装备“攻击体力消耗降低%”只作用于进攻技能
-        if (bIsOffensiveSkill)
+        // 装备“攻击体力消耗降低%”只作用于消耗体力的进攻技能
+        if (bIsOffensiveSkill && HeroStaminaCost > 0)
         {
             HeroStaminaCost = HeroAttacker->GetAdjustedAttackStaminaCost(HeroStaminaCost);
         }

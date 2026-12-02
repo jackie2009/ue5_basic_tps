@@ -18,7 +18,6 @@ class UHeroDataComponent;
 class UTargetOutlineComponent;
 class USkillLogicBase;
 class UEquipmentComponent;
-class UInputAction;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHeroStaminaZoneChanged, EStaminaZone, PreviousZone, EStaminaZone, NewZone);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHeroRageChanged, float, NewRage, int32, AvailableCharges);
@@ -157,6 +156,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat|Rage")
 	bool HasEnoughRage(int32 Cost) const;
 
+	/** 检查是否拥有足够的精确怒气值（支持小数，如 0.5） */
+	UFUNCTION(BlueprintPure, Category = "Combat|Rage")
+	bool HasEnoughRageFloat(float Cost) const;
+
 	/** 设置当前怒气值（自动钳制在 [0, MaxRageCharges]） */
 	UFUNCTION(BlueprintCallable, Category = "Combat|Rage")
 	void SetCurrentRage(float NewRage);
@@ -168,6 +171,10 @@ public:
 	/** 消耗整数点怒气（保留未满一格的积累进度） */
 	UFUNCTION(BlueprintCallable, Category = "Combat|Rage")
 	bool ConsumeRage(int32 Cost);
+
+	/** 消耗小数怒气（如持续技能每圈消耗 0.5 怒气，剩余小数保留） */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Rage")
+	bool ConsumeRageFloat(float Cost);
 
 	/** 判断给定技能是否为普通攻击 */
 	bool IsNormalAttackSkill(const FSkillBaseVo* SkillVo) const;
@@ -227,21 +234,6 @@ public:
 	/** 释放指定槽位下标（0, 1, 2, ...）当前装备的已学技能（蓝图输入直接传下标，不耦合具体按键名） */
 	UFUNCTION(BlueprintCallable, Category = "Combat|Skills", meta = (ExpandBoolAsExecs = "ReturnValue"))
 	bool UseSkillSlot(int32 SlotIndex, int32 CurrentWeaponType = 1, ACombatCharacter* TryToTarget = nullptr);
-
-	/**
-	 * 技能槽位对应的输入动作（下标 = 槽位下标），只用来判断“按键是否还按着”（旋风斩这类按住持续释放的技能）。
-	 * 释放技能本身仍由蓝图输入事件调用 UseSkillSlot。默认 IA_Skill1～4 对应槽位 0～3。
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|Skills")
-	TArray<TSoftObjectPtr<UInputAction>> SkillSlotInputActions;
-
-	/** 最近一次通过 UseSkillSlot 成功释放的槽位下标（没有则为 INDEX_NONE） */
-	UPROPERTY(BlueprintReadOnly, Category = "Combat|Skills")
-	int32 ActiveSkillSlotIndex = INDEX_NONE;
-
-	/** 指定槽位的按键现在是否按着（查输入映射里绑定到该槽位输入动作的所有按键） */
-	UFUNCTION(BlueprintPure, Category = "Combat|Skills")
-	bool IsSkillSlotInputHeld(int32 SlotIndex) const;
 
 	/** 从 SkillBaseVo 技能表动态查询技能显示名称 */
 	UFUNCTION(BlueprintPure, Category = "Combat|Skills")

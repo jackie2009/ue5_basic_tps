@@ -24,7 +24,6 @@
 #include "basic_tps/Core/NotifyState/CombatGameplayTags.h"
 #include "basic_tps/Core/SkillSystem/Notifies/AN_SkillAreaHit.h"
 #include "basic_tps/Core/SkillSystem/Notifies/ANS_LeapToAim.h"
-#include "basic_tps/Core/SkillSystem/Notifies/ANS_SkillChannel.h"
 #include "basic_tps/Core/SkillSystem/SkillSystemConfigDataAsset.h"
 #include "basic_tps/Core/TableData/SkillBaseVo.h"
 
@@ -243,11 +242,10 @@ namespace WarriorSkillBuild
 		AddSection(M, TEXT("Default"), 0.0f, TEXT("Loop"));
 		AddSection(M, TEXT("Loop"), LenB, TEXT("Loop"));
 		AddSection(M, TEXT("End"), LenB + LenL, NAME_None);
-		// 整个技能期间锁技能（普攻、其他技能不能插进来），不锁移动：转的时候可以走
+		// 整个技能期间锁技能（普攻、其他技能不能插进来），不锁移动：转的时候可以走，并用 NoMoveCancel 供 BP_Hero 移动时不打断蒙太奇
 		AddState(M, 0, Lock(M, FCombatTags::State_LockSkill), 0.0f, Len);
 		AddState(M, 1, NewObject<UAnimNotifyState_DisableRootMotion>(M, NAME_None, RF_Transactional), 0.0f, Len);
-		UANS_SkillChannel* Channel = NewObject<UANS_SkillChannel>(M, NAME_None, RF_Transactional);
-		AddState(M, 3, Channel, LenB, FMath::Max(0.05f, LenL - 0.01f));
+		AddState(M, 2, Lock(M, FCombatTags::State_NoMoveCancel), 0.0f, LenB + LenL);
 		return FinishMontage(M) ? M : nullptr;
 	}
 
@@ -360,7 +358,7 @@ namespace WarriorSkillBuild
 		return V ? *V : -1;
 	}
 
-	/** 两个技能都 0 怒气：写进英雄蓝图的怒气消耗覆盖 */
+	/** 跳斩 0 怒气、旋风斩起手至少 1 怒气（写进英雄蓝图的怒气消耗覆盖） */
 	static void PutRageOverrides(const TCHAR* BPPath)
 	{
 		UBlueprint* BP = LoadObject<UBlueprint>(nullptr, BPPath);
@@ -370,17 +368,17 @@ namespace WarriorSkillBuild
 			L(FString::Printf(TEXT("找不到英雄蓝图 %s"), BPPath));
 			return;
 		}
-		if (RageOverride(CDO, LeapStrikeID) == 0 && RageOverride(CDO, WhirlwindID) == 0
+		if (RageOverride(CDO, LeapStrikeID) == 0 && RageOverride(CDO, WhirlwindID) == 1
 			&& !CDO->SkillRageCostOverrides.Contains(OldLeapStrikeID) && !CDO->SkillRageCostOverrides.Contains(OldWhirlwindID))
 		{
-			L(FString::Printf(TEXT("%s 怒气覆盖已经是 0，不改"), BPPath));
+			L(FString::Printf(TEXT("%s 怒气覆盖已经是 跳斩0/旋风斩1，不改"), BPPath));
 			return;
 		}
 		CDO->Modify();
 		CDO->SkillRageCostOverrides.Remove(OldLeapStrikeID);
 		CDO->SkillRageCostOverrides.Remove(OldWhirlwindID);
 		CDO->SkillRageCostOverrides.Add(LeapStrikeID, 0);
-		CDO->SkillRageCostOverrides.Add(WhirlwindID, 0);
+		CDO->SkillRageCostOverrides.Add(WhirlwindID, 1);
 		FBlueprintEditorUtils::MarkBlueprintAsModified(BP);
 		FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::SkipGarbageCollection);
 		const AHeroCharacter* After = Cast<AHeroCharacter>(BP->GeneratedClass->GetDefaultObject());
@@ -418,8 +416,8 @@ bool UWarriorSkillAssetBuilder::BuildLeapAndWhirlwindAssets()
 		}
 		PutSkillRow(Table, TEXT("LeapStrike"), LeapStrikeID, TEXT("跳斩"), TEXT("Warrior/BP_SKLG_LeapStrike"), 25, 1000, 2000,
 			TEXT("跳向准星落点，滞空不受伤害，落地对周围敌人造成 200% 武器伤害，打中获得 0.5 怒气。只耗体力。"));
-		PutSkillRow(Table, TEXT("Whirlwind"), WhirlwindID, TEXT("旋风斩"), TEXT("Warrior/BP_SKLG_Whirlwind"), 8, 250, 500,
-			TEXT("按住持续旋转，每 0.5 秒对身边敌人造成 60% 武器伤害，每下 8 体力，打中获得 0.1 怒气。"));
+		PutSkillRow(Table, TEXT("Whirlwind"), WhirlwindID, TEXT("旋风斩"), TEXT("Warrior/BP_SKLG_Whirlwind"), 0, 250, 500,
+			TEXT("不耗体力，至少 1 点怒气可用，至少转 4 圈（约 1 秒）；每消耗 1 怒气转 4 圈（每圈 0.25 怒气、60% 武器伤害），中途停转保留剩余小数怒气，期间可 WASD 移动。"));
 		bOk &= SaveAsset(Table);
 	}
 	else
@@ -435,7 +433,7 @@ bool UWarriorSkillAssetBuilder::BuildLeapAndWhirlwindAssets()
 	{
 		Config->Modify();
 		PutSlotEntry(Config, 0, WhirlwindID, OldWhirlwindID, TEXT("旋风斩"),
-			TEXT("按住持续旋转，每 0.5 秒对身边敌人造成 60% 武器伤害（带武器元素），每下消耗 8 体力，打中获得 0.1 怒气；松开或体力进入无力区时收招。旋转时不能闪避。"), 2, 2);
+			TEXT("不耗体力，需至少 1 点怒气启动；一旦转动至少持续 4 圈（1 怒气、约 1 秒），按住可继续旋转，每圈消耗 0.25 怒气并对周围造成 60% 武器伤害（带武器元素），松手或怒气不足 0.25 时收招并保留剩余怒气；期间可 WASD 移动。"), 2, 2);
 		PutSlotEntry(Config, 1, LeapStrikeID, OldLeapStrikeID, TEXT("跳斩"),
 			TEXT("跳向准星落点（最远 10 米，也可以跳向空地撤离），滞空时不受伤害，落地对周围敌人造成 200% 武器伤害，打中获得 0.5 怒气。只耗体力。"), 2, 2);
 		bOk &= SaveAsset(Config);

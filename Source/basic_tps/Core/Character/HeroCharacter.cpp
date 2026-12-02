@@ -19,10 +19,6 @@
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 #include "Equipment/EquipmentComponent.h"
 #include "GameFramework/Controller.h"
-#include "GameFramework/PlayerController.h"
-#include "Engine/LocalPlayer.h"
-#include "EnhancedInputSubsystems.h"
-#include "InputAction.h"
 
 
 // Sets default values
@@ -38,11 +34,6 @@ AHeroCharacter::AHeroCharacter()
 		HeroStaminaDefaults::DefaultNormalCapacity,
 		HeroStaminaDefaults::DefaultVigorousCapacity
 	};
-
-	for (int32 i = 1; i <= 4; ++i)
-	{
-		SkillSlotInputActions.Add(TSoftObjectPtr<UInputAction>(FSoftObjectPath(FString::Printf(TEXT("/Game/Input/Actions/IA_Skill%d.IA_Skill%d"), i, i))));
-	}
 
 	EquippedSkillSlots = { 0, 0, 0, 0 };
 }
@@ -672,30 +663,6 @@ void AHeroCharacter::SetEquippedSkillID(int32 SlotIndex, int32 SkillID)
 	EquippedSkillSlots[SlotIndex] = FMath::Max(0, SkillID);
 }
 
-bool AHeroCharacter::IsSkillSlotInputHeld(int32 SlotIndex) const
-{
-	const APlayerController* PC = Cast<APlayerController>(GetController());
-	if (!PC || !SkillSlotInputActions.IsValidIndex(SlotIndex))
-	{
-		return false;
-	}
-	const UInputAction* Action = SkillSlotInputActions[SlotIndex].LoadSynchronous();
-	const ULocalPlayer* LP = PC->GetLocalPlayer();
-	const UEnhancedInputLocalPlayerSubsystem* Input = LP ? LP->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr;
-	if (!Action || !Input)
-	{
-		return false;
-	}
-	for (const FKey& Key : Input->QueryKeysMappedToAction(Action))
-	{
-		if (PC->IsInputKeyDown(Key))
-		{
-			return true;
-		}
-	}
-	return false;
-}
-
 bool AHeroCharacter::UseSkillSlot(int32 SlotIndex, int32 CurrentWeaponType, ACombatCharacter* TryToTarget)
 {
 	if (!IsValid(SkillComp) || SlotIndex < 0)
@@ -716,12 +683,7 @@ bool AHeroCharacter::UseSkillSlot(int32 SlotIndex, int32 CurrentWeaponType, ACom
 	{
 		return false;
 	}
-	if (!SkillComp->UseSkill(SkillID, CurrentWeaponType, 1, TryToTarget))
-	{
-		return false;
-	}
-	ActiveSkillSlotIndex = SlotIndex;
-	return true;
+	return SkillComp->UseSkill(SkillID, CurrentWeaponType, 1, TryToTarget);
 }
 
 FString AHeroCharacter::GetEquippedSkillDisplayName(int32 SlotIndex) const
@@ -787,6 +749,15 @@ bool AHeroCharacter::HasEnoughRage(int32 Cost) const
 	return GetAvailableRageCharges() >= Cost;
 }
 
+bool AHeroCharacter::HasEnoughRageFloat(float Cost) const
+{
+	if (Cost <= 0.0f)
+	{
+		return true;
+	}
+	return (GetCurrentRage() + 1e-4f) >= Cost;
+}
+
 void AHeroCharacter::SetCurrentRage(float NewRage)
 {
 	const float Sanitized = SanitizeHeroRage(NewRage, GetMaxRageCharges());
@@ -821,6 +792,20 @@ bool AHeroCharacter::ConsumeRage(int32 Cost)
 		return false;
 	}
 	SetCurrentRage(GetCurrentRage() - static_cast<float>(Cost));
+	return true;
+}
+
+bool AHeroCharacter::ConsumeRageFloat(float Cost)
+{
+	if (Cost <= 0.0f)
+	{
+		return true;
+	}
+	if (!HasEnoughRageFloat(Cost))
+	{
+		return false;
+	}
+	SetCurrentRage(GetCurrentRage() - Cost);
 	return true;
 }
 
