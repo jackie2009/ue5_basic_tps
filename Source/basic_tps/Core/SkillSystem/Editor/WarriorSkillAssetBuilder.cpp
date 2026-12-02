@@ -202,7 +202,7 @@ namespace WarriorSkillBuild
 		if (!M) return nullptr;
 		const float LoopPart = 0.3f;
 		const float Len = AddSegments(M, { { Jump }, { PBegin }, { PLoop, LoopPart }, { PLand } });
-		const float TakeOff = Jump->GetPlayLength() * 0.45f;
+		const float TakeOff = Jump->GetPlayLength() * 0.16f; // 蹬地帧（之后骨盆开始上升），在这里弹射，避免原地先升高
 		const float Land = Jump->GetPlayLength() + PBegin->GetPlayLength() + FMath::Min(LoopPart, PLoop->GetPlayLength());
 		AddSection(M, TEXT("Default"), 0.0f, NAME_None);
 		AddState(M, 0, Lock(M, FCombatTags::State_LockSkill), 0.0f, FMath::Min(Land + 0.9f, Len));

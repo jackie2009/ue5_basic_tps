@@ -100,6 +100,15 @@ public:
 	 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Visual",meta=(ToolTip="发射器需要的特效类型"))
 	TArray<TSubclassOf<AMagicEffect>> MagicEffectClassList;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement", meta = (ClampMin = "0", DisplayName = "跳跃距离"))
+	float LeapDistance = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement", meta = (DisplayName = "跳跃方向（零向量则用角色朝向）"))
+	FVector LeapDirection = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement", meta = (ClampMin = "0", ClampMax = "85", DisplayName = "弹射角度（度，0则用通知默认）"))
+	float LeapLaunchAngle = 0.0f;
 	
 
 	

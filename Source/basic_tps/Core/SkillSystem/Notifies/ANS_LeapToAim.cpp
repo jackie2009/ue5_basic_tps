@@ -5,51 +5,34 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "GameFramework/PlayerController.h"
 #include "basic_tps/Core/Character/CombatCharacter.h"
 #include "basic_tps/Core/Character/SkillComponent.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/Effect/SkillLogicBase.h"
 #include "basic_tps/Core/NotifyState/CombatGameplayTags.h"
-#include "basic_tps/Core/Utils/CombatCameraUtils.h"
 
 FVector UANS_LeapToAim::ResolveTarget(ACharacter* Owner) const
 {
 	const FVector Start = Owner->GetActorLocation();
-	FVector Aim = Start + Owner->GetActorForwardVector() * FallbackDistance;
-	bool bHasAim = false;
+	float Distance = FallbackDistance;
+	FVector Dir = Owner->GetActorForwardVector().GetSafeNormal2D();
 
-	// 玩家：准星指向的地面点
-	if (Cast<APlayerController>(Owner->GetController()))
+	if (const ACombatCharacter* CC = Cast<ACombatCharacter>(Owner))
 	{
-		FVector Ground;
-		if (UCombatCameraUtils::ProjectLocationToGround(Owner, MaxDistance * 3.0f, Ground))
+		if (const USkillLogicBase* Logic = CC->SkillComp ? CC->SkillComp->ActiveSkillLogic.Get() : nullptr)
 		{
-			Aim = Ground;
-			bHasAim = true;
-		}
-	}
-	// AI 或者准星没打到地面：当前技能目标
-	if (!bHasAim)
-	{
-		if (const ACombatCharacter* CC = Cast<ACombatCharacter>(Owner))
-		{
-			const USkillLogicBase* Logic = CC->SkillComp ? CC->SkillComp->ActiveSkillLogic.Get() : nullptr;
-			if (Logic && Logic->InitEffectContext.TargetActor)
+			if (Logic->LeapDistance > 0.0f)
 			{
-				Aim = Logic->InitEffectContext.TargetActor->GetActorLocation();
+				Distance = Logic->LeapDistance;
+			}
+			if (!Logic->LeapDirection.IsNearlyZero())
+			{
+				Dir = Logic->LeapDirection.GetSafeNormal2D();
 			}
 		}
 	}
 
-	// 水平距离限制在 MaxDistance 内
-	FVector Delta = Aim - Start;
-	Delta.Z = 0.0f;
-	if (Delta.SizeSquared() > FMath::Square(MaxDistance))
-	{
-		Delta = Delta.GetSafeNormal() * MaxDistance;
-	}
-	FVector Target = Start + Delta;
+	FVector Target = Start + Dir * Distance;
 
 	// 落点贴地：从高处往下找地面，站在地面上（胶囊半高）
 	const float HalfHeight = Owner->GetCapsuleComponent() ? Owner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.0f;
@@ -68,22 +51,47 @@ void UANS_LeapToAim::NotifyBegin(USkeletalMeshComponent* MeshComp, UAnimSequence
 	ACharacter* Owner = MeshComp ? Cast<ACharacter>(MeshComp->GetOwner()) : nullptr;
 	if (!Owner || !Owner->GetWorld() || !Owner->GetWorld()->IsGameWorld()) return;
 
-	FLeapState& S = States.FindOrAdd(MeshComp);
-	S.Start = Owner->GetActorLocation();
-	S.Target = ResolveTarget(Owner);
-	S.Elapsed = 0.0f;
-	S.Duration = FMath::Max(0.05f, TotalDuration);
+	// 按弹射角度与通知时长反推抛物线：水平匀速；竖直初速度按仰角确定，重力调到正好在通知结束时落到目标点
+	UCharacterMovementComponent* Move = Owner->GetCharacterMovement();
+	if (!Move) return;
+	const FVector Start = Owner->GetActorLocation();
+	const FVector Delta = ResolveTarget(Owner) - Start;
+	const float T = FMath::Max(0.05f, TotalDuration);
+	const float BaseG = FMath::Max(1.0f, -Move->GetGravityZ() / FMath::Max(KINDA_SMALL_NUMBER, Move->GravityScale));
 
-	const FVector Dir = (S.Target - S.Start).GetSafeNormal2D();
+	float AngleDeg = LaunchAngle;
+	if (const ACombatCharacter* CC = Cast<ACombatCharacter>(Owner))
+	{
+		if (const USkillLogicBase* Logic = CC->SkillComp ? CC->SkillComp->ActiveSkillLogic.Get() : nullptr)
+		{
+			if (Logic->LeapLaunchAngle > 0.0f)
+			{
+				AngleDeg = Logic->LeapLaunchAngle;
+			}
+		}
+	}
+	AngleDeg = FMath::Clamp(AngleDeg, 5.0f, 85.0f);
+
+	const float Vxy = Delta.Size2D() / T;
+	float Vz = Vxy * FMath::Tan(FMath::DegreesToRadians(AngleDeg));
+	float G = 2.0f * (Vz * T - Delta.Z) / (T * T);
+	if (G < BaseG * 0.2f)
+	{
+		G = BaseG;
+		Vz = Delta.Z / T + 0.5f * G * T;
+	}
+
+	FLeapState& S = States.FindOrAdd(MeshComp);
+	S.SavedGravityScale = Move->GravityScale;
+	S.Velocity = FVector(Delta.X / T, Delta.Y / T, Vz);
+	Move->GravityScale = G / BaseG;
+
+	const FVector Dir = Delta.GetSafeNormal2D();
 	if (!Dir.IsNearlyZero())
 	{
 		Owner->SetActorRotation(Dir.Rotation());
 	}
-	if (UCharacterMovementComponent* Move = Owner->GetCharacterMovement())
-	{
-		Move->StopMovementImmediately();
-		Move->SetMovementMode(MOVE_Flying);
-	}
+	Owner->LaunchCharacter(S.Velocity, true, true);
 	if (bInvulnerable)
 	{
 		if (ACombatCharacter* CC = Cast<ACombatCharacter>(Owner); CC && CC->CharacterDataComp)
@@ -96,31 +104,27 @@ void UANS_LeapToAim::NotifyBegin(USkeletalMeshComponent* MeshComp, UAnimSequence
 void UANS_LeapToAim::NotifyTick(USkeletalMeshComponent* MeshComp, UAnimSequenceBase* Animation, float FrameDeltaTime, const FAnimNotifyEventReference& EventReference)
 {
 	Super::NotifyTick(MeshComp, Animation, FrameDeltaTime, EventReference);
-	FLeapState* S = States.Find(MeshComp);
+	// 空中保持起跳时的水平速度（不受空中操控 / 空中减速影响），竖直交给重力
+	const FLeapState* S = States.Find(MeshComp);
 	ACharacter* Owner = MeshComp ? Cast<ACharacter>(MeshComp->GetOwner()) : nullptr;
-	if (!S || !Owner) return;
-
-	S->Elapsed += FrameDeltaTime;
-	const float A = FMath::Clamp(S->Elapsed / S->Duration, 0.0f, 1.0f);
-	FVector Pos = FMath::Lerp(S->Start, S->Target, A);
-	Pos.Z += 4.0f * ArcHeight * A * (1.0f - A);
-	Owner->SetActorLocation(Pos, true);
+	UCharacterMovementComponent* Move = Owner ? Owner->GetCharacterMovement() : nullptr;
+	if (S && Move && Move->IsFalling())
+	{
+		Move->Velocity.X = S->Velocity.X;
+		Move->Velocity.Y = S->Velocity.Y;
+	}
 }
 
 void UANS_LeapToAim::NotifyEnd(USkeletalMeshComponent* MeshComp, UAnimSequenceBase* Animation, const FAnimNotifyEventReference& EventReference)
 {
 	Super::NotifyEnd(MeshComp, Animation, EventReference);
 	ACharacter* Owner = MeshComp ? Cast<ACharacter>(MeshComp->GetOwner()) : nullptr;
-	if (FLeapState* S = States.Find(MeshComp); S && Owner)
+	if (const FLeapState* S = States.Find(MeshComp); S && Owner && Owner->GetCharacterMovement())
 	{
-		Owner->SetActorLocation(S->Target, true);
+		Owner->GetCharacterMovement()->GravityScale = S->SavedGravityScale;
 	}
 	States.Remove(MeshComp);
 	if (!Owner) return;
-	if (UCharacterMovementComponent* Move = Owner->GetCharacterMovement())
-	{
-		Move->SetMovementMode(MOVE_Falling); // 交给移动组件落地
-	}
 	if (ACombatCharacter* CC = Cast<ACombatCharacter>(Owner); CC && CC->CharacterDataComp)
 	{
 		CC->CharacterDataComp->ActionTags.RemoveTag(FCombatTags::State_Invulnerable);
