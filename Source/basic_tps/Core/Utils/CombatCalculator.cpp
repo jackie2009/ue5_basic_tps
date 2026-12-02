@@ -16,6 +16,7 @@
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 #include "basic_tps/Core/Effect/BuffLogicBase.h"
 #include "basic_tps/Core/Effect/SkillLogicBase.h"
+#include "basic_tps/Core/NotifyState/CombatGameplayTags.h"
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 #include "basic_tps/Core/Targeting/CombatTargetRegistry.h"
 #include "basic_tps/Core/Targeting/CombatTargetableComponent.h"
@@ -237,6 +238,12 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
     Result.Attacker=Attacker;
     Result.Victim=Defencer;
     Result.SkillVo=&SkillVo;
+    // 无敌（跳斩滞空等）：这一下完全落空，不扣血、不判定元素、不产怒气
+    if (Defencer && Defencer->CharacterDataComp && Defencer->CharacterDataComp->ActionTags.HasTag(FCombatTags::State_Invulnerable))
+    {
+        Result.bIsMiss = true;
+        return Result;
+    }
     // 阶段 0 技能合法性检查 不是伤害类技能不走伤害流水线
     int32 SkillEffectType = SkillVo.EffectType;
     bool bIsHarmSkill = SkillEffectType > 0;

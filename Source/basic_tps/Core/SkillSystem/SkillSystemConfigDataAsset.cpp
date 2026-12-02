@@ -26,6 +26,15 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 		}
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
+			E.SkillID = 100011; // 旋风斩
+			E.DisplayNameOverride = FText::FromString(TEXT("旋风斩"));
+			E.DescriptionOverride = FText::FromString(TEXT("按住持续旋转，每 0.5 秒对身边敌人造成 60% 武器伤害（带武器元素），每下消耗 8 体力，打中获得 0.1 怒气；松开或体力进入无力区时收招。旋转时不能闪避。"));
+			E.PointCost = 2;
+			E.Tier = 2;
+			E.bUnlockedByDefault = false;
+		}
+		{
+			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
 			E.SkillID = 200008; // 火球
 			E.DisplayNameOverride = FText::FromString(TEXT("火球术"));
 			E.DescriptionOverride = FText::FromString(TEXT("朝前方释放一枚炽烈火球，对命中目标造成火焰伤害并有机会触发灼烧。"));
@@ -61,9 +70,9 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 		}
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
-			E.SkillID = 200004; // 突进技能
-			E.DisplayNameOverride = FText::FromString(TEXT("疾风突进"));
-			E.DescriptionOverride = FText::FromString(TEXT("高速突进至敌人身侧，快速拉近战距并衔接连击。"));
+			E.SkillID = 100010; // 跳斩（替换原疾风突进 200004）
+			E.DisplayNameOverride = FText::FromString(TEXT("跳斩"));
+			E.DescriptionOverride = FText::FromString(TEXT("跳向准星落点（最远 10 米，也可以跳向空地撤离），滞空时不受伤害，落地对周围敌人造成 200% 武器伤害，打中获得 0.5 怒气。只耗体力。"));
 			E.PointCost = 2;
 			E.Tier = 2;
 			E.bUnlockedByDefault = false;
