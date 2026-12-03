@@ -32,7 +32,17 @@ ACombatCharacter::ACombatCharacter()
 void ACombatCharacter::BeginPlay()
 {
 	Super::BeginPlay();
- 
+
+	// 角色及身上的胶囊体、网格、武器等所有碰撞体均忽略相机避让，仅静态场景遮挡相机
+	TArray<UPrimitiveComponent*> PrimComps;
+	GetComponents<UPrimitiveComponent>(PrimComps);
+	for (UPrimitiveComponent* Prim : PrimComps)
+	{
+		if (IsValid(Prim))
+		{
+			Prim->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+		}
+	}
 }
 
 void ACombatCharacter::PreInitializeComponents()
@@ -78,10 +88,11 @@ void ACombatCharacter::ExecutePhysicsDisabled()
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GetCapsuleComponent()->SetCollisionResponseToAllChannels(ECR_Ignore);
 
-	// 2. 如果开启了 Ragdoll（布娃娃），Mesh 需要保留物理但关闭对 Pawn 的阻挡
+	// 2. 如果开启了 Ragdoll（布娃娃），Mesh 需要保留物理但关闭对 Pawn 和相机的阻挡
 	GetMesh()->SetCollisionProfileName(TEXT("Ragdoll"));
-	// 确保尸体不会被玩家踢飞或挡住玩家
+	// 确保尸体不会被玩家踢飞或挡住玩家/相机
 	GetMesh()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	GetMesh()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 
 	// 3. 停止移动组件逻辑
 	GetCharacterMovement()->StopMovementImmediately();

@@ -39,6 +39,17 @@ void AMagicEffect::PostInitializeComponents()
 	 
 		}
 	
+	// 技能特效与弹道的所有碰撞体均忽略相机避让
+	TArray<UPrimitiveComponent*> AllPrims;
+	GetComponents<UPrimitiveComponent>(AllPrims);
+	for (UPrimitiveComponent* Prim : AllPrims)
+	{
+		if (IsValid(Prim))
+		{
+			Prim->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+		}
+	}
+
 	MainCollision=nullptr;
 	// 获取所有带 Tag 的组件（通常我们只需要第一个）
 	TArray<UActorComponent*> Components = GetComponentsByTag(UPrimitiveComponent::StaticClass(), FName("MainCollision"));

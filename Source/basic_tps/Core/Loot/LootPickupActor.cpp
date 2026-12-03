@@ -135,6 +135,16 @@ UClass* ALootPickupActor::ResolvePickupClass(UClass* Override)
 void ALootPickupActor::BeginPlay()
 {
 	Super::BeginPlay();
+	// 掉落物所有碰撞体均忽略相机避让
+	TArray<UPrimitiveComponent*> PrimComps;
+	GetComponents<UPrimitiveComponent>(PrimComps);
+	for (UPrimitiveComponent* Prim : PrimComps)
+	{
+		if (IsValid(Prim))
+		{
+			Prim->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+		}
+	}
 	if (ULootWorldSubsystem* Sub = ULootWorldSubsystem::Get(this))
 	{
 		Sub->RegisterPickup(this);
