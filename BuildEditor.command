@@ -2,7 +2,7 @@
 # 正式编译 basic_tps 编辑器目标（先关闭 UE 编辑器再运行）
 set -o pipefail
 
-UE="/Volumes/SSD_UE_Game/soft/EpicGames/UE_5.8"
+UE="/Volumes/SSD_UE_Game/soft/EpicGames/UE_5.9"
 PROJ="/Volumes/SSD_UE_Game/projects/ue5_basic_tps/basic_tps.uproject"
 LOG="$(dirname "$PROJ")/Saved/BuildEditor.log"
 
