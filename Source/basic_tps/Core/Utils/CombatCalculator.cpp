@@ -288,23 +288,17 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
     // 输出：DamageValue / FinalDamage
     EvaluateCoreFormula(Result);
  
-    // 阶段 IV：伤害结果修正 (暴击、体力区、中毒、格挡；之后是技能/Buff 的增伤、减伤、护盾抵扣)
+    // 阶段 IV：伤害公式与攻击方修正。受击方 Buff 在统一扣血入口处理。
     AdjustFinalDamage(Result); 
     // 设置   具体逻辑蓝图 伤害结果修正
     if (Result.Attacker&&EffectContext.SkillLogic!=nullptr)
     {
         EffectContext.SkillLogic->AdjustFinalDamage_Ref(Result);
     }
-    if (IsValid(Result.Attacker) && IsValid(Result.Attacker->BuffComp))
+    if (IsValid(Result.Attacker) && Result.Attacker != Result.Victim && IsValid(Result.Attacker->BuffComp))
     {
         Result.Attacker->BuffComp->AdjustFinalDamage(Result);
     }
-    if (IsValid(Result.Victim) && IsValid(Result.Victim->BuffComp))
-    {
-        Result.Victim->BuffComp->AdjustFinalDamage(Result);
-    }
-
-    Result.Calc.DamageBeforeCommit = Result.FinalDamage;
 
     // 阶段 V：伤害应用与分流 (Damage Application)
     // 执行：实际扣除 HP；扣血后 FinalDamage 被截到目标剩余血量，等于真实伤害
@@ -572,7 +566,6 @@ int32 UCombatCalculator::ApplyExtraDamage(ACombatCharacter* Attacker, ACombatCha
     Extra.Calc.ExtraDamageElement = Element;
     Extra.Calc.DamageValue = Damage;
     Extra.Damage = Extra.FinalDamage = FMath::Max(1, FMath::RoundToInt32(Damage));
-    Extra.Calc.DamageBeforeCommit = Extra.FinalDamage;
     CommitActualDamage(Extra);
 
     // 附加伤害打死目标也算击杀（击杀回血），但不回命中血、不产怒气、不再触发状态

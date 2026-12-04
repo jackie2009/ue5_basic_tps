@@ -88,6 +88,10 @@ void AHeroCharacter::GetCharacterStatSections(TArray<FCharacterStatSection>& Out
 				FString Name = Buff->GetClass()->GetName();
 				Name.RemoveFromStart(TEXT("BP_BFLG_"));
 				Name.RemoveFromEnd(TEXT("_C"));
+				if (Buff->bModifyDamageProcess && Buff->Value > 0)
+				{
+					Name += FString::Printf(TEXT("（%d）"), Buff->Value);
+				}
 				BuffText += Name + TEXT(" ");
 			}
 		}

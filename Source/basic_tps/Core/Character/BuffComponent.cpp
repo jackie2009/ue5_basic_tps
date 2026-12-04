@@ -404,12 +404,13 @@ void UBuffComponent::BroadcastOnTakeDamage( FCombatResult& Result)
 void UBuffComponent::ProcessDamageHooks(FCombatResult& InResult,
     FCombatResult (UBuffLogicBase::*Hook)(const FCombatResult&))
 {
-    // A shield may remove itself or another buff. New buffs participate next phase.
+    // Buff 回调可以移除自身或其他 Buff；新加的 Buff 从下一阶段起生效。
+    const double CurrentTime = GetWorld()->GetTimeSeconds();
     const TArray<TObjectPtr<UBuffLogicBase>> Snapshot = BuffList;
     for (int32 Index = Snapshot.Num() - 1; Index >= 0; --Index)
     {
         UBuffLogicBase* Buff = Snapshot[Index];
-        if (IsValid(Buff) && BuffList.Contains(Buff) && Buff->bModifyDamageProcess)
+        if (IsValid(Buff) && BuffList.Contains(Buff) && Buff->bModifyDamageProcess && CurrentTime < Buff->DieTime)
         {
             InResult = (Buff->*Hook)(InResult);
         }

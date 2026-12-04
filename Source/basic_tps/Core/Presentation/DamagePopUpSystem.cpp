@@ -15,6 +15,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Styling/CoreStyle.h"
 #include "TextureResource.h"
 #include "basic_tps/Core/Character/CombatCharacter.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
@@ -97,7 +98,7 @@ TSharedRef<SWidget> UDamagePopUpWidget::RebuildWidget()
 void UDamagePopUpWidget::InitPopUp(const FVector& InWorldAnchor, int32 InAmount, EDamagePopUpStyle InStyle, UFont* InFont, UTexture2D* InCritGlowTex)
 {
 	WorldAnchor = InWorldAnchor;
-	Amount = FMath::Max(1, InAmount);
+	Amount = FMath::Max(0, InAmount);
 	Style = InStyle;
 	CachedFont = InFont;
 	CachedCritGlowTex = InCritGlowTex;
@@ -202,20 +203,17 @@ void UDamagePopUpWidget::ApplyStyleVisuals()
 	const FString DisplayStr = (Style == EDamagePopUpStyle::PlayerHurt)
 		? FString::Printf(TEXT("-%d"), Amount)
 		: FString::FromInt(Amount);
-	DamageText->SetText(FText::FromString(DisplayStr));
+	DamageText->SetText(Amount == 0
+		? NSLOCTEXT("CombatDamagePopUp", "Absorbed", "吸收")
+		: FText::FromString(DisplayStr));
 
-	FSlateFontInfo FontInfo = DamageText->GetFont();
-	if (CachedFont)
+	FSlateFontInfo FontInfo = FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), FMath::RoundToInt(BaseFontSize * GlobalScale));
+	if (CachedFont && Amount > 0)
 	{
 		FontInfo.FontObject = CachedFont;
 		FontInfo.TypefaceFontName = bIsCrit ? FName(TEXT("Black")) : FName(TEXT("Bold"));
 	}
-	else
-	{
-		FontInfo.TypefaceFontName = FName(TEXT("Bold"));
-	}
-	FontInfo.Size = FMath::RoundToInt(BaseFontSize * GlobalScale);
-	FontInfo.LetterSpacing = bIsCrit ? 55 : 30;
+	FontInfo.LetterSpacing = Amount == 0 ? 0 : (bIsCrit ? 55 : 30);
 
 	FFontOutlineSettings Outline;
 	Outline.bSeparateFillAlpha = false;
@@ -609,7 +607,8 @@ int32 UDamagePopUpSubsystem::GetZOrderForStyle(EDamagePopUpStyle Style)
 
 void UDamagePopUpSubsystem::SpawnFromCombatResult(ACombatCharacter* Victim, const FCombatResult& Result, const FVector& HitLocation)
 {
-	if (!IsValid(Victim) || Result.FinalDamage <= 0)
+	const bool bFullyAbsorbed = Result.FinalDamage == 0 && Result.Calc.DamageBeforeCommit > 0;
+	if (!IsValid(Victim) || (Result.FinalDamage <= 0 && !bFullyAbsorbed))
 	{
 		return;
 	}
@@ -637,6 +636,18 @@ void UDamagePopUpSubsystem::SpawnFromCombatResult(ACombatCharacter* Victim, cons
 	Anchor.Y += FMath::FRandRange(-ScatterRadius, ScatterRadius);
 	Anchor.Z += ExtraLiftZ + FMath::FRandRange(-6.0f, 10.0f);
 
+	if (bFullyAbsorbed)
+	{
+		UWorld* World = Victim->GetWorld();
+		if (World && World->IsGameWorld() && UDamagePopUpSettings::Get()->bEnableDamageNumbers)
+		{
+			if (UDamagePopUpSubsystem* Subsystem = World->GetSubsystem<UDamagePopUpSubsystem>())
+			{
+				Subsystem->SpawnInternal(Anchor, 0, Style);
+			}
+		}
+		return;
+	}
 	SpawnDamagePopUp(Victim, Anchor, Result.FinalDamage, Style);
 }
 

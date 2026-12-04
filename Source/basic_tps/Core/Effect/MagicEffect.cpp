@@ -2,7 +2,6 @@
 
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
-#include "Particles/ParticleSystemComponent.h"
 #include "Kismet/GameplayStatics.h"
 
 #include "basic_tps/Core/Character/CombatCharacter.h"

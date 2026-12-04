@@ -68,6 +68,14 @@ void UCombatComponent::HandleHurt( FCombatResult& Result)
 	{
 		UE_LOG(LogTemp, Verbose, TEXT("[Combat] Block on %s"), *character->GetName());
 	}
+	const int32 DamageBeforeVictimBuffs = Result.FinalDamage;
+	if (IsValid(character->BuffComp))
+	{
+		character->BuffComp->AdjustFinalDamage(Result);
+	}
+	Result.Calc.DamageBeforeCommit = Result.FinalDamage;
+	const int32 CurrentHP = character->CharacterDataComp->GetCurrentHP();
+	Result.bIsDeathBlow = Result.bIsDeathBlow && Result.FinalDamage >= CurrentHP;
 	if (Result.bIsDeathBlow)
 	{
 		UE_LOG(LogTemp, Verbose, TEXT("[Combat] DeathBlow on %s"), *character->GetName());
@@ -76,14 +84,23 @@ void UCombatComponent::HandleHurt( FCombatResult& Result)
 	{
 		UE_LOG(LogTemp, Verbose, TEXT("[Combat] Critical on %s"), *character->GetName());
 	}
-	if (Result.FinalDamage>0)
+	const bool bFullyAbsorbed = DamageBeforeVictimBuffs > 0 && Result.FinalDamage == 0;
+	if (Result.FinalDamage > 0 || bFullyAbsorbed)
 	{
-		Result.FinalDamage=FMath::Min(Result.FinalDamage,character->CharacterDataComp->GetCurrentHP());
-	   // 附加伤害（闪电连锁等）和 Buff 周期作用里的伤害（灼烧每跳）不播受击动作，不打断
-	   const bool bHitReact = !Result.Calc.bIsExtraDamage && NoHitReactDepth == 0;
-	   // 统一弹出写实中世纪伤害飘字（区分暴击、三元素、灼烧 DoT、连锁、玩家受击、格挡）
-	   UDamagePopUpSubsystem::SpawnFromCombatResult(character, Result);
-	   character->SelfOnHurt(Result.FinalDamage, FVector::Zero(), bHitReact);
+		Result.FinalDamage = FMath::Min(Result.FinalDamage, CurrentHP);
+		// 附加伤害与 Buff 周期伤害不打断，全部吸收时也沿用原来的受击规则。
+		const bool bHitReact = !Result.Calc.bIsExtraDamage && NoHitReactDepth == 0;
+		if (bFullyAbsorbed)
+		{
+			FCombatResult FeedbackResult = Result;
+			FeedbackResult.Calc.DamageBeforeCommit = DamageBeforeVictimBuffs;
+			UDamagePopUpSubsystem::SpawnFromCombatResult(character, FeedbackResult);
+		}
+		else
+		{
+			UDamagePopUpSubsystem::SpawnFromCombatResult(character, Result);
+		}
+		character->SelfOnHurt(Result.FinalDamage, FVector::Zero(), bHitReact);
 	}
 	// 通知蓝图显示伤害数字、播受击动画
 	
