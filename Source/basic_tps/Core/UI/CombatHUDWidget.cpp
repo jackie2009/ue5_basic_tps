@@ -21,8 +21,10 @@
 #include "UObject/UnrealType.h"
 
 #include "basic_tps/Core/Character/CombatCharacter.h"
+#include "basic_tps/Core/Character/SkillComponent.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
+#include "basic_tps/Core/ItemSystem/UI/Subsystem/ItemSystemUISettings.h"
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 #include "basic_tps/Core/SkillSystem/SkillSystemConfigDataAsset.h"
 #include "basic_tps/Core/SkillSystem/SkillSystemSettings.h"
@@ -52,9 +54,9 @@ namespace CombatHUDLayout
 	constexpr float HintsWideKeyW = 66.0f;
 	constexpr float HintsKeyH = 32.0f;
 
-	// 底部总容器：对齐 957px 体力框
+	// 底部总容器：对齐 957px 体力框 + 体力说明行 + 底部技能名一行
 	constexpr float BottomClusterW = 957.0f;
-	constexpr float BottomClusterH = 148.0f;
+	constexpr float BottomClusterH = 205.0f;
 
 	// 玩家血条（Player_Health_Frame: 539x63，Fill 像素区域: x=60..499, y=28..43）
 	constexpr float PlayerHealthFrameX = 50.0f;
@@ -80,8 +82,12 @@ namespace CombatHUDLayout
 	constexpr float RageMiniBarH = 4.0f;
 	constexpr float RageFlamePadX = 3.0f;
 
+	// 体力条上方状态说明（位于血条下方，左对齐体力条槽左缘）
+	constexpr float StaminaStatusX = 49.0f;
+	constexpr float StaminaStatusY = 66.0f;
+
 	// 体力条（Player_Stamina_Frame: 957x79，Fill 像素区域: x=49..905, y=13..29）
-	constexpr float StaminaFrameY = 69.0f;
+	constexpr float StaminaFrameY = 90.0f;
 	constexpr float StaminaFrameW = 957.0f;
 	constexpr float StaminaFrameH = 79.0f;
 	constexpr float StaminaTroughX = 49.0f;
@@ -93,6 +99,7 @@ namespace CombatHUDLayout
 	constexpr float StaminaFillW = 856.0f;
 	constexpr float StaminaFillH = 15.0f;
 	constexpr float StaminaDividerW = 2.0f;
+	constexpr float SkillStripY = 169.0f;
 }
 
 UCombatHUDWidget::UCombatHUDWidget(const FObjectInitializer& ObjectInitializer)
@@ -126,9 +133,10 @@ UCombatHUDWidget::UCombatHUDWidget(const FObjectInitializer& ObjectInitializer)
 	StaminaNormalTexture       = LoadTex(TEXT("/Game/UI/HUD/Stamina_Normal.Stamina_Normal"));
 	StaminaVigorousTexture     = LoadTex(TEXT("/Game/UI/HUD/Stamina_Vigorous.Stamina_Vigorous"));
 
-	EnemyNameFont = FCoreStyle::GetDefaultFontStyle("Regular", 22);
-	HintKeyFont   = FCoreStyle::GetDefaultFontStyle("Bold", 14);
-	HintLabelFont = FCoreStyle::GetDefaultFontStyle("Regular", 18);
+	EnemyNameFont     = FCoreStyle::GetDefaultFontStyle("Regular", 22);
+	HintKeyFont       = FCoreStyle::GetDefaultFontStyle("Bold", 14);
+	HintLabelFont     = FCoreStyle::GetDefaultFontStyle("Regular", 18);
+	StaminaStatusFont = FCoreStyle::GetDefaultFontStyle("Regular", 15);
 }
 
 TSharedRef<SWidget> UCombatHUDWidget::RebuildWidget()
@@ -200,6 +208,8 @@ void UCombatHUDWidget::EnsureHudLayoutBuilt()
 	HintSkillSlotKeyTexts.Reset();
 	HintSkillSlotLabelTexts.Reset();
 	HintSkillSlotRows.Reset();
+	StaminaStatusText = nullptr;
+	SkillStripBox = nullptr;
 	ControlHintRows.Reset();
 	for (int32 i = 0; i < HeroStaminaDefaults::ZoneCount; ++i)
 	{
@@ -445,43 +455,23 @@ void UCombatHUDWidget::BuildControlHintsSection(UCanvasPanel* Root)
 		return ActionText;
 	};
 
-	// 技能槽位提示行按 DA_SkillSystemConfig 的 SlotCatalogs 数组动态生成，不硬编码按键名
 	const USkillSystemSettings* SkillSettings = GetDefault<USkillSystemSettings>();
-	const USkillSystemConfigDataAsset* SkillConfig = (SkillSettings && !SkillSettings->SkillConfigAsset.IsNull())
-		? SkillSettings->SkillConfigAsset.LoadSynchronous() : nullptr;
-	const int32 SlotCount = (SkillConfig && SkillConfig->GetSlotCount() > 0) ? SkillConfig->GetSlotCount() : 4;
-
-	for (int32 SlotIdx = 0; SlotIdx < SlotCount; ++SlotIdx)
-	{
-		FText KeyCap = FText::FromString(FString::Printf(TEXT("槽%d"), SlotIdx + 1));
-		if (const FSkillSlotCatalog* Catalog = SkillConfig ? SkillConfig->FindSlotCatalog(SlotIdx) : nullptr)
-		{
-			if (!Catalog->KeyCapLabel.IsEmpty())
-			{
-				KeyCap = Catalog->KeyCapLabel;
-			}
-		}
-		const float CapWidth = (KeyCap.ToString().Len() > 1) ? CombatHUDLayout::HintsWideKeyW : CombatHUDLayout::HintsSmallKeyW;
-		UTextBlock* KeyTextPtr = nullptr;
-		UHorizontalBox* RowPtr = nullptr;
-		UTextBlock* LabelPtr = AddHintRow(
-			FName(*FString::Printf(TEXT("SkillSlot_%d"), SlotIdx)),
-			KeyCap, CapWidth, FText::FromString(TEXT("未配置")), &KeyTextPtr, &RowPtr);
-		HintSkillSlotKeyTexts.Add(KeyTextPtr);
-		HintSkillSlotLabelTexts.Add(LabelPtr);
-		HintSkillSlotRows.Add(RowPtr);
-	}
-
 	const FText ToggleSkillKey = SkillSettings ? SkillSettings->ToggleKey.GetDisplayName(false) : FText::FromString(TEXT("K"));
+	const UItemSystemUISettings* ItemUISettings = GetDefault<UItemSystemUISettings>();
+	const FText ToggleInventoryKey = ItemUISettings ? ItemUISettings->ToggleKey.GetDisplayName(false) : FText::FromString(TEXT("I"));
+	const float InventoryKeyW = (ToggleInventoryKey.ToString().Len() > 1) ? CombatHUDLayout::HintsWideKeyW : CombatHUDLayout::HintsSmallKeyW;
 	UHorizontalBox* DodgeRowPtr = nullptr;
 	UHorizontalBox* JumpRowPtr = nullptr;
 	UHorizontalBox* SkillMenuRowPtr = nullptr;
+	UHorizontalBox* InventoryRowPtr = nullptr;
 	HintDodgeLabelText     = AddHintRow(TEXT("Dodge"),     FText::FromString(TEXT("Shift")), CombatHUDLayout::HintsWideKeyW,  DodgeHintText, nullptr, &DodgeRowPtr);
 	HintJumpLabelText      = AddHintRow(TEXT("Jump"),      JumpKeyText,                      CombatHUDLayout::HintsWideKeyW,  JumpHintText, nullptr, &JumpRowPtr);
 	HintSkillMenuLabelText = AddHintRow(TEXT("SkillMenu"), ToggleSkillKey,                   CombatHUDLayout::HintsSmallKeyW, FText::FromString(TEXT("技能")), nullptr, &SkillMenuRowPtr);
+	HintInventoryLabelText = AddHintRow(TEXT("Inventory"), ToggleInventoryKey,               InventoryKeyW,                   FText::FromString(TEXT("装备")), nullptr, &InventoryRowPtr);
 	HintDodgeRow = DodgeRowPtr;
 	HintJumpRow = JumpRowPtr;
 	HintSkillMenuRow = SkillMenuRowPtr;
+	HintInventoryRow = InventoryRowPtr;
 }
 
 void UCombatHUDWidget::BuildPlayerStatusSection(UCanvasPanel* Root)
@@ -491,7 +481,7 @@ void UCombatHUDWidget::BuildPlayerStatusSection(UCanvasPanel* Root)
 	{
 		ChildSlot->SetAnchors(FAnchors(0.5f, 1.0f, 0.5f, 1.0f));
 		ChildSlot->SetAlignment(FVector2D(0.5f, 1.0f));
-		ChildSlot->SetPosition(FVector2D(0.0f, -24.0f));
+		ChildSlot->SetPosition(FVector2D(0.0f, -12.0f));
 		ChildSlot->SetSize(FVector2D(CombatHUDLayout::BottomClusterW, CombatHUDLayout::BottomClusterH));
 	}
 	PlayerStatusContainer->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
@@ -556,12 +546,66 @@ void UCombatHUDWidget::BuildPlayerStatusSection(UCanvasPanel* Root)
 	}
 	RebuildRageFlameWidgets(5);
 
+	// 3.5 体力条上方、生命下方：当前体力状态说明（左对齐体力条左边）
+	StaminaStatusText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("HUD_StaminaStatusText"));
+	StaminaStatusText->SetFont(StaminaStatusFont);
+	StaminaStatusText->SetColorAndOpacity(FSlateColor(FLinearColor(0.92f, 0.90f, 0.82f, 1.0f)));
+	StaminaStatusText->SetShadowOffset(FVector2D(1.5f, 1.5f));
+	StaminaStatusText->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.9f));
+	StaminaStatusText->SetJustification(ETextJustify::Left);
+	StaminaStatusText->SetText(FText::FromString(TEXT("正常")));
+	StaminaStatusText->SetVisibility(ESlateVisibility::HitTestInvisible);
+	if (UCanvasPanelSlot* StatusSlot = PlayerStatusContainer->AddChildToCanvas(StaminaStatusText))
+	{
+		StatusSlot->SetAnchors(FAnchors(0.0f, 0.0f, 0.0f, 0.0f));
+		StatusSlot->SetAlignment(FVector2D(0.0f, 0.0f));
+		StatusSlot->SetPosition(FVector2D(CombatHUDLayout::StaminaStatusX, CombatHUDLayout::StaminaStatusY));
+		StatusSlot->SetAutoSize(true);
+		StatusSlot->SetZOrder(10);
+	}
+
 	// 4. 底部四段动态比例体力条（957x79）
 	StaminaBarContainer = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HUD_StaminaBarContainer"));
 	if (UCanvasPanelSlot* ChildSlot = PlayerStatusContainer->AddChildToCanvas(StaminaBarContainer))
 	{
 		ChildSlot->SetPosition(FVector2D(0.0f, CombatHUDLayout::StaminaFrameY));
 		ChildSlot->SetSize(FVector2D(CombatHUDLayout::StaminaFrameW, CombatHUDLayout::StaminaFrameH));
+	}
+
+	// 5. 体力条下方：技能名一行居中显示，不显示快捷键
+	const USkillSystemSettings* SkillSettings = GetDefault<USkillSystemSettings>();
+	const USkillSystemConfigDataAsset* SkillConfig = (SkillSettings && !SkillSettings->SkillConfigAsset.IsNull())
+		? SkillSettings->SkillConfigAsset.LoadSynchronous() : nullptr;
+	const int32 SlotCount = (SkillConfig && SkillConfig->GetSlotCount() > 0) ? SkillConfig->GetSlotCount() : 4;
+
+	SkillStripBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HUD_SkillStrip"));
+	SkillStripBox->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	if (UCanvasPanelSlot* StripSlot = PlayerStatusContainer->AddChildToCanvas(SkillStripBox))
+	{
+		StripSlot->SetAnchors(FAnchors(0.5f, 0.0f, 0.5f, 0.0f));
+		StripSlot->SetAlignment(FVector2D(0.5f, 0.0f));
+		StripSlot->SetPosition(FVector2D(0.0f, CombatHUDLayout::SkillStripY));
+		StripSlot->SetAutoSize(true);
+		StripSlot->SetZOrder(10);
+	}
+	for (int32 SlotIdx = 0; SlotIdx < SlotCount; ++SlotIdx)
+	{
+		UTextBlock* LabelPtr = WidgetTree->ConstructWidget<UTextBlock>(
+			UTextBlock::StaticClass(), *FString::Printf(TEXT("HUD_SkillStripLabel_%d"), SlotIdx));
+		LabelPtr->SetFont(HintLabelFont);
+		LabelPtr->SetColorAndOpacity(FSlateColor(FLinearColor(0.76f, 0.76f, 0.74f, 1.0f)));
+		LabelPtr->SetShadowOffset(FVector2D(1.5f, 1.5f));
+		LabelPtr->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.9f));
+		LabelPtr->SetText(FText::GetEmpty());
+		LabelPtr->SetVisibility(ESlateVisibility::Collapsed);
+		if (UHorizontalBoxSlot* LabelSlot = SkillStripBox->AddChildToHorizontalBox(LabelPtr))
+		{
+			LabelSlot->SetPadding(FMargin(16.0f, 0.0f));
+			LabelSlot->SetVerticalAlignment(VAlign_Center);
+		}
+		HintSkillSlotKeyTexts.Add(nullptr);
+		HintSkillSlotLabelTexts.Add(LabelPtr);
+		HintSkillSlotRows.Add(nullptr);
 	}
 
 	StaminaFrameImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("HUD_StaminaFrame"));
@@ -1104,6 +1148,7 @@ void UCombatHUDWidget::ApplyDesignTimePreview()
 		if (IsValid(HintSkillSlotLabelTexts[SlotIdx]))
 		{
 			HintSkillSlotLabelTexts[SlotIdx]->SetText(FText::FromString(FString::Printf(TEXT("技能槽 %d"), SlotIdx + 1)));
+			HintSkillSlotLabelTexts[SlotIdx]->SetVisibility(ESlateVisibility::HitTestInvisible);
 		}
 	}
 	if (IsValid(HintDodgeLabelText))
@@ -1131,6 +1176,15 @@ void UCombatHUDWidget::ApplyDesignTimePreview()
 		{
 			Bar->SetPercent(1.0f);
 		}
+	}
+	if (IsValid(StaminaStatusText))
+	{
+		const AHeroCharacter* DefaultHero = GetDefault<AHeroCharacter>();
+		const int32 VigorousBonusPct = DefaultHero
+			? FMath::RoundToInt(FMath::Max(0.0f, DefaultHero->VigorousAttackDamageMultiplier - 1.0f) * 100.0f)
+			: 15;
+		StaminaStatusText->SetText(FText::FromString(FString::Printf(TEXT("活力:攻击收益有额外加成%d%%"), VigorousBonusPct)));
+		StaminaStatusText->SetColorAndOpacity(FSlateColor(FLinearColor(0.32f, 0.96f, 0.48f, 1.0f)));
 	}
 }
 
@@ -1166,23 +1220,53 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 		}
 	}
 
-	// 4. 右上角动态槽位提示（按 Hero->EquippedSkillSlots 数组下标动态刷新，与具体快捷键解耦）
-	const bool bExhausted = (InHero->GetCurrentStaminaZone() == EStaminaZone::Exhausted);
-	const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(InHero);
+	// 3.5 体力条上方状态说明（实时读取英雄当前体力区与真实伤害倍率参数）
+	const EStaminaZone CurrentStaminaZone = InHero->GetCurrentStaminaZone();
+	if (IsValid(StaminaStatusText))
+	{
+		switch (CurrentStaminaZone)
+		{
+		case EStaminaZone::Exhausted:
+			StaminaStatusText->SetText(FText::FromString(TEXT("无力:大量行为不可执行")));
+			StaminaStatusText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.36f, 0.32f, 1.0f)));
+			break;
+		case EStaminaZone::Fatigued:
+		{
+			const float FatiguedMult = InHero->GetAttackDamageMultiplierForZone(EStaminaZone::Fatigued);
+			const int32 ReducePct = FMath::RoundToInt(FMath::Max(0.0f, 1.0f - FatiguedMult) * 100.0f);
+			StaminaStatusText->SetText(FText::FromString(FString::Printf(TEXT("疲劳:攻击输出会减弱%d%%"), ReducePct)));
+			StaminaStatusText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.72f, 0.25f, 1.0f)));
+			break;
+		}
+		case EStaminaZone::Vigorous:
+		{
+			const float VigorousMult = InHero->GetAttackDamageMultiplierForZone(EStaminaZone::Vigorous);
+			const int32 BonusPct = FMath::RoundToInt(FMath::Max(0.0f, VigorousMult - 1.0f) * 100.0f);
+			StaminaStatusText->SetText(FText::FromString(FString::Printf(TEXT("活力:攻击收益有额外加成%d%%"), BonusPct)));
+			StaminaStatusText->SetColorAndOpacity(FSlateColor(FLinearColor(0.32f, 0.96f, 0.48f, 1.0f)));
+			break;
+		}
+		case EStaminaZone::Normal:
+		default:
+			StaminaStatusText->SetText(FText::FromString(TEXT("正常")));
+			StaminaStatusText->SetColorAndOpacity(FSlateColor(FLinearColor(0.92f, 0.90f, 0.82f, 1.0f)));
+			break;
+		}
+	}
+
+	// 4. 底部技能名条与右上角动态提示（按 Hero->EquippedSkillSlots 数组下标动态刷新，与具体快捷键解耦）
+	const bool bExhausted = (CurrentStaminaZone == EStaminaZone::Exhausted);
 
 	for (int32 SlotIdx = 0; SlotIdx < HintSkillSlotLabelTexts.Num(); ++SlotIdx)
 	{
-		if (SkillSub && HintSkillSlotKeyTexts.IsValidIndex(SlotIdx) && IsValid(HintSkillSlotKeyTexts[SlotIdx]))
-		{
-			HintSkillSlotKeyTexts[SlotIdx]->SetText(SkillSub->GetSlotKeyCapLabel(SlotIdx));
-		}
 		const int32 EquippedID = InHero->GetEquippedSkillID(SlotIdx);
 		if (IsValid(HintSkillSlotLabelTexts[SlotIdx]))
 		{
 			const FString Name = InHero->GetEquippedSkillDisplayName(SlotIdx);
-			HintSkillSlotLabelTexts[SlotIdx]->SetText(FText::FromString(Name.IsEmpty() ? TEXT("未配置") : Name));
+			HintSkillSlotLabelTexts[SlotIdx]->SetText(FText::FromString(Name.IsEmpty() ? TEXT("") : Name));
+			HintSkillSlotLabelTexts[SlotIdx]->SetVisibility((EquippedID > 0 && !Name.IsEmpty()) ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 		}
-		if (HintSkillSlotRows.IsValidIndex(SlotIdx) && IsValid(HintSkillSlotRows[SlotIdx]))
+		if (IsValid(HintSkillSlotLabelTexts[SlotIdx]))
 		{
 			bool bRequiresStamina = true;
 			if (EquippedID > 0)
@@ -1199,8 +1283,11 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 				}
 			}
 			const bool bSlotUsable = (EquippedID > 0) && (!bRequiresStamina || !bExhausted)
-				&& InHero->HasEnoughRage(InHero->GetSkillRageCostByID(EquippedID));
-			HintSkillSlotRows[SlotIdx]->SetRenderOpacity(bSlotUsable ? 1.0f : 0.42f);
+				&& InHero->HasEnoughRage(InHero->GetSkillRageCostByID(EquippedID))
+				&& (!IsValid(InHero->SkillComp) || InHero->SkillComp->IsSkillReady(EquippedID));
+			HintSkillSlotLabelTexts[SlotIdx]->SetColorAndOpacity(FSlateColor(bSlotUsable
+				? FLinearColor(0.28f, 1.0f, 0.36f, 1.0f)
+				: FLinearColor(0.76f, 0.76f, 0.74f, 1.0f)));
 		}
 	}
 
@@ -1215,6 +1302,7 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 	if (IsValid(HintDodgeRow)) HintDodgeRow->SetRenderOpacity(!bExhausted ? 1.0f : 0.42f);
 	if (IsValid(HintJumpRow))  HintJumpRow->SetRenderOpacity(!bExhausted ? 1.0f : 0.42f);
 
+	const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(InHero);
 	const int32 AvailableSkillPts = SkillSub ? SkillSub->GetAvailableSkillPoints() : 0;
 	if (IsValid(HintSkillMenuLabelText))
 	{

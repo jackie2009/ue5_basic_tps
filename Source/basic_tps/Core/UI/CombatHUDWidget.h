@@ -92,6 +92,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Style")
 	FSlateFontInfo HintLabelFont;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Style")
+	FSlateFontInfo StaminaStatusFont;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
 	FText DodgeHintText = NSLOCTEXT("CombatHUD", "DodgeHint", "闪避");
 
@@ -209,6 +212,9 @@ private:
 	TObjectPtr<UTextBlock> HintSkillMenuLabelText = nullptr;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> HintInventoryLabelText = nullptr;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UHorizontalBox> HintDodgeRow = nullptr;
 
 	UPROPERTY(Transient)
@@ -216,6 +222,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UHorizontalBox> HintSkillMenuRow = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UHorizontalBox> HintInventoryRow = nullptr;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UHorizontalBox>> ControlHintRows;
@@ -255,6 +264,9 @@ private:
 
 	// 底部四段动态比例体力条
 	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> StaminaStatusText = nullptr;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UCanvasPanel> StaminaBarContainer = nullptr;
 
 	UPROPERTY(Transient)
@@ -277,6 +289,10 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UBorder>> StaminaZoneDividers;
+
+	// 底部体力条下方：已装备技能名称横排条
+	UPROPERTY(Transient)
+	TObjectPtr<UHorizontalBox> SkillStripBox = nullptr;
 
 	int32 LastAppliedZoneCapacities[HeroStaminaDefaults::ZoneCount] = { -1, -1, -1, -1 };
 	int32 LastAppliedMaxRage = -1;
