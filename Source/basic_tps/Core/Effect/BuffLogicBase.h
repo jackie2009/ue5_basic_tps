@@ -1,6 +1,5 @@
 #pragma once
 #include "CoreMinimal.h"
-#include "GameplayTagContainer.h"
 #include "BuffEffect_Base.h"
 #include "GameFramework/Actor.h"
 #include "basic_tps/Core/Data/CombatTypes.h"
@@ -78,10 +77,6 @@ public:
 	int32 Value;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	EBuffAddMode BuffAddMode= EBuffAddMode::Replace;
-
-	/** 该 Buff 激活期间同步到角色 ActionTags 的独立状态标签（如 State.Status.Mark / Vulnerable / Stun / Bleed） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Status", meta = (DisplayName = "附加状态标签"))
-	FGameplayTagContainer GrantedStatusTags;
 
 	/** 勾选后不在英雄属性面板的 Buff 栏显示（用于内部冷却或动作过程控制等辅助 Buff） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI", meta = (DisplayName = "隐藏于属性面板"))

@@ -59,13 +59,15 @@ public:
 	// 是否CD可用
 	UFUNCTION(BlueprintCallable, Category = "Combat")
 	bool IsSkillReady(int32 SkillID) const;
-	// 检查技能的自定义施放条件（USkillLogicBase::CanCastSkill，不消耗资源/不创建实例，供 HUD 与施法前判定复用）
+	// 技能自定义施放条件（USkillLogicBase::CanCastSkill，如神圣护盾生命 ≤ 60%），供 HUD 置灰
 	UFUNCTION(BlueprintCallable, Category = "Combat")
-	bool CanCastSkillNow(int32 SkillID, int32 CurrentWeaponType = 1, int32 SkillLevel = 1) const;
+	bool CanCastSkillNow(int32 SkillID) const;
 	UFUNCTION(BlueprintCallable, Category="Combat")
 	float GetSkillCDDetails(int32 SkillID,int32& OutCharges) const;
 private:
-	 
+	/** 武器技能返回英雄身上的逻辑实例，其余返回技能逻辑蓝图类的 CDO（UseSkill 再据此 NewObject） */
+	USkillLogicBase* FindSkillLogicTemplate(const struct FSkillBaseVo* SkillVo, int32 CurrentWeaponType) const;
+
 	UPROPERTY()
 	TMap<int32, FSkillChargeState> SkillChargeStateMap;
 };

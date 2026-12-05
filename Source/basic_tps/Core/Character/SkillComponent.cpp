@@ -96,28 +96,10 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Ski
     }
 
     // Resolve and validate the logic before committing mana or a charge.
-    if (SkillVo->skillVisualDataID.IsEmpty()) return false;
-    USkillLogicBase* SkillLogicData = nullptr;
-    if (SkillVo->skillVisualDataID.Equals(TEXT("weapon")))
+    USkillLogicBase* SkillLogicData = FindSkillLogicTemplate(SkillVo, CurrentWeaponType);
+    if (IsValid(SkillLogicData) && SkillLogicData->HasAnyFlags(RF_ClassDefaultObject))
     {
-        if (HeroAttacker)
-        {
-            if (const auto* WeaponLogic = HeroAttacker->WeaponVisualCollection.Find(CurrentWeaponType))
-            {
-                SkillLogicData = *WeaponLogic;
-            }
-        }
-    }
-    else
-    {
-        const FString FullPackagePath = TEXT("/Game/TableDataExtra/Skills") / SkillVo->skillVisualDataID;
-        const FString AssetName = FPaths::GetBaseFilename(FullPackagePath);
-        const FString AssetPath = FString::Printf(TEXT("%s.%s_C"), *FullPackagePath, *AssetName);
-        UClass* SkillClass = LoadClass<USkillLogicBase>(nullptr, *AssetPath);
-        if (SkillClass && !SkillClass->HasAnyClassFlags(CLASS_Abstract | CLASS_Deprecated | CLASS_NewerVersionExists))
-        {
-            SkillLogicData = NewObject<USkillLogicBase>(Attacker, SkillClass);
-        }
+        SkillLogicData = NewObject<USkillLogicBase>(Attacker, SkillLogicData->GetClass());
     }
     if (!IsValid(SkillLogicData)) return false;
     if (!SkillLogicData->CanCastSkill(Attacker)) return false;
@@ -194,53 +176,40 @@ bool USkillComponent::IsSkillReady(int32 SkillID) const
 	return TimePassed >= State.RechargeDuration;
 }
 
-bool USkillComponent::CanCastSkillNow(int32 SkillID, int32 CurrentWeaponType, int32 SkillLevel) const
+bool USkillComponent::CanCastSkillNow(int32 SkillID) const
 {
 	ACombatCharacter* Attacker = Cast<ACombatCharacter>(GetOwner());
 	UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::Get();
-	if (!IsValid(Attacker) || !Tables)
+	const TArray<FSkillBaseVo*>* SkillLevels = Tables ? Tables->SkillBaseMap.Find(SkillID) : nullptr;
+	if (!IsValid(Attacker) || !SkillLevels || SkillLevels->Num() == 0)
 	{
 		return false;
 	}
+	const USkillLogicBase* Logic = FindSkillLogicTemplate((*SkillLevels)[0], 1);
+	return IsValid(Logic) && Logic->CanCastSkill(Attacker);
+}
 
-	const TArray<FSkillBaseVo*>* SkillLevels = Tables->SkillBaseMap.Find(SkillID);
-	const int32 SkillLevelIndex = SkillLevel - 1;
-	if (!SkillLevels || !SkillLevels->IsValidIndex(SkillLevelIndex))
-	{
-		return false;
-	}
-	const FSkillBaseVo* SkillVo = (*SkillLevels)[SkillLevelIndex];
+USkillLogicBase* USkillComponent::FindSkillLogicTemplate(const FSkillBaseVo* SkillVo, int32 CurrentWeaponType) const
+{
 	if (!SkillVo || SkillVo->skillVisualDataID.IsEmpty())
 	{
-		return false;
+		return nullptr;
 	}
-
-	const USkillLogicBase* LogicCDO = nullptr;
 	if (SkillVo->skillVisualDataID.Equals(TEXT("weapon")))
 	{
-		if (const AHeroCharacter* HeroAttacker = Cast<AHeroCharacter>(Attacker))
-		{
-			if (const TObjectPtr<USkillLogicBase>* WeaponLogic = HeroAttacker->WeaponVisualCollection.Find(CurrentWeaponType))
-			{
-				LogicCDO = WeaponLogic->Get();
-			}
-		}
+		const AHeroCharacter* Hero = Cast<AHeroCharacter>(GetOwner());
+		const TObjectPtr<USkillLogicBase>* WeaponLogic = Hero ? Hero->WeaponVisualCollection.Find(CurrentWeaponType) : nullptr;
+		return WeaponLogic ? WeaponLogic->Get() : nullptr;
 	}
-	else
+	const FString FullPackagePath = TEXT("/Game/TableDataExtra/Skills") / SkillVo->skillVisualDataID;
+	const FString AssetName = FPaths::GetBaseFilename(FullPackagePath);
+	const FString AssetPath = FString::Printf(TEXT("%s.%s_C"), *FullPackagePath, *AssetName);
+	UClass* SkillClass = LoadClass<USkillLogicBase>(nullptr, *AssetPath);
+	if (!SkillClass || SkillClass->HasAnyClassFlags(CLASS_Abstract | CLASS_Deprecated | CLASS_NewerVersionExists))
 	{
-		const FString FullPackagePath = TEXT("/Game/TableDataExtra/Skills") / SkillVo->skillVisualDataID;
-		const FString AssetName = FPaths::GetBaseFilename(FullPackagePath);
-		const FString AssetPath = FString::Printf(TEXT("%s.%s_C"), *FullPackagePath, *AssetName);
-		if (UClass* SkillClass = LoadClass<USkillLogicBase>(nullptr, *AssetPath))
-		{
-			if (!SkillClass->HasAnyClassFlags(CLASS_Abstract | CLASS_Deprecated | CLASS_NewerVersionExists))
-			{
-				LogicCDO = Cast<USkillLogicBase>(SkillClass->GetDefaultObject());
-			}
-		}
+		return nullptr;
 	}
-
-	return IsValid(LogicCDO) && LogicCDO->CanCastSkill(Attacker);
+	return SkillClass->GetDefaultObject<USkillLogicBase>();
 }
 // 核心函数定义
 float USkillComponent::GetSkillCDDetails(int32 SkillID, int32& OutCharges) const

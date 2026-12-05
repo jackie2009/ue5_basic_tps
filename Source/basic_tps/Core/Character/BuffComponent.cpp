@@ -157,19 +157,6 @@ float UBuffComponent::GetEffectiveMoveSpeedScale() const
     return FMath::Clamp(ActionSpeed * MoveSpeedMultiplier, 0.0f, MaxActionSpeed);
 }
 
-bool UBuffComponent::HasStatusTag(FGameplayTag StatusTag) const
-{
-    if (!StatusTag.IsValid())
-    {
-        return false;
-    }
-    if (IsValid(Character) && IsValid(Character->CharacterDataComp) && Character->CharacterDataComp->ActionTags.HasTag(StatusTag))
-    {
-        return true;
-    }
-    return LastAppliedBuffStatusTags.HasTag(StatusTag);
-}
-
 // ---------------- 周期性 Tick (处理 DoT) ----------------
 
 void UBuffComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) {
@@ -309,13 +296,6 @@ void UBuffComponent::CalBuffAttributes()
     ActionSpeed = 1.0f;
     MoveSpeedMultiplier = 1.0f;
 
-    // 撤销上一轮由 Buff 附加的状态标签
-    if (!LastAppliedBuffStatusTags.IsEmpty())
-    {
-        BaseDataComp->ActionTags.RemoveTags(LastAppliedBuffStatusTags);
-        LastAppliedBuffStatusTags.Reset();
-    }
-
     // 先撤销上一轮由 Buff::ApplyAttributesModify 叠加的属性增量，确保 Buff 移除后属性完整还原、不重复叠加
     for (int32 i = 0; i < AttributeEnum::MAX; ++i)
     {
@@ -342,15 +322,7 @@ void UBuffComponent::CalBuffAttributes()
         if (IsValid(Item))
         {
             Item->ApplyAttributesModify();
-            if (!Item->GrantedStatusTags.IsEmpty())
-            {
-                LastAppliedBuffStatusTags.AppendTags(Item->GrantedStatusTags);
-            }
         }
-    }
-    if (!LastAppliedBuffStatusTags.IsEmpty())
-    {
-        BaseDataComp->ActionTags.AppendTags(LastAppliedBuffStatusTags);
     }
 
     for (int32 i = 0; i < AttributeEnum::MAX; ++i)
