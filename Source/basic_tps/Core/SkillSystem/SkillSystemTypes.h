@@ -39,6 +39,10 @@ struct BASIC_TPS_API FSkillUnlockEntry
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill")
 	int32 PrerequisiteSkillID = 0;
 
+	/** 可选前置通关区域（0 = 无前置，1/2/3 = 需先通关区域 1/2/3） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill", meta = (ClampMin = "0", DisplayName = "前置通关区域"))
+	int32 RequiredClearedRegion = 0;
+
 	/** 新建角色是否默认已学习（默认 false：全部技能需消耗点数学习） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill")
 	bool bUnlockedByDefault = false;
@@ -96,6 +100,9 @@ struct BASIC_TPS_API FSkillNodeViewState
 
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	FText PrerequisiteName;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Skill")
+	int32 RequiredClearedRegion = 0;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	float CooldownSeconds = 0.0f;

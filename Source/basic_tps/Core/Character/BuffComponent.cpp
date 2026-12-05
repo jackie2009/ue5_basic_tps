@@ -142,6 +142,34 @@ float UBuffComponent::GetEffectiveActionSpeed() const
     return FMath::Clamp(ActionSpeed, MinActionSpeed, MaxActionSpeed);
 }
 
+float UBuffComponent::MultiplyMoveSpeed(float Multiplier)
+{
+    MoveSpeedMultiplier *= FMath::Max(0.0f, Multiplier);
+    return MoveSpeedMultiplier;
+}
+
+float UBuffComponent::GetEffectiveMoveSpeedScale() const
+{
+    if (!bIsMovementAllowed)
+    {
+        return 0.0f;
+    }
+    return FMath::Clamp(ActionSpeed * MoveSpeedMultiplier, 0.0f, MaxActionSpeed);
+}
+
+bool UBuffComponent::HasStatusTag(FGameplayTag StatusTag) const
+{
+    if (!StatusTag.IsValid())
+    {
+        return false;
+    }
+    if (IsValid(Character) && IsValid(Character->CharacterDataComp) && Character->CharacterDataComp->ActionTags.HasTag(StatusTag))
+    {
+        return true;
+    }
+    return LastAppliedBuffStatusTags.HasTag(StatusTag);
+}
+
 // ---------------- 周期性 Tick (处理 DoT) ----------------
 
 void UBuffComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) {
@@ -177,9 +205,10 @@ void UBuffComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorC
     }
 
     // 若当前处于变速/定身状态，同步一次移速缩放，兼容外部蓝图（如疾跑/切换步速）动态修改 MaxWalkSpeed
-    if (!FMath::IsNearlyEqual(LastAppliedMoveSpeedScale, 1.0f))
+    const float DesiredMoveScale = GetEffectiveMoveSpeedScale();
+    if (!FMath::IsNearlyEqual(LastAppliedMoveSpeedScale, 1.0f) || !FMath::IsNearlyEqual(DesiredMoveScale, 1.0f))
     {
-        SyncMovementSpeedScale(bIsMovementAllowed ? ActionSpeed : 0.0f);
+        SyncMovementSpeedScale(DesiredMoveScale);
     }
 }
 
@@ -278,6 +307,14 @@ void UBuffComponent::CalBuffAttributes()
     bIsAttackAllowed = true;
     bIsMovementAllowed = true;
     ActionSpeed = 1.0f;
+    MoveSpeedMultiplier = 1.0f;
+
+    // 撤销上一轮由 Buff 附加的状态标签
+    if (!LastAppliedBuffStatusTags.IsEmpty())
+    {
+        BaseDataComp->ActionTags.RemoveTags(LastAppliedBuffStatusTags);
+        LastAppliedBuffStatusTags.Reset();
+    }
 
     // 先撤销上一轮由 Buff::ApplyAttributesModify 叠加的属性增量，确保 Buff 移除后属性完整还原、不重复叠加
     for (int32 i = 0; i < AttributeEnum::MAX; ++i)
@@ -305,7 +342,15 @@ void UBuffComponent::CalBuffAttributes()
         if (IsValid(Item))
         {
             Item->ApplyAttributesModify();
+            if (!Item->GrantedStatusTags.IsEmpty())
+            {
+                LastAppliedBuffStatusTags.AppendTags(Item->GrantedStatusTags);
+            }
         }
+    }
+    if (!LastAppliedBuffStatusTags.IsEmpty())
+    {
+        BaseDataComp->ActionTags.AppendTags(LastAppliedBuffStatusTags);
     }
 
     for (int32 i = 0; i < AttributeEnum::MAX; ++i)
@@ -361,7 +406,7 @@ void UBuffComponent::SyncCharacterActionSpeed()
         SkelMesh->GlobalAnimRateScale = EffectiveAnimRate;
     }
 
-    const float TargetMoveScale = bIsMovementAllowed ? ActionSpeed : 0.0f;
+    const float TargetMoveScale = GetEffectiveMoveSpeedScale();
     SyncMovementSpeedScale(TargetMoveScale);
 }
 

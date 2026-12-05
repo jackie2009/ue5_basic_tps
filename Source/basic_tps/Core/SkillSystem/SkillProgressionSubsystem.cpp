@@ -99,7 +99,23 @@ namespace SkillConsoleCommands
 			USkillProgressionSubsystem* Sub = ResolveSubsystem(World);
 			if (!Sub) return;
 			Sub->ResetProgression();
-			NotifyScreenAndLog(TEXT("技能系统已重置：所有技能恢复为未学习，总经验与技能点归零"), FColor::Silver);
+			NotifyScreenAndLog(TEXT("技能系统已重置：所有技能恢复为未学习，总经验、区域进度与技能点归零"), FColor::Silver);
+		}));
+
+	static FAutoConsoleCommandWithWorldAndArgs CmdSetRegion(
+		TEXT("Skill.SetRegion"),
+		TEXT("设置当前已通关的最高区域编号（0~3）。用法: Skill.SetRegion [区域号]"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			USkillProgressionSubsystem* Sub = ResolveSubsystem(World);
+			if (!Sub)
+			{
+				NotifyScreenAndLog(TEXT("Skill.SetRegion 失败：未找到本地玩家技能子系统（请在 PIE 中使用）"), FColor::Red);
+				return;
+			}
+			const int32 Region = (Args.Num() > 0 && Args[0].IsNumeric()) ? FCString::Atoi(*Args[0]) : 0;
+			Sub->SetHighestClearedRegion(Region);
+			NotifyScreenAndLog(FString::Printf(TEXT("已设置最高通关区域为：%d"), Sub->GetHighestClearedRegion()), FColor(140, 215, 255));
 		}));
 }
 
@@ -261,6 +277,7 @@ void USkillProgressionSubsystem::ResetProgression()
 	EarnedSkillPoints = 0;
 	BonusSkillPoints = 0;
 	SpentSkillPoints = 0;
+	HighestClearedRegion = 0;
 	bProgressionInitialized = true;
 	ApplyDefaultUnlocks();
 	SyncToCurrentLocalHero();
@@ -332,6 +349,25 @@ int32 USkillProgressionSubsystem::GetAvailableSkillPoints() const
 	return FMath::Max(0, Starting + EarnedSkillPoints + BonusSkillPoints - SpentSkillPoints);
 }
 
+void USkillProgressionSubsystem::SetHighestClearedRegion(int32 NewRegion)
+{
+	EnsureInitialized();
+	const int32 Clamped = FMath::Max(0, NewRegion);
+	if (HighestClearedRegion != Clamped)
+	{
+		HighestClearedRegion = Clamped;
+		OnSkillProgressionChanged.Broadcast();
+	}
+}
+
+void USkillProgressionSubsystem::MarkRegionCleared(int32 RegionIndex)
+{
+	if (RegionIndex > HighestClearedRegion)
+	{
+		SetHighestClearedRegion(RegionIndex);
+	}
+}
+
 void USkillProgressionSubsystem::GetNextPointExpProgress(int32& OutExpInCurrentStep, int32& OutExpRequiredForNext, float& OutPercent) const
 {
 	const USkillSystemConfigDataAsset* Config = GetConfig();
@@ -372,6 +408,12 @@ bool USkillProgressionSubsystem::CanLearnSkill(int32 SkillID, FText& OutFailureR
 	if (IsSkillUnlocked(SkillID))
 	{
 		OutFailureReason = FText::FromString(TEXT("已学习"));
+		return false;
+	}
+
+	if (Entry->RequiredClearedRegion > 0 && HighestClearedRegion < Entry->RequiredClearedRegion)
+	{
+		OutFailureReason = FText::FromString(FString::Printf(TEXT("需先通关区域 %d"), Entry->RequiredClearedRegion));
 		return false;
 	}
 
@@ -598,6 +640,7 @@ bool USkillProgressionSubsystem::BuildSkillViewState(int32 SkillID, FSkillNodeVi
 	OutState.PointCost = FMath::Max(0, Entry->PointCost);
 	OutState.Tier = FMath::Clamp(Entry->Tier, 1, 4);
 	OutState.PrerequisiteSkillID = Entry->PrerequisiteSkillID;
+	OutState.RequiredClearedRegion = FMath::Max(0, Entry->RequiredClearedRegion);
 	if (Entry->PrerequisiteSkillID > 0)
 	{
 		const FSkillUnlockEntry* PreEntry = Config->FindSkillEntry(Entry->PrerequisiteSkillID);
@@ -624,7 +667,7 @@ bool USkillProgressionSubsystem::BuildSkillViewState(int32 SkillID, FSkillNodeVi
 	}
 	else
 	{
-		OutState.RageCost = 1;
+		OutState.RageCost = 0;
 	}
 
 	OutState.bIsUnlocked = IsSkillUnlocked(Entry->SkillID);

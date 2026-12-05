@@ -21,4 +21,8 @@ class BASIC_TPS_API UWarriorSkillAssetBuilder : public UBlueprintFunctionLibrary
 public:
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Editor")
 	static bool BuildLeapAndWhirlwindAssets();
+
+	/** 更新指定蒙太奇里所有 AN_SkillAreaHit 通知的 RageOnHit 数值并保存资产 */
+	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Editor")
+	static bool SetMontageAreaHitRageOnHit(const FString& MontagePath, float NewRageOnHit);
 };

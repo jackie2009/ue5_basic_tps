@@ -221,7 +221,11 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 		}
 		else
 		{
-			ActionButtonText->SetText(FText::FromString(FString::Printf(TEXT("需 %d 点"), InState.PointCost)));
+			const FString LockText = InState.LockReason.ToString();
+			const bool bRegionLocked = (InState.RequiredClearedRegion > 0 && LockText.Contains(TEXT("区域")));
+			ActionButtonText->SetText(FText::FromString(bRegionLocked
+				? FString::Printf(TEXT("区域%d · %d点"), InState.RequiredClearedRegion, InState.PointCost)
+				: FString::Printf(TEXT("需 %d 点"), InState.PointCost)));
 			ActionButton->SetIsEnabled(false);
 		}
 	}

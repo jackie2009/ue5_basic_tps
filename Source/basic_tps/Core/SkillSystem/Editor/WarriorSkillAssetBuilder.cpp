@@ -221,7 +221,7 @@ namespace WarriorSkillBuild
 		UAN_SkillAreaHit* Hit = NewObject<UAN_SkillAreaHit>(M, NAME_None, RF_Transactional);
 		Hit->Radius = 200.0f;
 		Hit->ForwardOffset = 60.0f;
-		Hit->RageOnHit = 0.5f;
+		Hit->RageOnHit = 0.0f;
 		AddNotify(M, 3, Hit, Land + 0.03f);
 		L(FString::Printf(TEXT("跳斩：起跳 %.2fs，落地 %.2fs（滞空 %.2fs）"), TakeOff, Land, Land - TakeOff));
 		return FinishMontage(M) ? M : nullptr;
@@ -447,6 +447,38 @@ bool UWarriorSkillAssetBuilder::BuildLeapAndWhirlwindAssets()
 	L(bOk ? TEXT("OK") : TEXT("有失败项"));
 	FFileHelper::SaveStringArrayToFile(Log, *FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("WarriorSkillBuild.txt")), FFileHelper::EEncodingOptions::ForceUTF8);
 	return bOk;
+#else
+	return false;
+#endif
+}
+
+bool UWarriorSkillAssetBuilder::SetMontageAreaHitRageOnHit(const FString& MontagePath, float NewRageOnHit)
+{
+#if WITH_EDITOR
+	using namespace WarriorSkillBuild;
+	UAnimMontage* M = LoadObject<UAnimMontage>(nullptr, *MontagePath);
+	if (!M)
+	{
+		return false;
+	}
+	bool bModified = false;
+	M->Modify();
+	for (FAnimNotifyEvent& Event : M->Notifies)
+	{
+		if (UAN_SkillAreaHit* Hit = Cast<UAN_SkillAreaHit>(Event.Notify))
+		{
+			Hit->Modify();
+			Hit->RageOnHit = FMath::Max(0.0f, NewRageOnHit);
+			bModified = true;
+		}
+	}
+	if (!bModified)
+	{
+		return false;
+	}
+	M->RefreshCacheData();
+	M->PostEditChange();
+	return SaveAsset(M);
 #else
 	return false;
 #endif

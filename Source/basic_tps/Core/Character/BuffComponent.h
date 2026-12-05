@@ -1,6 +1,7 @@
 // BuffComponent.h
 #pragma once
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
 #include "CharacterComponent.h"
 #include "Components/ActorComponent.h"
 #include "../Data/CombatTypes.h"
@@ -88,6 +89,25 @@ public:
 	/** 获取当前最终生效的行为速度倍率（处于冻结/双禁硬控时返回 0） */
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Buff|Speed")
 	float GetEffectiveActionSpeed() const;
+
+	/**
+	 * 纯移动速度倍率（默认 1.0，每次重算属性时先重置为 1.0，仅缩放 MaxWalkSpeed，不影响动画速率）。
+	 * 适用于旋转期间减速等只改移速不改动画/攻速的效果。
+	 */
+	UPROPERTY(BlueprintReadWrite, Category = "Buff|Speed", meta = (DisplayName = "纯移动速度倍率"))
+	float MoveSpeedMultiplier = 1.0f;
+
+	/** 在 ApplyAttributesModify 中乘算纯移动速度倍率（如 0.6 表示移速 -40%，不影响动画速率） */
+	UFUNCTION(BlueprintCallable, Category = "Buff|Speed")
+	float MultiplyMoveSpeed(float Multiplier);
+
+	/** 获取当前最终生效的移动速度总倍率（ActionSpeed × MoveSpeedMultiplier，禁移动时为 0） */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Buff|Speed")
+	float GetEffectiveMoveSpeedScale() const;
+
+	/** 查询角色当前是否带有指定状态标签（来自 Buff 或 ActionTags） */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Buff|Status")
+	bool HasStatusTag(FGameplayTag StatusTag) const;
 	
 
 protected:
@@ -109,6 +129,8 @@ private:
 	float LastAppliedMoveSpeedScale = 1.0f;
 	/** 上一轮 CalBuffAttributes 由各 Buff 的 ApplyAttributesModify 叠加的属性增量，重算前先扣除，防止移除后残留或重复叠加 */
 	int32 LastAppliedBuffDeltas[AttributeEnum::MAX] = {};
+	/** 上一轮由 Buff 同步到 ActionTags 的状态标签，重算前先移除，防止移除后残留 */
+	FGameplayTagContainer LastAppliedBuffStatusTags;
 	void ProcessDamageHooks(FCombatResult& InResult,
 		FCombatResult (UBuffLogicBase::*Hook)(const FCombatResult&));
 

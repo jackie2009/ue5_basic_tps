@@ -128,9 +128,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Rage")
 	int32 NormalAttackSkillID = 100003;
 
-	/** 现有技能默认消耗怒气点数（默认 1 点；普攻固定为 0） */
+	/** 现有技能默认消耗怒气点数（默认 0；需要耗怒的技能在 SkillRageCostOverrides 中显式配置） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Rage", meta = (ClampMin = "0"))
-	int32 DefaultSkillRageCost = 1;
+	int32 DefaultSkillRageCost = 0;
 
 	/** 可选按 SkillID 覆盖单个技能的怒气消耗 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Rage")

@@ -120,6 +120,7 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Ski
         }
     }
     if (!IsValid(SkillLogicData)) return false;
+    if (!SkillLogicData->CanCastSkill(Attacker)) return false;
 
     if (HeroAttacker)
     {
@@ -191,8 +192,55 @@ bool USkillComponent::IsSkillReady(int32 SkillID) const
 	// 只要攒的时间能够抵扣 1 次 CD，技能就是 Ready 的
 	// (TimePassed / State.RechargeDuration) >= 1.0f
 	return TimePassed >= State.RechargeDuration;
+}
 
-	 
+bool USkillComponent::CanCastSkillNow(int32 SkillID, int32 CurrentWeaponType, int32 SkillLevel) const
+{
+	ACombatCharacter* Attacker = Cast<ACombatCharacter>(GetOwner());
+	UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::Get();
+	if (!IsValid(Attacker) || !Tables)
+	{
+		return false;
+	}
+
+	const TArray<FSkillBaseVo*>* SkillLevels = Tables->SkillBaseMap.Find(SkillID);
+	const int32 SkillLevelIndex = SkillLevel - 1;
+	if (!SkillLevels || !SkillLevels->IsValidIndex(SkillLevelIndex))
+	{
+		return false;
+	}
+	const FSkillBaseVo* SkillVo = (*SkillLevels)[SkillLevelIndex];
+	if (!SkillVo || SkillVo->skillVisualDataID.IsEmpty())
+	{
+		return false;
+	}
+
+	const USkillLogicBase* LogicCDO = nullptr;
+	if (SkillVo->skillVisualDataID.Equals(TEXT("weapon")))
+	{
+		if (const AHeroCharacter* HeroAttacker = Cast<AHeroCharacter>(Attacker))
+		{
+			if (const TObjectPtr<USkillLogicBase>* WeaponLogic = HeroAttacker->WeaponVisualCollection.Find(CurrentWeaponType))
+			{
+				LogicCDO = WeaponLogic->Get();
+			}
+		}
+	}
+	else
+	{
+		const FString FullPackagePath = TEXT("/Game/TableDataExtra/Skills") / SkillVo->skillVisualDataID;
+		const FString AssetName = FPaths::GetBaseFilename(FullPackagePath);
+		const FString AssetPath = FString::Printf(TEXT("%s.%s_C"), *FullPackagePath, *AssetName);
+		if (UClass* SkillClass = LoadClass<USkillLogicBase>(nullptr, *AssetPath))
+		{
+			if (!SkillClass->HasAnyClassFlags(CLASS_Abstract | CLASS_Deprecated | CLASS_NewerVersionExists))
+			{
+				LogicCDO = Cast<USkillLogicBase>(SkillClass->GetDefaultObject());
+			}
+		}
+	}
+
+	return IsValid(LogicCDO) && LogicCDO->CanCastSkill(Attacker);
 }
 // 核心函数定义
 float USkillComponent::GetSkillCDDetails(int32 SkillID, int32& OutCharges) const

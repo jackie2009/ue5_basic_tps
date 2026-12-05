@@ -59,6 +59,9 @@ public:
 	// 是否CD可用
 	UFUNCTION(BlueprintCallable, Category = "Combat")
 	bool IsSkillReady(int32 SkillID) const;
+	// 检查技能的自定义施放条件（USkillLogicBase::CanCastSkill，不消耗资源/不创建实例，供 HUD 与施法前判定复用）
+	UFUNCTION(BlueprintCallable, Category = "Combat")
+	bool CanCastSkillNow(int32 SkillID, int32 CurrentWeaponType = 1, int32 SkillLevel = 1) const;
 	UFUNCTION(BlueprintCallable, Category="Combat")
 	float GetSkillCDDetails(int32 SkillID,int32& OutCharges) const;
 private:

@@ -270,6 +270,10 @@ void USkillScreenWidget::RefreshDetailPanel()
 		else
 		{
 			CostLine = FString::Printf(TEXT("学习消耗：%d 点技能点"), State.PointCost);
+			if (State.RequiredClearedRegion > 0)
+			{
+				CostLine += FString::Printf(TEXT("   ·   前置条件：通关区域 %d"), State.RequiredClearedRegion);
+			}
 			if (State.PrerequisiteSkillID > 0)
 			{
 				CostLine += FString::Printf(TEXT("   ·   前置技能：%s"), *State.PrerequisiteName.ToString());
@@ -322,7 +326,10 @@ void USkillScreenWidget::RefreshDetailPanel()
 		}
 		else
 		{
-			DetailActionButtonText->SetText(FText::FromString(FString::Printf(TEXT("技能点不足 / 未满足条件（需 %d 点）"), State.PointCost)));
+			const FString ReasonStr = State.LockReason.IsEmpty()
+				? FString::Printf(TEXT("未满足条件（需 %d 点）"), State.PointCost)
+				: FString::Printf(TEXT("%s（需 %d 点）"), *State.LockReason.ToString(), State.PointCost);
+			DetailActionButtonText->SetText(FText::FromString(ReasonStr));
 			DetailActionButton->SetIsEnabled(false);
 		}
 	}

@@ -65,6 +65,18 @@ public:
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Progression")
 	int32 GetAvailableSkillPoints() const;
 
+	/** 当前已通关的最高区域编号（0 = 未通关任何区域，1/2/3 = 已通关区域 1/2/3） */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Progression")
+	int32 GetHighestClearedRegion() const { return HighestClearedRegion; }
+
+	/** 设置当前已通关的最高区域编号（测试/存档恢复用） */
+	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Progression")
+	void SetHighestClearedRegion(int32 NewRegion);
+
+	/** 记录通关指定区域（仅向前推进，不回退） */
+	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Progression")
+	void MarkRegionCleared(int32 RegionIndex);
+
 	/** 查询当前距下一点技能点的经验进度（当前阶内已累计经验 / 本阶所需总经验 / 0~1 百分比） */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Progression")
 	void GetNextPointExpProgress(int32& OutExpInCurrentStep, int32& OutExpRequiredForNext, float& OutPercent) const;
@@ -178,6 +190,7 @@ private:
 	int32 EarnedSkillPoints = 0;
 	int32 BonusSkillPoints = 0;
 	int32 SpentSkillPoints = 0;
+	int32 HighestClearedRegion = 0;
 
 	TSet<int32> UnlockedSkillIDs;
 

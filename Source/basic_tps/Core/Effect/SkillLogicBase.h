@@ -42,6 +42,10 @@ public:
 	
  
 
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Cast",
+		meta = (ToolTip = "施放条件检查（在扣除资源/进入冷却前及 HUD 可用状态刷新时调用），默认返回 true。"))
+	bool CanCastSkill(ACombatCharacter* InOwner) const;
+
 	UFUNCTION(BlueprintImplementableEvent ,meta=(ToolTip="技能被创建出来时 这时还没碰撞到目标"))
 	void ExecuteOnStart();
 	

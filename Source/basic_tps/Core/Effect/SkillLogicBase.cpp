@@ -46,6 +46,11 @@ UAnimMontage* USkillLogicBase::SelectSkillMontage_Implementation()
 	return SkillMontage.Get();
 }
 
+bool USkillLogicBase::CanCastSkill_Implementation(ACombatCharacter* InOwner) const
+{
+	return true;
+}
+
  
 void USkillLogicBase::PreDamageProcess_Ref(FCombatResult& InOutResult)
 {

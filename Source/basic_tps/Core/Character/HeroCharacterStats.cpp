@@ -84,7 +84,7 @@ void AHeroCharacter::GetCharacterStatSections(TArray<FCharacterStatSection>& Out
 		{
 			for (const TObjectPtr<UBuffLogicBase>& Buff : BuffComp->GetBuffList())
 			{
-				if (!Buff) continue;
+				if (!Buff || Buff->bHiddenInStats) continue;
 				FString Name = Buff->GetClass()->GetName();
 				Name.RemoveFromStart(TEXT("BP_BFLG_"));
 				Name.RemoveFromEnd(TEXT("_C"));

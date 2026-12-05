@@ -1284,10 +1284,10 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 			}
 			const bool bSlotUsable = (EquippedID > 0) && (!bRequiresStamina || !bExhausted)
 				&& InHero->HasEnoughRage(InHero->GetSkillRageCostByID(EquippedID))
-				&& (!IsValid(InHero->SkillComp) || InHero->SkillComp->IsSkillReady(EquippedID));
+				&& (!IsValid(InHero->SkillComp) || (InHero->SkillComp->IsSkillReady(EquippedID) && InHero->SkillComp->CanCastSkillNow(EquippedID)));
 			HintSkillSlotLabelTexts[SlotIdx]->SetColorAndOpacity(FSlateColor(bSlotUsable
 				? FLinearColor(0.28f, 1.0f, 0.36f, 1.0f)
-				: FLinearColor(0.76f, 0.76f, 0.74f, 1.0f)));
+				: FLinearColor(0.55f, 0.55f, 0.54f, 0.72f)));
 		}
 	}
 
