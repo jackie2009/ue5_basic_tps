@@ -138,6 +138,4 @@ private:
 
 	int32 SelectedSlotIndex = 0;
 	int32 SelectedSkillID = 0;
-	/** 有待选的三选一时，列表显示候选卡并隐藏槽位标签与关闭按钮 */
-	bool bPickMode = false;
 };

@@ -1,4 +1,4 @@
-# 肉鸽三选一：给 10 个技能写入 Lv2~5（技能表等级行 + 技能逻辑蓝图“每级加成”），R 槽进池需已掌握 2 个技能。
+# 肉鸽三选一：给 10 个技能写入 Lv2~5（技能表等级行 + 技能逻辑蓝图“每级加成”），R 槽进池需已掌握 2 个技能，不送开局点。
 # 可重复执行：先删掉旧的 _LvN 行再重写。结果写 Saved/SkillRogueApply.txt
 import unreal, os, csv, io
 out = []
@@ -91,8 +91,9 @@ try:
         s.set_editor_property("required_mastered_skills", 2 if i == len(slots) - 1 else 0)
         new_slots.append(s)
     da.set_editor_property("slot_catalogs", new_slots)
+    da.set_editor_property("starting_skill_points", 0)  # 不送开局点：第一次三选一在打 2~3 只怪后，之后一点一次
     unreal.EditorAssetLibrary.save_loaded_asset(da, only_if_is_dirty=False)
-    w("SLOTS", [s.get_editor_property("required_mastered_skills") for s in da.get_editor_property("slot_catalogs")])
+    w("SLOTS", [s.get_editor_property("required_mastered_skills") for s in da.get_editor_property("slot_catalogs")], "StartingSkillPoints", da.get_editor_property("starting_skill_points"))
 
     # ---- 校验：重新导出，按 ID 数行 ----
     rows2 = list(csv.reader(io.StringIO(unreal.DataTableFunctionLibrary.export_data_table_to_csv_string(dt))))[1:]

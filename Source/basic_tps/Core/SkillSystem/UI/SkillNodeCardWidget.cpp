@@ -11,13 +11,11 @@ namespace SkillCardStyle
 	const FLinearColor EquippedCardTint(1.0f, 0.90f, 0.62f, 1.0f);
 	const FLinearColor SelectedCardTint(0.92f, 0.85f, 0.70f, 1.0f);
 	const FLinearColor UnlockedCardTint(0.80f, 0.77f, 0.72f, 1.0f);
-	const FLinearColor CanLearnCardTint(0.84f, 0.80f, 0.68f, 1.0f);
 	const FLinearColor LockedCardTint(0.56f, 0.54f, 0.50f, 1.0f);
 
 	const FLinearColor GoldText(0.95f, 0.82f, 0.44f, 1.0f);
 	const FLinearColor ParchmentText(0.90f, 0.86f, 0.76f, 1.0f);
 	const FLinearColor MutedText(0.52f, 0.49f, 0.44f, 1.0f);
-	const FLinearColor LearnReadyText(0.58f, 0.92f, 0.56f, 1.0f);
 
 }
 
@@ -63,7 +61,7 @@ void USkillNodeCardWidget::HandleActionClicked()
 	}
 }
 
-void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, bool bInSelected, bool bInPickMode)
+void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, bool bInSelected)
 {
 	CachedSkillID = InState.SkillID;
 
@@ -81,10 +79,6 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 		else if (InState.bIsUnlocked)
 		{
 			Tint = SkillCardStyle::UnlockedCardTint;
-		}
-		else if (bInPickMode)
-		{
-			Tint = SkillCardStyle::CanLearnCardTint;
 		}
 		CardBorder->SetBrushColor(Tint);
 	}
@@ -138,15 +132,7 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 
 	if (TierText)
 	{
-		FString LevelStr;
-		if (bInPickMode)
-		{
-			LevelStr = (InState.Level == 0) ? TEXT("[新技能]") : FString::Printf(TEXT("[Lv%d → %d]"), InState.Level, InState.ShownLevel);
-		}
-		else
-		{
-			LevelStr = (InState.Level > 0) ? FString::Printf(TEXT("[Lv%d/%d]"), InState.Level, InState.MaxLevel) : TEXT("[未掌握]");
-		}
+		const FString LevelStr = (InState.Level > 0) ? FString::Printf(TEXT("[Lv%d/%d]"), InState.Level, InState.MaxLevel) : FString(TEXT("[未掌握]"));
 		TierText->SetText(FText::FromString(LevelStr));
 		TierText->SetColorAndOpacity(FSlateColor(
 			InState.Level >= InState.MaxLevel ? FLinearColor(0.95f, 0.72f, 0.34f, 1.0f) : FLinearColor(0.66f, 0.60f, 0.48f, 1.0f)));
@@ -176,14 +162,7 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 
 	if (StatusText)
 	{
-		if (bInPickMode)
-		{
-			StatusText->SetText(FText::FromString(InState.Level == 0
-				? FString(TEXT("选中即掌握"))
-				: FString::Printf(TEXT("选中升到 Lv%d"), InState.ShownLevel)));
-			StatusText->SetColorAndOpacity(FSlateColor(SkillCardStyle::LearnReadyText));
-		}
-		else if (InState.bIsEquipped)
+		if (InState.bIsEquipped)
 		{
 			StatusText->SetText(FText::FromString(TEXT("当前已装备")));
 			StatusText->SetColorAndOpacity(FSlateColor(SkillCardStyle::GoldText));
@@ -202,12 +181,7 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 
 	if (ActionButton && ActionButtonText)
 	{
-		if (bInPickMode)
-		{
-			ActionButtonText->SetText(FText::FromString(InState.Level == 0 ? TEXT("掌握") : TEXT("升级")));
-			ActionButton->SetIsEnabled(true);
-		}
-		else if (InState.bIsEquipped)
+		if (InState.bIsEquipped)
 		{
 			ActionButtonText->SetText(FText::FromString(TEXT("使用中")));
 			ActionButton->SetIsEnabled(false);

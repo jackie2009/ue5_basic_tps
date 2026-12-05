@@ -85,10 +85,6 @@ void USkillScreenWidget::RefreshAll()
 	{
 		SelectedSlotIndex = FMath::Clamp(SelectedSlotIndex, 0, NumSlots - 1);
 	}
-	bPickMode = Subsystem->HasPendingPick();
-	const ESlateVisibility NormalOnly = bPickMode ? ESlateVisibility::Collapsed : ESlateVisibility::Visible;
-	if (SlotTabsBox) SlotTabsBox->SetVisibility(NormalOnly);
-	if (CloseButton) CloseButton->SetVisibility(NormalOnly);
 	RefreshHeader();
 	RefreshSlotTabs();
 	RefreshSkillList();
@@ -106,11 +102,8 @@ void USkillScreenWidget::RefreshHeader()
 
 	if (AvailablePointsText)
 	{
-		AvailablePointsText->SetText(FText::FromString(bPickMode
-			? FString::Printf(TEXT("三选一：还可以选 %d 次"), AvailPts)
-			: FString::Printf(TEXT("已掌握技能：%d"), Subsystem->GetMasteredSkillCount())));
-		AvailablePointsText->SetColorAndOpacity(FSlateColor(
-			bPickMode ? FLinearColor(0.98f, 0.84f, 0.36f, 1.0f) : FLinearColor(0.78f, 0.73f, 0.62f, 1.0f)));
+		AvailablePointsText->SetText(FText::FromString(FString::Printf(TEXT("已掌握技能：%d"), Subsystem->GetMasteredSkillCount())));
+		AvailablePointsText->SetColorAndOpacity(FSlateColor(FLinearColor(0.78f, 0.73f, 0.62f, 1.0f)));
 	}
 	if (TotalExpText)
 	{
@@ -123,9 +116,8 @@ void USkillScreenWidget::RefreshHeader()
 	}
 	if (FooterHintText)
 	{
-		FooterHintText->SetText(FText::FromString(bPickMode
-			? TEXT("选一个技能后继续战斗   ·   首次选中掌握，再次选中升级（最高 5 级）")
-			: TEXT("[K] / [Esc] 关闭   ·   每得 1 点技能点弹出三选一   ·   已掌握的同槽技能可随时切换装备   ·   回营地清空")));
+		FooterHintText->SetText(FText::FromString(
+			TEXT("[K] / [Esc] 关闭   ·   每得 1 点技能点弹出三选一（首次选中掌握，再次选中升级）   ·   已掌握的同槽技能可随时切换装备   ·   回营地清空")));
 	}
 }
 
@@ -175,10 +167,8 @@ void USkillScreenWidget::RefreshSkillList()
 	if (SelectedSlotHeaderText)
 	{
 		const FString SlotTitle = Subsystem->GetSlotTitle(SelectedSlotIndex).ToString();
-		SelectedSlotHeaderText->SetText(FText::FromString(bPickMode
-			? FString(TEXT("三选一：选一个技能掌握或升级"))
-			: FString::Printf(TEXT("槽位 %d [%s] 可选技能  ·  %s"),
-				SelectedSlotIndex + 1, *SlotDisplayLabel(SelectedSlotIndex), *SlotTitle)));
+		SelectedSlotHeaderText->SetText(FText::FromString(FString::Printf(TEXT("槽位 %d [%s] 可选技能  ·  %s"),
+			SelectedSlotIndex + 1, *SlotDisplayLabel(SelectedSlotIndex), *SlotTitle)));
 	}
 
 	if (!SkillListBox)
@@ -189,22 +179,7 @@ void USkillScreenWidget::RefreshSkillList()
 	SkillListBox->ClearChildren();
 	SpawnedCards.Reset();
 
-	TArray<FSkillNodeViewState> States;
-	if (bPickMode)
-	{
-		for (const int32 ChoiceID : Subsystem->GetPickChoices())
-		{
-			FSkillNodeViewState Choice;
-			if (Subsystem->BuildSkillViewState(ChoiceID, Choice, true))
-			{
-				States.Add(MoveTemp(Choice));
-			}
-		}
-	}
-	else
-	{
-		States = Subsystem->BuildSlotSkillStates(SelectedSlotIndex);
-	}
+	const TArray<FSkillNodeViewState> States = Subsystem->BuildSlotSkillStates(SelectedSlotIndex);
 	if (States.Num() == 0)
 	{
 		SelectedSkillID = 0;
@@ -222,7 +197,7 @@ void USkillScreenWidget::RefreshSkillList()
 	}
 	if (!bSelectedValid)
 	{
-		const int32 EquippedID = bPickMode ? 0 : Subsystem->GetEquippedSkill(SelectedSlotIndex);
+		const int32 EquippedID = Subsystem->GetEquippedSkill(SelectedSlotIndex);
 		SelectedSkillID = (EquippedID > 0) ? EquippedID : States[0].SkillID;
 	}
 
@@ -235,7 +210,7 @@ void USkillScreenWidget::RefreshSkillList()
 	{
 		USkillNodeCardWidget* Card = CreateWidget<USkillNodeCardWidget>(this, SkillNodeCardClass);
 		if (!Card) continue;
-		Card->SetSkillState(S, S.SkillID == SelectedSkillID, bPickMode);
+		Card->SetSkillState(S, S.SkillID == SelectedSkillID);
 		Card->OnCardSelected.AddUniqueDynamic(this, &USkillScreenWidget::HandleSkillCardSelected);
 		Card->OnCardActionClicked.AddUniqueDynamic(this, &USkillScreenWidget::HandleSkillCardAction);
 		if (UVerticalBoxSlot* VS = SkillListBox->AddChildToVerticalBox(Card))
@@ -250,7 +225,7 @@ void USkillScreenWidget::RefreshSkillList()
 void USkillScreenWidget::RefreshDetailPanel()
 {
 	FSkillNodeViewState State;
-	if (SelectedSkillID <= 0 || !Subsystem->BuildSkillViewState(SelectedSkillID, State, bPickMode))
+	if (SelectedSkillID <= 0 || !Subsystem->BuildSkillViewState(SelectedSkillID, State))
 	{
 		if (DetailSkillNameText) DetailSkillNameText->SetText(FText::FromString(TEXT("未选择技能")));
 		if (DetailTierText)      DetailTierText->SetText(FText::GetEmpty());
@@ -266,7 +241,6 @@ void USkillScreenWidget::RefreshDetailPanel()
 	const FString SlotLabel = SlotDisplayLabel(State.SlotIndex);
 	const FLinearColor Gold(0.95f, 0.82f, 0.44f, 1.0f);
 	const FLinearColor Parchment(0.85f, 0.80f, 0.68f, 1.0f);
-	const FLinearColor Green(0.58f, 0.92f, 0.56f, 1.0f);
 
 	if (DetailSkillNameText)
 	{
@@ -292,19 +266,9 @@ void USkillScreenWidget::RefreshDetailPanel()
 	}
 	if (DetailCostText)
 	{
-		FString CostLine;
-		if (bPickMode)
-		{
-			CostLine = (State.Level == 0)
-				? FString(TEXT("选中后掌握（Lv1）"))
-				: FString::Printf(TEXT("选中后升级：Lv%d → Lv%d"), State.Level, State.ShownLevel);
-		}
-		else
-		{
-			CostLine = (State.Level > 0)
-				? FString::Printf(TEXT("已掌握 Lv%d / %d"), State.Level, State.MaxLevel)
-				: FString(TEXT("未掌握：升级时三选一抽到即可掌握，再次抽到升级"));
-		}
+		FString CostLine = (State.Level > 0)
+			? FString::Printf(TEXT("已掌握 Lv%d / %d"), State.Level, State.MaxLevel)
+			: FString(TEXT("未掌握：升级时三选一抽到即可掌握，再次抽到升级"));
 		if (State.PrerequisiteSkillID > 0 && State.Level == 0)
 		{
 			CostLine += FString::Printf(TEXT("   ·   需先掌握：%s"), *State.PrerequisiteName.ToString());
@@ -315,15 +279,7 @@ void USkillScreenWidget::RefreshDetailPanel()
 	{
 		FString Hint;
 		FLinearColor Color = Parchment;
-		if (bPickMode)
-		{
-			const int32 EquippedID = Subsystem->GetEquippedSkill(State.SlotIndex);
-			Hint = (State.Level == 0 && EquippedID > 0)
-				? FString::Printf(TEXT("[%s] 槽已装备 %s，掌握后可按 K 切换。"), *SlotLabel, *Subsystem->GetEquippedSkillDisplayName(State.SlotIndex))
-				: FString(TEXT("选好后游戏继续。"));
-			Color = Green;
-		}
-		else if (State.bIsEquipped)
+		if (State.bIsEquipped)
 		{
 			Hint = FString::Printf(TEXT("当前已装备在槽位 %d [%s]，战斗中即可释放。"), State.SlotIndex + 1, *SlotLabel);
 			Color = Gold;
@@ -338,14 +294,7 @@ void USkillScreenWidget::RefreshDetailPanel()
 
 	if (DetailActionButton && DetailActionButtonText)
 	{
-		if (bPickMode)
-		{
-			DetailActionButtonText->SetText(FText::FromString(State.Level == 0
-				? FString(TEXT("掌握"))
-				: FString::Printf(TEXT("升级到 Lv%d"), State.ShownLevel)));
-			DetailActionButton->SetIsEnabled(true);
-		}
-		else if (State.bIsEquipped)
+		if (State.bIsEquipped)
 		{
 			DetailActionButtonText->SetText(FText::FromString(FString::Printf(TEXT("已装备在 [%s]"), *SlotLabel)));
 			DetailActionButton->SetIsEnabled(false);
@@ -392,12 +341,7 @@ void USkillScreenWidget::HandleSkillCardAction(int32 SkillID)
 		return;
 	}
 	SelectedSkillID = SkillID;
-	if (bPickMode)
-	{
-		SelectedSkillID = 0;
-		Subsystem->PickSkill(SkillID);
-	}
-	else if (Subsystem->IsSkillUnlocked(SkillID))
+	if (Subsystem->IsSkillUnlocked(SkillID))
 	{
 		Subsystem->EquipSkillToSlot(SelectedSlotIndex, SkillID);
 	}

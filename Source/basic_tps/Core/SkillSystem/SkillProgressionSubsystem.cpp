@@ -2,6 +2,7 @@
 
 #include "SkillSystemConfigDataAsset.h"
 #include "SkillSystemSettings.h"
+#include "UI/SkillPickWidget.h"
 #include "UI/SkillScreenWidget.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
 #include "basic_tps/Core/ItemSystem/UI/Subsystem/ItemSystemUISubsystem.h"
@@ -145,6 +146,11 @@ void USkillProgressionSubsystem::Deinitialize()
 	{
 		SkillScreen->RemoveFromParent();
 		SkillScreen = nullptr;
+	}
+	if (PickScreen)
+	{
+		PickScreen->RemoveFromParent();
+		PickScreen = nullptr;
 	}
 	Super::Deinitialize();
 }
@@ -422,23 +428,15 @@ void USkillProgressionSubsystem::OfferPickIfNeeded()
 	{
 		RollPickChoices();
 	}
-	if (HasPendingPick())
+	if (HasPendingPick() && !IsPickScreenOpen())
 	{
-		if (IsSkillScreenOpen())
-		{
-			OnSkillProgressionChanged.Broadcast();
-		}
-		else
-		{
-			OpenSkillScreen();
-		}
+		OpenPickScreen();
 	}
-	UpdatePickPause();
 }
 
 void USkillProgressionSubsystem::UpdatePickPause()
 {
-	const bool bWantPause = IsSkillScreenOpen() && HasPendingPick();
+	const bool bWantPause = IsPickScreenOpen();
 	if (bWantPause == bPausedForPick)
 	{
 		return;
@@ -490,10 +488,6 @@ bool USkillProgressionSubsystem::PickSkill(int32 SkillID)
 		OnSkillSlotEquippedChanged.Broadcast(SlotIndex, SkillID);
 	}
 	OnSkillProgressionChanged.Broadcast();
-	if (!HasPendingPick())
-	{
-		CloseSkillScreenInternal();
-	}
 	return true;
 }
 
@@ -761,11 +755,24 @@ bool USkillProgressionSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 	const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
 	if (!Settings) return false;
 
+	if (IsPickScreenOpen())
+	{
+		// 三选一必须选一个：1/2/3 选择，K / Esc 吞掉不关
+		const int32 Index = (Key == EKeys::One || Key == EKeys::NumPadOne) ? 0
+			: (Key == EKeys::Two || Key == EKeys::NumPadTwo) ? 1
+			: (Key == EKeys::Three || Key == EKeys::NumPadThree) ? 2 : INDEX_NONE;
+		if (Index != INDEX_NONE)
+		{
+			PickScreen->RequestPick(Index);
+			return true;
+		}
+		return Key == Settings->ToggleKey || Key == EKeys::Escape;
+	}
 	if (IsSkillScreenOpen())
 	{
 		if (Key == Settings->ToggleKey || Key == EKeys::Escape)
 		{
-			CloseSkillScreen();  // 三选一待选时不关，但吞掉按键
+			CloseSkillScreen();
 			return true;
 		}
 		return false;
@@ -789,6 +796,11 @@ void USkillProgressionSubsystem::OpenSkillScreen()
 	if (!HasPendingPick() && GetAvailableSkillPoints() > 0)
 	{
 		RollPickChoices();
+	}
+	if (HasPendingPick())
+	{
+		OpenPickScreen();  // 有没选的点：K 打开三选一
+		return;
 	}
 	APlayerController* PC = GetPlayerController();
 	if (!PC || IsSkillScreenOpen()) return;
@@ -825,18 +837,9 @@ void USkillProgressionSubsystem::OpenSkillScreen()
 	PC->SetInputMode(Mode);
 	PC->SetShowMouseCursor(true);
 	PC->SetIgnoreLookInput(true);
-	UpdatePickPause();
 }
 
 void USkillProgressionSubsystem::CloseSkillScreen()
-{
-	if (!HasPendingPick())
-	{
-		CloseSkillScreenInternal();
-	}
-}
-
-void USkillProgressionSubsystem::CloseSkillScreenInternal()
 {
 	if (!SkillScreen) return;
 	SkillScreen->RemoveFromParent();
@@ -848,12 +851,73 @@ void USkillProgressionSubsystem::CloseSkillScreenInternal()
 		PC->SetShowMouseCursor(bPrevShowCursor);
 		PC->SetIgnoreLookInput(false);
 	}
+}
+
+bool USkillProgressionSubsystem::IsPickScreenOpen() const
+{
+	return PickScreen && PickScreen->IsInViewport();
+}
+
+void USkillProgressionSubsystem::OpenPickScreen()
+{
+	APlayerController* PC = GetPlayerController();
+	if (!PC || IsPickScreenOpen() || !HasPendingPick())
+	{
+		return;
+	}
+	CloseSkillScreen();
+	if (ULocalPlayer* LP = GetLocalPlayer())
+	{
+		if (UItemSystemUISubsystem* InvSub = LP->GetSubsystem<UItemSystemUISubsystem>())
+		{
+			if (InvSub->IsInventoryOpen())
+			{
+				InvSub->CloseInventory();
+			}
+		}
+	}
+
+	PickScreen = CreateWidget<USkillPickWidget>(PC, USkillPickWidget::StaticClass());
+	if (!PickScreen)
+	{
+		return;
+	}
+	PickScreen->Setup(this);
+	const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
+	PickScreen->AddToViewport((Settings ? Settings->ZOrder : 55) + 5);
+
+	bPrevShowCursor = PC->bShowMouseCursor;
+	FInputModeGameAndUI Mode;
+	Mode.SetWidgetToFocus(PickScreen->TakeWidget());
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	Mode.SetHideCursorDuringCapture(false);
+	PC->SetInputMode(Mode);
+	PC->SetShowMouseCursor(true);
+	PC->SetIgnoreLookInput(true);
+	UpdatePickPause();
+}
+
+void USkillProgressionSubsystem::ClosePickScreen()
+{
+	if (!PickScreen)
+	{
+		return;
+	}
+	PickScreen->RemoveFromParent();
+	PickScreen = nullptr;
+	if (APlayerController* PC = GetPlayerController())
+	{
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->SetShowMouseCursor(bPrevShowCursor);
+		PC->SetIgnoreLookInput(false);
+	}
 	UpdatePickPause();
 }
 
 void USkillProgressionSubsystem::HandlePreLoadMap(const FString& MapName)
 {
-	CloseSkillScreenInternal();
+	ClosePickScreen();
+	CloseSkillScreen();
 	const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
 	const FString TargetMap = FPackageName::GetShortName(UWorld::RemovePIEPrefix(MapName));
 	if (Settings && !Settings->CampLevel.IsNull() && TargetMap == Settings->CampLevel.GetAssetName())

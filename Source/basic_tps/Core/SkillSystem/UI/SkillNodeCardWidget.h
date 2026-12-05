@@ -13,7 +13,7 @@ class UTextBlock;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSkillNodeEvent, int32, SkillID);
 
 /**
- * 单个技能卡片：平时用来切换装备；三选一时（bInPickMode）显示掌握 / 升级。
+ * 技能面板里的单个技能卡片：显示等级，切换装备。
  * 对应正式蓝图：/Game/UI/Skill/WBP_SkillNodeCard
  */
 UCLASS(Abstract)
@@ -61,7 +61,7 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "SkillCard")
 	FOnSkillNodeEvent OnCardActionClicked;
 
-	void SetSkillState(const FSkillNodeViewState& InState, bool bInSelected, bool bInPickMode = false);
+	void SetSkillState(const FSkillNodeViewState& InState, bool bInSelected);
 
 	int32 GetSkillID() const { return CachedSkillID; }
 

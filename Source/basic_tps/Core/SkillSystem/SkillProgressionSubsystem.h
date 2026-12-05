@@ -9,6 +9,7 @@ class AHeroCharacter;
 class APlayerController;
 class FSkillSystemInputProcessor;
 class USkillScreenWidget;
+class USkillPickWidget;
 class USkillSystemConfigDataAsset;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSkillProgressionChanged);
@@ -17,7 +18,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnSkillSlotEquippedChanged, int32,
 
 /**
  * 技能成长与槽位数组（SlotIndex = 0, 1, 2, ...）管理子系统。
- * 肉鸽式成长：每得 1 点技能点就暂停并弹出三选一，首次选中 = 掌握（1 级），再选中 = 升级（最高 = 技能表等级行数）。
+ * 肉鸽式成长：每得 1 点技能点就暂停并弹出三选一界面（USkillPickWidget），首次选中 = 掌握（1 级），再选中 = 升级（最高 = 技能表等级行数）。
  * 切战斗关卡保留；进入营地关卡（USkillSystemSettings::CampLevel）时清空。
  */
 UCLASS()
@@ -149,9 +150,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|UI")
 	void OpenSkillScreen();
 
-	/** 关闭技能界面（有待选的三选一时不关） */
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|UI")
 	void CloseSkillScreen();
+
+	/** 三选一界面（有待选时才打开；打开期间游戏暂停） */
+	UFUNCTION(BlueprintCallable, Category = "SkillSystem|UI")
+	void OpenPickScreen();
+
+	UFUNCTION(BlueprintCallable, Category = "SkillSystem|UI")
+	void ClosePickScreen();
+
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|UI")
+	bool IsPickScreenOpen() const;
 
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|UI")
 	bool IsSkillScreenOpen() const;
@@ -177,7 +187,6 @@ private:
 	AHeroCharacter* GetCurrentLocalHero() const;
 	bool IsGameViewportFocused() const;
 	void HandlePreLoadMap(const FString& MapName);
-	void CloseSkillScreenInternal();
 	void OfferPickIfNeeded();
 	void RollPickChoices();
 	void UpdatePickPause();
@@ -189,6 +198,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<USkillScreenWidget> SkillScreen;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USkillPickWidget> PickScreen;
 
 	TSharedPtr<FSkillSystemInputProcessor> InputProcessor;
 	FDelegateHandle PreLoadMapHandle;
