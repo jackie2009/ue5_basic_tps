@@ -153,17 +153,7 @@ void ULootWorldSubsystem::SpawnTestLootAtPlayer(FName ProfileId, int32 MonsterLe
 	{
 		const float Angle = BaseAngle + (TWO_PI * static_cast<float>(i) / FMath::Max(1, Count));
 		const float Radius = FMath::FRandRange(80.f, 170.f);
-		FVector Target = Origin + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.f) * Radius;
-
-		FHitResult Hit;
-		if (World->LineTraceSingleByChannel(Hit, Target + FVector(0.f, 0.f, 180.f), Target - FVector(0.f, 0.f, 400.f), ECC_WorldStatic))
-		{
-			Target = Hit.ImpactPoint + FVector(0.f, 0.f, 4.f);
-		}
-		else
-		{
-			Target.Z = PlayerPawn->GetActorLocation().Z - 80.f;
-		}
+		const FVector Target = ALootPickupActor::FindGroundPoint(World, Origin, Angle, Radius, PlayerPawn, -120.0f);
 
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

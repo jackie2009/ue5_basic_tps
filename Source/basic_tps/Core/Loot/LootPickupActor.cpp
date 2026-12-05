@@ -10,6 +10,7 @@
 #include "Data/ItemDatabaseSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Inventory/InventoryGridComponent.h"
@@ -68,7 +69,6 @@ ALootPickupActor::ALootPickupActor()
 	PickupSphere->SetCollisionObjectType(ECC_WorldDynamic);
 	PickupSphere->SetCollisionResponseToAllChannels(ECR_Ignore);
 	PickupSphere->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block); // 支持鼠标点击拾取
-	PickupSphere->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
 	RootComponent = PickupSphere;
 
 	VisualMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("VisualMesh"));
@@ -132,10 +132,77 @@ UClass* ALootPickupActor::ResolvePickupClass(UClass* Override)
 	return ALootPickupActor::StaticClass();
 }
 
+FVector ALootPickupActor::FindGroundPoint(const UObject* WorldContext, const FVector& Origin, float AngleRad, float Radius, const AActor* IgnoredActor, float FallbackZOffset)
+{
+	const FVector Dir(FMath::Cos(AngleRad), FMath::Sin(AngleRad), 0.f);
+	const FVector Candidate = Origin + Dir * Radius;
+
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (!World)
+	{
+		return FVector(Candidate.X, Candidate.Y, Origin.Z + FallbackZOffset);
+	}
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(LootGroundTrace), false);
+	auto IgnoreActorTree = [&Params](const AActor* ActorToIgnore)
+	{
+		if (!IsValid(ActorToIgnore))
+		{
+			return;
+		}
+		Params.AddIgnoredActor(ActorToIgnore);
+		TArray<AActor*> AttachedActors;
+		ActorToIgnore->GetAttachedActors(AttachedActors, true, true);
+		Params.AddIgnoredActors(AttachedActors);
+	};
+
+	IgnoreActorTree(IgnoredActor);
+	for (TActorIterator<APawn> It(World); It; ++It)
+	{
+		IgnoreActorTree(*It);
+	}
+	for (TActorIterator<ALootPickupActor> It(World); It; ++It)
+	{
+		if (IsValid(*It))
+		{
+			Params.AddIgnoredActor(*It);
+		}
+	}
+
+	const FVector Start = Candidate + FVector(0.f, 0.f, 180.f);
+	const FVector End = Candidate - FVector(0.f, 0.f, 400.f);
+	FHitResult Hit;
+	for (int32 Attempt = 0; Attempt < 8; ++Attempt)
+	{
+		if (!World->LineTraceSingleByChannel(Hit, Start, End, ECC_WorldStatic, Params))
+		{
+			break;
+		}
+		UPrimitiveComponent* HitComp = Hit.GetComponent();
+		if (!HitComp)
+		{
+			break;
+		}
+		const ECollisionChannel ObjType = HitComp->GetCollisionObjectType();
+		const AActor* HitActor = Hit.GetActor();
+		const bool bShouldSkip = ObjType == ECC_Pawn
+			|| ObjType == ECC_PhysicsBody
+			|| ObjType == ECC_Vehicle
+			|| (HitActor && (HitActor->IsA<APawn>() || HitActor->IsA<ALootPickupActor>()));
+		if (!bShouldSkip)
+		{
+			return Hit.ImpactPoint + FVector(0.f, 0.f, 4.f);
+		}
+		Params.AddIgnoredComponent(HitComp);
+	}
+
+	return FVector(Candidate.X, Candidate.Y, Origin.Z + FallbackZOffset);
+}
+
 void ALootPickupActor::BeginPlay()
 {
 	Super::BeginPlay();
-	// 掉落物所有碰撞体均忽略相机避让
+	// 掉落物所有碰撞体均忽略相机避让及角色/物理体碰撞
 	TArray<UPrimitiveComponent*> PrimComps;
 	GetComponents<UPrimitiveComponent>(PrimComps);
 	for (UPrimitiveComponent* Prim : PrimComps)
@@ -143,6 +210,8 @@ void ALootPickupActor::BeginPlay()
 		if (IsValid(Prim))
 		{
 			Prim->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+			Prim->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+			Prim->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Ignore);
 		}
 	}
 	if (ULootWorldSubsystem* Sub = ULootWorldSubsystem::Get(this))

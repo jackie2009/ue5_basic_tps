@@ -97,7 +97,6 @@ protected:
 private:
 	void HandleOwnerDeath(ACombatCharacter* DeadCharacter);
 	void BuildLootContext(float MagicFind, bool bIsFirstKill, FLootContext& OutContext, int32& OutDropId, float GoldFindPercent = 0.0f) const;
-	FVector FindGroundPoint(const FVector& Origin, float AngleRad, float Radius) const;
 
 	bool bHasDropped = false;
 	FDelegateHandle DeathDelegateHandle;

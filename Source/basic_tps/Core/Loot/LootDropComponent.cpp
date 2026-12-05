@@ -161,25 +161,6 @@ TArray<FLootDropResult> ULootDropComponent::TriggerDrop(float MagicFind, bool bI
 	return Results;
 }
 
-FVector ULootDropComponent::FindGroundPoint(const FVector& Origin, float AngleRad, float Radius) const
-{
-	const FVector Dir(FMath::Cos(AngleRad), FMath::Sin(AngleRad), 0.f);
-	const FVector Candidate = Origin + Dir * Radius;
-
-	if (UWorld* World = GetWorld())
-	{
-		FHitResult Hit;
-		FCollisionQueryParams Params(SCENE_QUERY_STAT(LootGroundTrace), false, GetOwner());
-		const FVector Start = Candidate + FVector(0.f, 0.f, 180.f);
-		const FVector End = Candidate - FVector(0.f, 0.f, 400.f);
-		if (World->LineTraceSingleByChannel(Hit, Start, End, ECC_WorldStatic, Params))
-		{
-			return Hit.ImpactPoint + FVector(0.f, 0.f, 4.f);
-		}
-	}
-	return FVector(Candidate.X, Candidate.Y, Origin.Z - 35.f);
-}
-
 void ULootDropComponent::SpawnDropActorsAt(const FVector& Origin, const TArray<FLootDropResult>& Results) const
 {
 	UWorld* World = GetWorld();
@@ -194,7 +175,7 @@ void ULootDropComponent::SpawnDropActorsAt(const FVector& Origin, const TArray<F
 		// 按圆环均匀扇形错开落点 + 轻微抖动，防止多件装备叠在一起点不到
 		const float Angle = BaseAngle + (TWO_PI * static_cast<float>(i) / static_cast<float>(Count)) + FMath::FRandRange(-0.22f, 0.22f);
 		const float Radius = FMath::FRandRange(SpreadRadiusMin, FMath::Max(SpreadRadiusMin, SpreadRadiusMax));
-		const FVector TargetLoc = FindGroundPoint(Origin, Angle, Radius);
+		const FVector TargetLoc = ALootPickupActor::FindGroundPoint(this, Origin, Angle, Radius, GetOwner());
 
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

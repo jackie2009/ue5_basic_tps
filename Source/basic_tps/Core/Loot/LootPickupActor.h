@@ -96,6 +96,9 @@ public:
 	/** 解析要生成的掉落物类：Override 为空或就是本基类时，使用 Project Settings > Game > Loot 里配置的通用掉落物蓝图 */
 	static UClass* ResolvePickupClass(UClass* Override = nullptr);
 
+	/** 计算掉落物地面落点：沿射线向下检测地面，自动忽略角色/Pawn、其附着物体、物理体与已有掉落物 */
+	static FVector FindGroundPoint(const UObject* WorldContext, const FVector& Origin, float AngleRad, float Radius, const AActor* IgnoredActor = nullptr, float FallbackZOffset = -35.0f);
+
 	/** 初始化掉落数据并启动抛物线落地动画 */
 	UFUNCTION(BlueprintCallable, Category = "Loot")
 	void InitializeLoot(const FLootDropResult& InDropResult, const FVector& InStartLocation, const FVector& InTargetLocation, float InArcHeight = 95.0f);
