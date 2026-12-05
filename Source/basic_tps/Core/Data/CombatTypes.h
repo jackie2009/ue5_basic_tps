@@ -191,6 +191,7 @@ struct FCombatCalcDetail
 	int32 DamageBeforeCommit = 0;					// 扣血前的最终伤害
 	bool bIsExtraDamage = false;					// 附加伤害（连锁、灼烧）不产怒气、不回血、不再触发状态
 	int32 ExtraDamageElement = -1;					// 附加伤害的元素下标（DamageElementEnum，-1 表示无/物理）
+	bool bBackstab = false;							// 英雄从怪物背后命中（伤害已乘背击倍率）
 
 	bool bProc[ProcCount] = {};
 	float ProcDuration[ProcCount] = {};

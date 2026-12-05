@@ -81,6 +81,53 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Monster|AI")
 	FVector InitPos = FVector::ZeroVector;
 
+	// ---- 朝向与出手（转身有速度和惯性，出手后锁定方向，玩家可以趁机绕背） ----
+	// 怪物朝向完全由这里驱动，不跟随 AI 控制器朝向；播放任意蒙太奇（攻击、受击）期间朝向锁定。
+
+	/** 最大转身速度（度/秒）。越慢越容易被绕背：重型怪 90～120，普通 180，灵活怪 300+ */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Facing", meta = (DisplayName = "转身速度（度/秒）", ClampMin = "0.0"))
+	float TurnRateDegPerSec = 180.0f;
+
+	/** 转身加速度（度/秒²）：起转要加速、快对准时提前减速，越小惯性越大；0 = 没有惯性 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Facing", meta = (DisplayName = "转身加速度（度/秒²）", ClampMin = "0.0"))
+	float TurnAcceleration = 540.0f;
+
+	/** 目标在正前方这个角度以内才出手；玩家在侧面时怪物要先转过来 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Facing", meta = (DisplayName = "出手朝向容差（度）", ClampMin = "0.0", ClampMax = "180.0"))
+	float AttackFacingTolerance = 20.0f;
+
+	/** 对准目标后，再随机等待这段时间才出手，避免玩家只靠背节奏 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Facing", meta = (DisplayName = "出手随机延迟最小（秒）", ClampMin = "0.0"))
+	float AttackDelayMin = 0.1f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Facing", meta = (DisplayName = "出手随机延迟最大（秒）", ClampMin = "0.0"))
+	float AttackDelayMax = 0.3f;
+
+	/** 行为树要求出手后，最多等这么久还没对准目标就放弃这次出手 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Facing", meta = (DisplayName = "等待出手最长时间（秒）", ClampMin = "0.0"))
+	float PendingAttackTimeout = 1.5f;
+
+	/** 等待出手期间目标跑出这个距离就放弃；在这个距离以内仍会出手（玩家后撤可诱发挥空） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Facing", meta = (DisplayName = "等待出手最远距离（cm）", ClampMin = "0.0"))
+	float PendingAttackMaxDistance = 350.0f;
+
+	// ---- 背击（只算英雄对怪物的直接命中） ----
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Backstab", meta = (DisplayName = "背击伤害倍率", ClampMin = "1.0"))
+	float BackstabDamageMultiplier = 1.6f;
+
+	/** 背后扇形的总角度：120 = 正后方左右各 60° */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Backstab", meta = (DisplayName = "背击判定角度（度）", ClampMin = "0.0", ClampMax = "360.0"))
+	float BackstabAngle = 120.0f;
+
+	/** 攻击者是否在本怪物背后扇形内 */
+	UFUNCTION(BlueprintPure, Category = "Monster|Backstab")
+	bool IsAttackFromBehind(const AActor* Attacker) const;
+
+	/** 当前 Blackboard 里的攻击目标（死了的目标视为没有） */
+	UFUNCTION(BlueprintPure, Category = "Monster|AI")
+	AActor* GetAttackTargetActor() const;
+
 	// ---- 统一 AI / 战斗回调接口（供 BT Task 与 BP_MonsterBase 调用，子类可按需覆写） ----
 
 	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Monster|AI")
@@ -134,6 +181,16 @@ private:
 	void TriggerDeathRagdoll();
 	FTimerHandle RagdollTimerHandle;
 	bool bKillSkillExpGranted = false;
+
+	bool IsFacingLocked() const;
+	void UpdateFacingAndPendingAttack(float DeltaTime);
+	void CancelPendingAttack();
+
+	bool bPendingAttack = false;
+	float PendingAttackElapsed = 0.0f;
+	double AttackReadyTime = -1.0;
+	/** 当前转身角速度（度/秒，带正负） */
+	float TurnSpeed = 0.0f;
 
 public:
 	virtual void Tick(float DeltaTime) override;

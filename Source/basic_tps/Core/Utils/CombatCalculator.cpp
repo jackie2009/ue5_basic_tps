@@ -494,6 +494,20 @@ void UCombatCalculator::AdjustFinalDamage(FCombatResult& Result)
         Multiplier *= 0.25f;
     }
 
+    // 4. 背击：英雄从怪物背后扇形内的直接命中，乘怪物的背击倍率
+    Result.Calc.bBackstab = false;
+    if (!Result.Calc.bIsExtraDamage && Cast<AHeroCharacter>(Result.Attacker))
+    {
+        if (const AMonsterCharacter* MonsterVictim = Cast<AMonsterCharacter>(Result.Victim))
+        {
+            if (MonsterVictim->IsAttackFromBehind(Result.Attacker))
+            {
+                Result.Calc.bBackstab = true;
+                Multiplier *= MonsterVictim->BackstabDamageMultiplier;
+            }
+        }
+    }
+
     Result.Calc.DamageValue *= Multiplier;
     Result.FinalDamage = Result.Calc.DamageValue > 0.0f ? FMath::Max(1, FMath::RoundToInt32(Result.Calc.DamageValue)) : 0;
 }

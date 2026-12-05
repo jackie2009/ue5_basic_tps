@@ -9,6 +9,7 @@
 #include "Blueprint/AIBlueprintHelperLibrary.h"
 #include "BrainComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "NavigationSystem.h"
@@ -37,6 +38,14 @@
 AMonsterCharacter::AMonsterCharacter()
 {
 	LootDropComp = CreateDefaultSubobject<ULootDropComponent>(TEXT("LootDropComp"));
+
+	// 朝向由 UpdateFacingAndPendingAttack 按转身速度驱动，不跟随 AI 控制器（控制器朝向是瞬间对准焦点的）
+	bUseControllerRotationYaw = false;
+	if (UCharacterMovementComponent* Move = GetCharacterMovement())
+	{
+		Move->bOrientRotationToMovement = false;
+		Move->bUseControllerDesiredRotation = false;
+	}
 }
 
 void AMonsterCharacter::BeginPlay()
@@ -87,14 +96,159 @@ void AMonsterCharacter::PostInitializeComponents()
 void AMonsterCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	UpdateFacingAndPendingAttack(DeltaTime);
 }
 
 void AMonsterCharacter::Attack_Implementation()
 {
-	if (AttackSkillID > 0 && SkillComp && IsAlive())
+	if (AttackSkillID <= 0 || !SkillComp || !IsAlive())
+	{
+		return;
+	}
+	// 没有目标（测试或蓝图直接调用）：保持原来的立刻出手
+	if (!GetAttackTargetActor())
 	{
 		SkillComp->UseSkill(AttackSkillID, 1);
+		return;
 	}
+	// 有目标：先记下“要出手”，等转身对准目标、再随机延迟后才真正出手（见 UpdateFacingAndPendingAttack）
+	if (!bPendingAttack)
+	{
+		bPendingAttack = true;
+		PendingAttackElapsed = 0.0f;
+		AttackReadyTime = -1.0;
+	}
+}
+
+AActor* AMonsterCharacter::GetAttackTargetActor() const
+{
+	const UBlackboardComponent* BB = UAIBlueprintHelperLibrary::GetBlackboard(const_cast<AMonsterCharacter*>(this));
+	AActor* Target = BB ? Cast<AActor>(BB->GetValueAsObject(TEXT("attackTarget"))) : nullptr;
+	if (const ACombatCharacter* CombatTarget = Cast<ACombatCharacter>(Target))
+	{
+		if (!CombatTarget->IsAlive())
+		{
+			return nullptr;
+		}
+	}
+	return IsValid(Target) ? Target : nullptr;
+}
+
+bool AMonsterCharacter::IsFacingLocked() const
+{
+	const USkeletalMeshComponent* MeshComp = GetMesh();
+	const UAnimInstance* AnimInst = MeshComp ? MeshComp->GetAnimInstance() : nullptr;
+	return AnimInst && AnimInst->IsAnyMontagePlaying();
+}
+
+void AMonsterCharacter::CancelPendingAttack()
+{
+	bPendingAttack = false;
+	PendingAttackElapsed = 0.0f;
+	AttackReadyTime = -1.0;
+}
+
+void AMonsterCharacter::UpdateFacingAndPendingAttack(float DeltaTime)
+{
+	if (!IsAlive())
+	{
+		CancelPendingAttack();
+		return;
+	}
+
+	AActor* Target = GetAttackTargetActor();
+	const bool bLocked = IsFacingLocked();
+
+	// 1. 转身：有目标朝目标转，没目标朝移动方向转；出招、受击期间锁定
+	FVector Dir = FVector::ZeroVector;
+	if (!bLocked && TurnRateDegPerSec > 0.0f)
+	{
+		if (Target)
+		{
+			Dir = Target->GetActorLocation() - GetActorLocation();
+		}
+		else if (GetVelocity().SizeSquared2D() > 100.0f)
+		{
+			Dir = GetVelocity();
+		}
+		Dir.Z = 0.0f;
+	}
+	if (Dir.IsNearlyZero())
+	{
+		TurnSpeed = 0.0f;
+	}
+	else
+	{
+		// 带惯性：角速度按加速度变化，快对准时按“刚好停住”的速度提前减速，不会瞬间转身也不会来回摆
+		const FRotator Current = GetActorRotation();
+		const float Delta = FMath::FindDeltaAngleDegrees(Current.Yaw, Dir.Rotation().Yaw);
+		const float Accel = TurnAcceleration > 0.0f ? TurnAcceleration : UE_BIG_NUMBER;
+		const float StopSpeed = FMath::Sqrt(2.0f * Accel * FMath::Abs(Delta));
+		const float Desired = FMath::Sign(Delta) * FMath::Min(TurnRateDegPerSec, StopSpeed);
+		TurnSpeed = FMath::FInterpConstantTo(TurnSpeed, Desired, DeltaTime, Accel);
+		float Step = TurnSpeed * DeltaTime;
+		if (FMath::Abs(Step) >= FMath::Abs(Delta) && Step * Delta >= 0.0f)
+		{
+			Step = Delta;
+			TurnSpeed = 0.0f;
+		}
+		SetActorRotation(FRotator(Current.Pitch, Current.Yaw + Step, Current.Roll));
+	}
+
+	// 2. 等待出手：对准目标 → 随机延迟 → 出手（出手后蒙太奇播放期间朝向锁定，这就是破绽）
+	if (!bPendingAttack)
+	{
+		return;
+	}
+	PendingAttackElapsed += DeltaTime;
+	if (!Target || PendingAttackElapsed > PendingAttackTimeout
+		|| FVector::Dist2D(Target->GetActorLocation(), GetActorLocation()) > PendingAttackMaxDistance)
+	{
+		CancelPendingAttack();
+		return;
+	}
+	if (bLocked)
+	{
+		AttackReadyTime = -1.0;
+		return;
+	}
+
+	const FVector ToTarget = (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+	const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
+	const float AngleDeg = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Forward, ToTarget), -1.0f, 1.0f)));
+	if (AngleDeg > AttackFacingTolerance)
+	{
+		AttackReadyTime = -1.0;
+		return;
+	}
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (AttackReadyTime < 0.0)
+	{
+		AttackReadyTime = Now + FMath::FRandRange(AttackDelayMin, FMath::Max(AttackDelayMin, AttackDelayMax));
+		return;
+	}
+	if (Now >= AttackReadyTime)
+	{
+		CancelPendingAttack();
+		SkillComp->UseSkill(AttackSkillID, 1);
+	}
+}
+
+bool AMonsterCharacter::IsAttackFromBehind(const AActor* Attacker) const
+{
+	if (!IsValid(Attacker) || BackstabAngle <= 0.0f)
+	{
+		return false;
+	}
+	const FVector ToAttacker = (Attacker->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+	if (ToAttacker.IsNearlyZero())
+	{
+		return false;
+	}
+	// 背后扇形总角度 BackstabAngle：攻击者方向与身后方向的夹角 ≤ BackstabAngle / 2
+	const float CosLimit = FMath::Cos(FMath::DegreesToRadians(BackstabAngle * 0.5f));
+	return FVector::DotProduct(-GetActorForwardVector().GetSafeNormal2D(), ToAttacker) >= CosLimit;
 }
 
 void AMonsterCharacter::ResetIdleTarget_Implementation()
