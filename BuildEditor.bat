@@ -2,7 +2,7 @@
 setlocal
 
 set "PROJECT=%~dp0basic_tps.uproject"
-set "BUILD_BAT=E:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat"
+set "BUILD_BAT=E:\Program Files\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat"
 
 if not exist "%PROJECT%" (
     echo ERROR: Project file not found: "%PROJECT%"
