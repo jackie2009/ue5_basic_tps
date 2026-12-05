@@ -107,6 +107,8 @@ private:
 	float CachedBaseMaxWalkSpeed = 0.0f;
 	float LastWrittenMaxWalkSpeed = 0.0f;
 	float LastAppliedMoveSpeedScale = 1.0f;
+	/** 上一轮 CalBuffAttributes 由各 Buff 的 ApplyAttributesModify 叠加的属性增量，重算前先扣除，防止移除后残留或重复叠加 */
+	int32 LastAppliedBuffDeltas[AttributeEnum::MAX] = {};
 	void ProcessDamageHooks(FCombatResult& InResult,
 		FCombatResult (UBuffLogicBase::*Hook)(const FCombatResult&));
 

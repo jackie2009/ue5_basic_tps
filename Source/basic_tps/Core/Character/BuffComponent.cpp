@@ -16,10 +16,9 @@
 UBuffComponent::UBuffComponent()
 {
     PrimaryComponentTick.bCanEverTick = true;
-    
-    // 设置 Tick 间隔为 0.1 秒（单位是秒）
-    PrimaryComponentTick.TickInterval = 0.1f;
-  
+    // 每帧 Tick：既处理 Buff 到期/周期，也在 CharacterMovement 之前把 ActionSpeed 同步到 MaxWalkSpeed（避免被蓝图每帧移动输入覆盖）
+    PrimaryComponentTick.TickInterval = 0.0f;
+    FMemory::Memzero(LastAppliedBuffDeltas, sizeof(LastAppliedBuffDeltas));
 }
 
 void UBuffComponent::AddBuff(UBuffLogicBase *NewBuff) {
@@ -112,6 +111,7 @@ void UBuffComponent::BeginPlay()
         Character->OnCharacterDeath.AddUObject(this,&UBuffComponent::HandleOwnerDeath);
         if (UCharacterMovementComponent* MoveComp = Character->GetCharacterMovement())
         {
+            MoveComp->AddTickPrerequisiteComponent(this);
             CachedBaseMaxWalkSpeed = MoveComp->MaxWalkSpeed;
             LastWrittenMaxWalkSpeed = MoveComp->MaxWalkSpeed;
             LastAppliedMoveSpeedScale = 1.0f;
@@ -278,7 +278,17 @@ void UBuffComponent::CalBuffAttributes()
     bIsAttackAllowed = true;
     bIsMovementAllowed = true;
     ActionSpeed = 1.0f;
-   
+
+    // 先撤销上一轮由 Buff::ApplyAttributesModify 叠加的属性增量，确保 Buff 移除后属性完整还原、不重复叠加
+    for (int32 i = 0; i < AttributeEnum::MAX; ++i)
+    {
+        if (LastAppliedBuffDeltas[i] != 0)
+        {
+            BaseDataComp->Attributes[i] -= LastAppliedBuffDeltas[i];
+            LastAppliedBuffDeltas[i] = 0;
+        }
+    }
+
     // 假设接口定义类名为 UICalBaseAttributes
     IICalBaseAttributes* CalcInterface = GetOwner()->FindComponentByInterface<IICalBaseAttributes>();
 
@@ -286,13 +296,25 @@ void UBuffComponent::CalBuffAttributes()
     {
         CalcInterface->CalBaseAttributes();
     }
-    
+
+    int32 PreBuffAttributes[AttributeEnum::MAX];
+    FMemory::Memcpy(PreBuffAttributes, BaseDataComp->Attributes, sizeof(PreBuffAttributes));
+
     for (auto Item : BuffList)
     {
         if (IsValid(Item))
         {
             Item->ApplyAttributesModify();
         }
+    }
+
+    for (int32 i = 0; i < AttributeEnum::MAX; ++i)
+    {
+        LastAppliedBuffDeltas[i] = BaseDataComp->Attributes[i] - PreBuffAttributes[i];
+    }
+    if (BaseDataComp->GetCurrentHP() > BaseDataComp->GetMaxHP())
+    {
+        BaseDataComp->SetCurrentHP(BaseDataComp->GetMaxHP());
     }
 
     ActionSpeed = FMath::Clamp(ActionSpeed, MinActionSpeed, MaxActionSpeed);
