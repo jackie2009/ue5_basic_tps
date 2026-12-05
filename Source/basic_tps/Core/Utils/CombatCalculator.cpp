@@ -238,6 +238,7 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
     Result.Attacker=Attacker;
     Result.Victim=Defencer;
     Result.SkillVo=&SkillVo;
+    Result.SkillID=SkillVo.ID;
     // 无敌（跳斩滞空等）：这一下完全落空，不扣血、不判定元素、不产怒气
     if (Defencer && Defencer->CharacterDataComp && Defencer->CharacterDataComp->ActionTags.HasTag(FCombatTags::State_Invulnerable))
     {

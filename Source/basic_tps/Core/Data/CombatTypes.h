@@ -232,6 +232,10 @@ struct FCombatResult
 
  
 	const FSkillBaseVo* SkillVo = nullptr;
+
+	/** 本次命中的技能 ID（源自 SkillVo->ID，供蓝图 Buff/天赋按槽位通用判定） */
+	UPROPERTY(BlueprintReadOnly)
+	int32 SkillID = 0;
 	 
 	 
 	 
