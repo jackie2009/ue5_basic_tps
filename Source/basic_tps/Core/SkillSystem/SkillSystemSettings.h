@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
 #include "InputCoreTypes.h"
+#include "Engine/World.h"
 #include "SkillSystemSettings.generated.h"
 
 class USkillSystemConfigDataAsset;
@@ -33,6 +34,10 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "UI")
 	int32 ZOrder = 55;
+
+	/** 进入这个关卡（营地）时清空本局的技能、等级与经验 */
+	UPROPERTY(Config, EditAnywhere, Category = "Progression", meta = (DisplayName = "回到此关卡时清空技能"))
+	TSoftObjectPtr<UWorld> CampLevel = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/Camp/Lvl_Camp01.Lvl_Camp01")));
 
 	/** 怪物击杀技能经验倍率（默认 1.0；调试/测试可临时调大） */
 	UPROPERTY(Config, EditAnywhere, Category = "Progression", meta = (ClampMin = "0.0", ClampMax = "100.0"))

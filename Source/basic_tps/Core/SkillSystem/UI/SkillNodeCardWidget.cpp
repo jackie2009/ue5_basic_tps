@@ -18,18 +18,7 @@ namespace SkillCardStyle
 	const FLinearColor ParchmentText(0.90f, 0.86f, 0.76f, 1.0f);
 	const FLinearColor MutedText(0.52f, 0.49f, 0.44f, 1.0f);
 	const FLinearColor LearnReadyText(0.58f, 0.92f, 0.56f, 1.0f);
-	const FLinearColor LockWarnText(0.84f, 0.44f, 0.36f, 1.0f);
 
-	static FString TierLabel(int32 Tier)
-	{
-		switch (Tier)
-		{
-		case 1: return TEXT("基础");
-		case 2: return TEXT("进阶");
-		case 3: return TEXT("高阶");
-		default: return TEXT("精通");
-		}
-	}
 }
 
 void USkillNodeCardWidget::NativeConstruct()
@@ -74,7 +63,7 @@ void USkillNodeCardWidget::HandleActionClicked()
 	}
 }
 
-void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, bool bInSelected)
+void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, bool bInSelected, bool bInPickMode)
 {
 	CachedSkillID = InState.SkillID;
 
@@ -93,7 +82,7 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 		{
 			Tint = SkillCardStyle::UnlockedCardTint;
 		}
-		else if (InState.bCanLearn)
+		else if (bInPickMode)
 		{
 			Tint = SkillCardStyle::CanLearnCardTint;
 		}
@@ -149,9 +138,18 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 
 	if (TierText)
 	{
-		TierText->SetText(FText::FromString(FString::Printf(TEXT("[%s]"), *SkillCardStyle::TierLabel(InState.Tier))));
+		FString LevelStr;
+		if (bInPickMode)
+		{
+			LevelStr = (InState.Level == 0) ? TEXT("[新技能]") : FString::Printf(TEXT("[Lv%d → %d]"), InState.Level, InState.ShownLevel);
+		}
+		else
+		{
+			LevelStr = (InState.Level > 0) ? FString::Printf(TEXT("[Lv%d/%d]"), InState.Level, InState.MaxLevel) : TEXT("[未掌握]");
+		}
+		TierText->SetText(FText::FromString(LevelStr));
 		TierText->SetColorAndOpacity(FSlateColor(
-			InState.Tier >= 3 ? FLinearColor(0.95f, 0.72f, 0.34f, 1.0f) : FLinearColor(0.66f, 0.60f, 0.48f, 1.0f)));
+			InState.Level >= InState.MaxLevel ? FLinearColor(0.95f, 0.72f, 0.34f, 1.0f) : FLinearColor(0.66f, 0.60f, 0.48f, 1.0f)));
 	}
 
 	if (MetaText)
@@ -178,33 +176,38 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 
 	if (StatusText)
 	{
-		if (InState.bIsEquipped)
+		if (bInPickMode)
+		{
+			StatusText->SetText(FText::FromString(InState.Level == 0
+				? FString(TEXT("选中即掌握"))
+				: FString::Printf(TEXT("选中升到 Lv%d"), InState.ShownLevel)));
+			StatusText->SetColorAndOpacity(FSlateColor(SkillCardStyle::LearnReadyText));
+		}
+		else if (InState.bIsEquipped)
 		{
 			StatusText->SetText(FText::FromString(TEXT("当前已装备")));
 			StatusText->SetColorAndOpacity(FSlateColor(SkillCardStyle::GoldText));
 		}
 		else if (InState.bIsUnlocked)
 		{
-			StatusText->SetText(FText::FromString(TEXT("已学习 · 可切换装备")));
+			StatusText->SetText(FText::FromString(TEXT("已掌握 · 可切换装备")));
 			StatusText->SetColorAndOpacity(FSlateColor(SkillCardStyle::ParchmentText));
-		}
-		else if (InState.bCanLearn)
-		{
-			StatusText->SetText(FText::FromString(FString::Printf(TEXT("可学习（消耗 %d 点）"), InState.PointCost)));
-			StatusText->SetColorAndOpacity(FSlateColor(SkillCardStyle::LearnReadyText));
 		}
 		else
 		{
-			StatusText->SetText(InState.LockReason.IsEmpty()
-				? FText::FromString(FString::Printf(TEXT("需要 %d 点技能点"), InState.PointCost))
-				: InState.LockReason);
-			StatusText->SetColorAndOpacity(FSlateColor(SkillCardStyle::LockWarnText));
+			StatusText->SetText(FText::FromString(TEXT("未掌握（升级时三选一抽到即可掌握）")));
+			StatusText->SetColorAndOpacity(FSlateColor(SkillCardStyle::MutedText));
 		}
 	}
 
 	if (ActionButton && ActionButtonText)
 	{
-		if (InState.bIsEquipped)
+		if (bInPickMode)
+		{
+			ActionButtonText->SetText(FText::FromString(InState.Level == 0 ? TEXT("掌握") : TEXT("升级")));
+			ActionButton->SetIsEnabled(true);
+		}
+		else if (InState.bIsEquipped)
 		{
 			ActionButtonText->SetText(FText::FromString(TEXT("使用中")));
 			ActionButton->SetIsEnabled(false);
@@ -214,18 +217,9 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 			ActionButtonText->SetText(FText::FromString(TEXT("装备")));
 			ActionButton->SetIsEnabled(true);
 		}
-		else if (InState.bCanLearn)
-		{
-			ActionButtonText->SetText(FText::FromString(FString::Printf(TEXT("学习 (%d点)"), InState.PointCost)));
-			ActionButton->SetIsEnabled(true);
-		}
 		else
 		{
-			const FString LockText = InState.LockReason.ToString();
-			const bool bRegionLocked = (InState.RequiredClearedRegion > 0 && LockText.Contains(TEXT("区域")));
-			ActionButtonText->SetText(FText::FromString(bRegionLocked
-				? FString::Printf(TEXT("区域%d · %d点"), InState.RequiredClearedRegion, InState.PointCost)
-				: FString::Printf(TEXT("需 %d 点"), InState.PointCost)));
+			ActionButtonText->SetText(FText::FromString(TEXT("未掌握")));
 			ActionButton->SetIsEnabled(false);
 		}
 	}

@@ -100,6 +100,7 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Ski
     if (IsValid(SkillLogicData) && SkillLogicData->HasAnyFlags(RF_ClassDefaultObject))
     {
         SkillLogicData = NewObject<USkillLogicBase>(Attacker, SkillLogicData->GetClass());
+        SkillLogicData->ApplySkillLevel(SkillLevel);
     }
     if (!IsValid(SkillLogicData)) return false;
     if (!SkillLogicData->CanCastSkill(Attacker)) return false;

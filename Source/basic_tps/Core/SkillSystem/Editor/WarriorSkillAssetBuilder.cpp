@@ -344,7 +344,6 @@ namespace WarriorSkillBuild
 		Entry->SkillID = SkillID;
 		Entry->DisplayNameOverride = FText::FromString(Name);
 		Entry->DescriptionOverride = FText::FromString(Desc);
-		Entry->PointCost = Cost;
 		Entry->Tier = Tier;
 		Entry->bUnlockedByDefault = false;
 		FString Ids;

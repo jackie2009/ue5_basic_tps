@@ -670,11 +670,13 @@ bool AHeroCharacter::UseSkillSlot(int32 SlotIndex, int32 CurrentWeaponType, ACom
 		return false;
 	}
 	int32 SkillID = GetEquippedSkillID(SlotIndex);
+	int32 SkillLevel = 1;
 	if (USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(this))
 	{
 		SkillSub->SyncEquippedSkillsToHero(this);
 		SkillID = SkillSub->GetEquippedSkill(SlotIndex);
-		if (SkillID <= 0 || !SkillSub->IsSkillUnlocked(SkillID))
+		SkillLevel = SkillSub->GetSkillLevel(SkillID);
+		if (SkillID <= 0 || SkillLevel <= 0)
 		{
 			return false;
 		}
@@ -683,7 +685,7 @@ bool AHeroCharacter::UseSkillSlot(int32 SlotIndex, int32 CurrentWeaponType, ACom
 	{
 		return false;
 	}
-	return SkillComp->UseSkill(SkillID, CurrentWeaponType, 1, TryToTarget);
+	return SkillComp->UseSkill(SkillID, CurrentWeaponType, SkillLevel, TryToTarget);
 }
 
 FString AHeroCharacter::GetEquippedSkillDisplayName(int32 SlotIndex) const

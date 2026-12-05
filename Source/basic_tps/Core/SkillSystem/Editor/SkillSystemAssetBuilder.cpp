@@ -1248,60 +1248,65 @@ bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 	USkillProgressionSubsystem* Sub = NewObject<USkillProgressionSubsystem>(TestLocalPlayer);
 	USkillSystemConfigDataAsset* Config = NewObject<USkillSystemConfigDataAsset>(GetTransientPackage());
 	Config->PopulateDefaults();
+
+	const int32 LastSlot = Config->SlotCatalogs.Num() - 1;
+	Config->SlotCatalogs[LastSlot].RequiredMasteredSkills = 2;
 	Sub->OverrideConfigForTest(Config);
 
-	// 1. 初始状态：默认所有技能均未学习、不可使用，4 个槽位数组全为 0，可用技能点=0
+	// 1. 初始：没有技能、没有点数、没有三选一
 	TestEqual(TEXT("Initial available points is 0"), Sub->GetAvailableSkillPoints(), 0);
-	TestEqual(TEXT("Slot count is 4"), Sub->GetSlotCount(), 4);
-	TestFalse(TEXT("HeavyStrike 100004 initially locked"), Sub->IsSkillUnlocked(100004));
-	TestFalse(TEXT("ShieldPush 100001 initially locked"), Sub->IsSkillUnlocked(100001));
-	TestFalse(TEXT("ShieldThrow 200010 initially locked"), Sub->IsSkillUnlocked(200010));
-	for (int32 SlotIdx = 0; SlotIdx < 4; ++SlotIdx)
+	TestFalse(TEXT("No pick pending at start"), Sub->HasPendingPick());
+	TestEqual(TEXT("Nothing mastered"), Sub->GetMasteredSkillCount(), 0);
+	TestFalse(TEXT("Cannot equip unmastered 100001"), Sub->EquipSkillToSlot(1, 100001));
+
+	// 2. 经验够 1 点就出三选一（默认第 1 点 300）
+	TestEqual(TEXT("299 XP not enough"), Sub->AddSkillExp(299), 0);
+	TestEqual(TEXT("1 more XP -> 1 point"), Sub->AddSkillExp(1), 1);
+	TestTrue(TEXT("Pick pending after earning a point"), Sub->HasPendingPick());
+	TestTrue(TEXT("At most 3 choices"), Sub->GetPickChoices().Num() <= 3);
+	TestFalse(TEXT("Cannot pick a skill that is not offered"), Sub->PickSkill(-1));
+
+	// 3. 一直选第一个候选：首次 = 掌握（1 级），再次 = 升级，不超过最高等级；R 槽要先掌握 2 个技能才出现
+	Sub->AddBonusSkillPoints(60);
+	int32 Picks = 0;
+	while (Sub->HasPendingPick() && Picks < 80)
 	{
-		TestEqual(*FString::Printf(TEXT("Slot %d initially empty"), SlotIdx), Sub->GetEquippedSkill(SlotIdx), 0);
+		const int32 Mastered = Sub->GetMasteredSkillCount();
+		for (const int32 ChoiceID : Sub->GetPickChoices())
+		{
+			int32 ChoiceSlot = INDEX_NONE;
+			Config->FindSkillEntry(ChoiceID, &ChoiceSlot);
+			if (ChoiceSlot == LastSlot)
+			{
+				TestTrue(TEXT("Last slot offered only after 2 mastered"), Mastered >= 2);
+			}
+		}
+		const int32 ID = Sub->GetPickChoices()[0];
+		const int32 Before = Sub->GetSkillLevel(ID);
+		TestTrue(TEXT("Pick offered skill"), Sub->PickSkill(ID));
+		TestEqual(TEXT("Pick raises level by 1"), Sub->GetSkillLevel(ID), Before + 1);
+		TestTrue(TEXT("Level within max"), Sub->GetSkillLevel(ID) <= Sub->GetSkillMaxLevel(ID));
+		++Picks;
 	}
-	TestFalse(TEXT("Cannot equip unlearned 100001 to Slot 1"), Sub->EquipSkillToSlot(1, 100001));
-	TestFalse(TEXT("Cannot learn 100001 with 0 points"), Sub->LearnSkill(100001));
+	TestTrue(TEXT("Picked at least once"), Picks > 0);
 
-	// 2. 击杀经验转化为技能点（第1点 400，第2点 +600=1000，第3点 +900=1900）
-	TestEqual(TEXT("300 XP not enough for point 1"), Sub->AddSkillExp(300), 0);
-	TestEqual(TEXT("Total XP is 300"), Sub->GetTotalSkillExp(), static_cast<int64>(300));
-	TestEqual(TEXT("Adding 100 XP crosses 400 -> +1 point"), Sub->AddSkillExp(100), 1);
-	TestEqual(TEXT("Available points == 1"), Sub->GetAvailableSkillPoints(), 1);
+	// 4. 已掌握的同槽技能可以切换装备，不能装到别的槽
+	for (int32 SlotIdx = 0; SlotIdx <= LastSlot; ++SlotIdx)
+	{
+		for (const FSkillUnlockEntry& Entry : Config->SlotCatalogs[SlotIdx].Skills)
+		{
+			if (Sub->IsSkillUnlocked(Entry.SkillID))
+			{
+				TestTrue(TEXT("Equip mastered skill to its slot"), Sub->EquipSkillToSlot(SlotIdx, Entry.SkillID));
+				TestFalse(TEXT("Cannot equip into another slot"), Sub->EquipSkillToSlot((SlotIdx + 1) % (LastSlot + 1), Entry.SkillID));
+			}
+		}
+	}
 
-	// Boss 击杀一次获得 1500 经验（累计 1900 -> 再得 2 点，总计 3 点）
-	TestEqual(TEXT("Boss 1500 XP grants 2 points"), Sub->AddSkillExp(1500), 2);
-	TestEqual(TEXT("Available points == 3"), Sub->GetAvailableSkillPoints(), 3);
-
-	// 3. 学习槽位 0 基础技能 100004 重击（消耗 1 点）-> 自动装备到槽位 0，剩余 2 点
-	TestTrue(TEXT("Learn Slot 0 skill 100004 HeavyStrike (cost 1)"), Sub->LearnSkill(100004));
-	TestEqual(TEXT("Remaining points == 2"), Sub->GetAvailableSkillPoints(), 2);
-	TestEqual(TEXT("Slot 0 auto-equipped 100004"), Sub->GetEquippedSkill(0), 100004);
-
-	// 仅学习无升级：不能重复学习已激活技能
-	TestFalse(TEXT("Cannot re-learn/upgrade already unlocked skill"), Sub->LearnSkill(100004));
-
-	// 4. 学习槽位 0 进阶技能 200008（消耗 2 点）并在槽位 0 的两个技能之间自由切换
-	TestTrue(TEXT("Learn Slot 0 tier-2 skill 200008 (cost 2)"), Sub->LearnSkill(200008));
-	TestEqual(TEXT("Remaining points == 0"), Sub->GetAvailableSkillPoints(), 0);
-	TestTrue(TEXT("Equip 200008 to Slot 0"), Sub->EquipSkillToSlot(0, 200008));
-	TestEqual(TEXT("Slot 0 now equipped 200008"), Sub->GetEquippedSkill(0), 200008);
-	TestTrue(TEXT("Switch Slot 0 back to 100004"), Sub->EquipSkillToSlot(0, 100004));
-	TestEqual(TEXT("Slot 0 switched back to 100004"), Sub->GetEquippedSkill(0), 100004);
-
-	// 不能把槽位 0 的技能装到槽位 1
-	TestFalse(TEXT("Cannot equip Slot 0 skill into Slot 1"), Sub->EquipSkillToSlot(1, 100004));
-
-	// 5. 高阶技能 200007（槽位 3，消耗 4 点，前置 200005）校验前置与高点数要求
-	Sub->AddBonusSkillPoints(6);
-	TestFalse(TEXT("Cannot learn 200007 without prerequisite 200005"), Sub->LearnSkill(200007));
-	TestTrue(TEXT("Learn prerequisite 200005 (cost 2)"), Sub->LearnSkill(200005));
-	TestEqual(TEXT("Slot 3 auto-equipped 200005"), Sub->GetEquippedSkill(3), 200005);
-	TestTrue(TEXT("Learn high-tier 200007 (cost 4)"), Sub->LearnSkill(200007));
-	TestEqual(TEXT("Points spent accurately to 0"), Sub->GetAvailableSkillPoints(), 0);
-	TestTrue(TEXT("Equip high-tier 200007 to Slot 3"), Sub->EquipSkillToSlot(3, 200007));
-	TestEqual(TEXT("Slot 3 now equipped 200007"), Sub->GetEquippedSkill(3), 200007);
-
+	// 5. 重置后全部清空
+	Sub->ResetProgression();
+	TestEqual(TEXT("Reset clears mastered skills"), Sub->GetMasteredSkillCount(), 0);
+	TestFalse(TEXT("Reset clears pending pick"), Sub->HasPendingPick());
 	return true;
 }
 

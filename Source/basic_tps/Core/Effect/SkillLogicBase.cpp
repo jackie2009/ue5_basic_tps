@@ -51,6 +51,38 @@ bool USkillLogicBase::CanCastSkill_Implementation(ACombatCharacter* InOwner) con
 	return true;
 }
 
+void USkillLogicBase::ApplySkillLevel(int32 InSkillLevel)
+{
+	SkillLevel = FMath::Max(1, InSkillLevel);
+	const int32 Steps = SkillLevel - 1;
+	if (Steps <= 0)
+	{
+		return;
+	}
+	for (const TPair<FName, float>& Bonus : LevelBonus)
+	{
+		FProperty* Prop = GetClass()->FindPropertyByName(Bonus.Key);
+		void* Ptr = Prop ? Prop->ContainerPtrToValuePtr<void>(this) : nullptr;
+		const double Add = static_cast<double>(Bonus.Value) * Steps;
+		if (const FIntProperty* IntProp = CastField<FIntProperty>(Prop))
+		{
+			IntProp->SetPropertyValue(Ptr, IntProp->GetPropertyValue(Ptr) + FMath::RoundToInt(Add));
+		}
+		else if (const FFloatProperty* FloatProp = CastField<FFloatProperty>(Prop))
+		{
+			FloatProp->SetPropertyValue(Ptr, FloatProp->GetPropertyValue(Ptr) + static_cast<float>(Add));
+		}
+		else if (const FDoubleProperty* DoubleProp = CastField<FDoubleProperty>(Prop))
+		{
+			DoubleProp->SetPropertyValue(Ptr, DoubleProp->GetPropertyValue(Ptr) + Add);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("%s 的每级加成：找不到数值变量 %s"), *GetClass()->GetName(), *Bonus.Key.ToString());
+		}
+	}
+}
+
  
 void USkillLogicBase::PreDamageProcess_Ref(FCombatResult& InOutResult)
 {

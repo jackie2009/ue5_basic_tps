@@ -5,7 +5,7 @@
 
 class UTexture2D;
 
-/** 单个可学习技能的配置条目（仅学习激活，无升级概念） */
+/** 单个技能的配置条目（三选一抽到即掌握，再抽到升级；最高等级 = SkillBaseVo 里该技能的等级行数） */
 USTRUCT(BlueprintType)
 struct BASIC_TPS_API FSkillUnlockEntry
 {
@@ -27,23 +27,15 @@ struct BASIC_TPS_API FSkillUnlockEntry
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill")
 	TSoftObjectPtr<UTexture2D> Icon;
 
-	/** 学习该技能消耗的技能点数（越高级技能点数越高） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill", meta = (ClampMin = "0"))
-	int32 PointCost = 1;
-
-	/** 技能阶位（1=基础，2=进阶，3=高阶，4=精通），用于 UI 排序与徽章显示 */
+	/** 技能阶位（1=基础，2=进阶，3=高阶，4=精通），用于 UI 排序 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill", meta = (ClampMin = "1", ClampMax = "4"))
 	int32 Tier = 1;
 
-	/** 可选前置技能 ID（0 = 无前置要求） */
+	/** 可选前置技能 ID（0 = 无前置；掌握前置技能后才会出现在三选一里） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill")
 	int32 PrerequisiteSkillID = 0;
 
-	/** 可选前置通关区域（0 = 无前置，1/2/3 = 需先通关区域 1/2/3） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill", meta = (ClampMin = "0", DisplayName = "前置通关区域"))
-	int32 RequiredClearedRegion = 0;
-
-	/** 新建角色是否默认已学习（默认 false：全部技能需消耗点数学习） */
+	/** 每局开始时是否已掌握（1 级） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill")
 	bool bUnlockedByDefault = false;
 };
@@ -61,6 +53,10 @@ struct BASIC_TPS_API FSkillSlotCatalog
 	/** 槽位当前快捷键展示文案（纯展示配置，例如 "右键" / "Q" / "E" / "C"，C++ 逻辑不依赖此值） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Slot")
 	FText KeyCapLabel;
+
+	/** 已掌握技能数达到这个值后，本槽位的技能才进入三选一（如 R 槽终极技填 2） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Slot", meta = (ClampMin = "0", DisplayName = "进池需已掌握技能数"))
+	int32 RequiredMasteredSkills = 0;
 
 	/** 该槽位下允许学习与切换装备的多个技能 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Slot")
@@ -90,9 +86,6 @@ struct BASIC_TPS_API FSkillNodeViewState
 	TSoftObjectPtr<UTexture2D> Icon;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	int32 PointCost = 1;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	int32 Tier = 1;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
@@ -101,8 +94,16 @@ struct BASIC_TPS_API FSkillNodeViewState
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	FText PrerequisiteName;
 
+	/** 当前等级（0 = 未掌握） */
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	int32 RequiredClearedRegion = 0;
+	int32 Level = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Skill")
+	int32 MaxLevel = 1;
+
+	/** 冷却 / 体力 / 描述对应的等级（三选一里显示选中后的下一级） */
+	UPROPERTY(BlueprintReadOnly, Category = "Skill")
+	int32 ShownLevel = 1;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	float CooldownSeconds = 0.0f;
@@ -119,9 +120,4 @@ struct BASIC_TPS_API FSkillNodeViewState
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	bool bIsEquipped = false;
 
-	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	bool bCanLearn = false;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	FText LockReason;
 };

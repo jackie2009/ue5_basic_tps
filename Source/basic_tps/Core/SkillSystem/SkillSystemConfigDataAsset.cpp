@@ -20,7 +20,6 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 			E.SkillID = 100004; // 重击
 			E.DisplayNameOverride = FText::FromString(TEXT("重击"));
 			E.DescriptionOverride = FText::FromString(TEXT("消耗 1 点怒气，高举武器全力下劈造成 300% 纯物理伤害（不触发元素效果）。"));
-			E.PointCost = 1;
 			E.Tier = 1;
 			E.bUnlockedByDefault = false;
 		}
@@ -29,7 +28,6 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 			E.SkillID = 100011; // 旋风斩
 			E.DisplayNameOverride = FText::FromString(TEXT("旋风斩"));
 			E.DescriptionOverride = FText::FromString(TEXT("按住持续旋转，每 0.5 秒对身边敌人造成 60% 武器伤害（带武器元素），每下消耗 8 体力，打中获得 0.1 怒气；松开或体力进入无力区时收招。旋转时不能闪避。"));
-			E.PointCost = 2;
 			E.Tier = 2;
 			E.bUnlockedByDefault = false;
 		}
@@ -38,7 +36,6 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 			E.SkillID = 200008; // 火球
 			E.DisplayNameOverride = FText::FromString(TEXT("火球术"));
 			E.DescriptionOverride = FText::FromString(TEXT("朝前方释放一枚炽烈火球，对命中目标造成火焰伤害并有机会触发灼烧。"));
-			E.PointCost = 2;
 			E.Tier = 2;
 			E.bUnlockedByDefault = false;
 		}
@@ -47,7 +44,6 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 			E.SkillID = 200006; // 标记
 			E.DisplayNameOverride = FText::FromString(TEXT("猎杀标记"));
 			E.DescriptionOverride = FText::FromString(TEXT("锁定并标记敌方目标，使其在持续时间内更易遭受致命打击。"));
-			E.PointCost = 3;
 			E.Tier = 3;
 			E.bUnlockedByDefault = false;
 		}
@@ -64,7 +60,6 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 			E.SkillID = 100001; // 盾牌冲锋
 			E.DisplayNameOverride = FText::FromString(TEXT("盾牌冲锋"));
 			E.DescriptionOverride = FText::FromString(TEXT("举盾向前猛烈冲撞，击退并重创前方敌人。"));
-			E.PointCost = 1;
 			E.Tier = 1;
 			E.bUnlockedByDefault = false;
 		}
@@ -73,7 +68,6 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 			E.SkillID = 100010; // 跳斩（替换原疾风突进 200004）
 			E.DisplayNameOverride = FText::FromString(TEXT("跳斩"));
 			E.DescriptionOverride = FText::FromString(TEXT("跳向准星落点（最远 10 米，也可以跳向空地撤离），滞空时不受伤害，落地对周围敌人造成 200% 武器伤害，打中获得 0.5 怒气。只耗体力。"));
-			E.PointCost = 2;
 			E.Tier = 2;
 			E.bUnlockedByDefault = false;
 		}
@@ -90,7 +84,6 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 			E.SkillID = 200010; // 盾牌投掷
 			E.DisplayNameOverride = FText::FromString(TEXT("盾牌投掷"));
 			E.DescriptionOverride = FText::FromString(TEXT("将盾牌全力掷出打击远处的敌人。"));
-			E.PointCost = 1;
 			E.Tier = 1;
 			E.bUnlockedByDefault = false;
 		}
@@ -99,7 +92,6 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 			E.SkillID = 200001; // 投掷冰弹
 			E.DisplayNameOverride = FText::FromString(TEXT("投掷冰弹"));
 			E.DescriptionOverride = FText::FromString(TEXT("掷出凝聚寒霜的冰弹，对目标造成冰霜伤害并施加减速与冻结威胁。"));
-			E.PointCost = 2;
 			E.Tier = 2;
 			E.bUnlockedByDefault = false;
 		}
@@ -116,7 +108,6 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 			E.SkillID = 200002; // 寒冰盾
 			E.DisplayNameOverride = FText::FromString(TEXT("寒冰护盾"));
 			E.DescriptionOverride = FText::FromString(TEXT("唤起寒冰护壁包裹自身，抵御袭来的致命伤害并震慑近身之敌。"));
-			E.PointCost = 1;
 			E.Tier = 1;
 			E.bUnlockedByDefault = false;
 		}
@@ -125,7 +116,6 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 			E.SkillID = 200005; // 被动-雷电
 			E.DisplayNameOverride = FText::FromString(TEXT("雷霆灌注"));
 			E.DescriptionOverride = FText::FromString(TEXT("引导雷电之力附着战斗姿态，使攻击伴随落雷打击。"));
-			E.PointCost = 2;
 			E.Tier = 2;
 			E.bUnlockedByDefault = false;
 		}
@@ -134,26 +124,14 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 			E.SkillID = 200007; // 被动-雷电链
 			E.DisplayNameOverride = FText::FromString(TEXT("连锁闪电"));
 			E.DescriptionOverride = FText::FromString(TEXT("高阶雷电秘术，触发的电弧会在周围多名敌人之间跳跃传导。"));
-			E.PointCost = 4;
 			E.Tier = 3;
 			E.PrerequisiteSkillID = 200005;
 			E.bUnlockedByDefault = false;
 		}
 	}
 
-	// 经验转技能点单级增量表（对标第一章 1-1 / 1-2 / 1-3 怪物经验产出）
-	ExpThresholdsPerPoint = {
-		400,   // 第 1 点（累计 400）
-		600,   // 第 2 点（累计 1,000）
-		900,   // 第 3 点（累计 1,900）
-		1300,  // 第 4 点（累计 3,200）
-		1800,  // 第 5 点（累计 5,000）
-		2400,  // 第 6 点（累计 7,400）
-		3200,  // 第 7 点（累计 10,600）
-		4200,  // 第 8 点（累计 14,800）
-		5500,  // 第 9 点（累计 20,300）
-		7000   // 第 10 点（累计 27,300）
-	};
+	// 经验转技能点单级增量表（每得 1 点弹一次三选一；回营地清零，按一关的经验产出：1-1 约 5 次、1-2 约 10 次、1-3 约 15 次）
+	ExpThresholdsPerPoint = { 300, 400, 500, 650, 800, 950, 1100, 1250, 1400, 1600, 1800, 2000, 2200, 2400, 2600, 2800, 3000, 3200, 3400, 3600, 3800, 4000, 4200, 4400, 4600 };
 	OverflowGrowthMultiplier = 1.25f;
 	StartingSkillPoints = 0;
 }

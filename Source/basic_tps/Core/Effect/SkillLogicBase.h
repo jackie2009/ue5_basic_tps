@@ -46,6 +46,19 @@ public:
 		meta = (ToolTip = "施放条件检查（在扣除资源/进入冷却前及 HUD 可用状态刷新时调用），默认返回 true。"))
 	bool CanCastSkill(ACombatCharacter* InOwner) const;
 
+	/** 本次施放的技能等级（1 起，UseSkill 按已学等级写入） */
+	UPROPERTY(BlueprintReadOnly, Category = "Level")
+	int32 SkillLevel = 1;
+
+	/**
+	 * 每升一级给本技能变量加多少（变量名 → 每级增量），例如 DamagePercent → 40、BannerDuration → 2。
+	 * 施放时按 (等级 - 1) 倍加到这次的技能实例上；只支持整数 / 浮点变量。
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Level", meta = (DisplayName = "每级加成"))
+	TMap<FName, float> LevelBonus;
+
+	void ApplySkillLevel(int32 InSkillLevel);
+
 	UFUNCTION(BlueprintImplementableEvent ,meta=(ToolTip="技能被创建出来时 这时还没碰撞到目标"))
 	void ExecuteOnStart();
 	

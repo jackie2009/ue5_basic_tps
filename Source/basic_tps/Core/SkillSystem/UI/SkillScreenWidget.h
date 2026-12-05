@@ -49,6 +49,10 @@ public:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> CloseButton;
 
+	/** 底部说明（WBP 里的 FooterHintText） */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> FooterHintText;
+
 	// ---- 上部：动态技能槽位标签容器（根据配置表槽位数组自动生成 N 个 WBP_SkillSlotTab） ----
 
 	UPROPERTY(meta = (BindWidget))
@@ -134,4 +138,6 @@ private:
 
 	int32 SelectedSlotIndex = 0;
 	int32 SelectedSkillID = 0;
+	/** 有待选的三选一时，列表显示候选卡并隐藏槽位标签与关闭按钮 */
+	bool bPickMode = false;
 };

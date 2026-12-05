@@ -17,7 +17,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnSkillSlotEquippedChanged, int32,
 
 /**
  * 技能成长与槽位数组（SlotIndex = 0, 1, 2, ...）管理子系统。
- * 底层完全按数组下标管理槽位，不感知具体快捷键映射；切关卡自动保留经验、点数、已学技能与装备槽位。
+ * 肉鸽式成长：每得 1 点技能点就暂停并弹出三选一，首次选中 = 掌握（1 级），再选中 = 升级（最高 = 技能表等级行数）。
+ * 切战斗关卡保留；进入营地关卡（USkillSystemSettings::CampLevel）时清空。
  */
 UCLASS()
 class BASIC_TPS_API USkillProgressionSubsystem : public ULocalPlayerSubsystem
@@ -65,23 +66,35 @@ public:
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Progression")
 	int32 GetAvailableSkillPoints() const;
 
-	/** 当前已通关的最高区域编号（0 = 未通关任何区域，1/2/3 = 已通关区域 1/2/3） */
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Progression")
-	int32 GetHighestClearedRegion() const { return HighestClearedRegion; }
-
-	/** 设置当前已通关的最高区域编号（测试/存档恢复用） */
-	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Progression")
-	void SetHighestClearedRegion(int32 NewRegion);
-
-	/** 记录通关指定区域（仅向前推进，不回退） */
-	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Progression")
-	void MarkRegionCleared(int32 RegionIndex);
-
 	/** 查询当前距下一点技能点的经验进度（当前阶内已累计经验 / 本阶所需总经验 / 0~1 百分比） */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Progression")
 	void GetNextPointExpProgress(int32& OutExpInCurrentStep, int32& OutExpRequiredForNext, float& OutPercent) const;
 
-	// ==================== 技能学习（仅解锁激活，无升级）与槽位数组管理 ====================
+	// ==================== 三选一：掌握与升级 ====================
+
+	/** 技能当前等级（0 = 未掌握） */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
+	int32 GetSkillLevel(int32 SkillID) const;
+
+	/** 技能最高等级 = SkillBaseVo 里该技能的等级行数 */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
+	int32 GetSkillMaxLevel(int32 SkillID) const;
+
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
+	int32 GetMasteredSkillCount() const;
+
+	/** 当前三选一的候选技能（空 = 没有待选） */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
+	const TArray<int32>& GetPickChoices() const { return PickChoices; }
+
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
+	bool HasPendingPick() const { return PickChoices.Num() > 0; }
+
+	/** 选中一个候选：未掌握则掌握（所属槽位为空时自动装备），已掌握则升 1 级 */
+	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Skills")
+	bool PickSkill(int32 SkillID);
+
+	// ==================== 槽位数组管理 ====================
 
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
 	int32 GetSlotCount() const;
@@ -91,13 +104,6 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
 	bool IsSkillUnlocked(int32 SkillID) const;
-
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
-	bool CanLearnSkill(int32 SkillID, FText& OutFailureReason) const;
-
-	/** 学习（激活）指定技能，扣除对应技能点；若所属槽位为空则自动装备 */
-	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Skills")
-	bool LearnSkill(int32 SkillID);
 
 	/** 将已学习的技能装备到所属槽位（SlotIndex = 0, 1, 2, ...） */
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Skills")
@@ -127,9 +133,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|UI")
 	TArray<FSkillNodeViewState> BuildSlotSkillStates(int32 SlotIndex) const;
 
-	/** 构造单个技能的 UI 视图详情 */
+	/** 构造单个技能的 UI 视图详情（bPreviewNextLevel：冷却 / 体力 / 描述显示选中后的下一级） */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|UI")
-	bool BuildSkillViewState(int32 SkillID, FSkillNodeViewState& OutState) const;
+	bool BuildSkillViewState(int32 SkillID, FSkillNodeViewState& OutState, bool bPreviewNextLevel = false) const;
 
 	/** 查询某槽位下已学数量 / 总配置数量 */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|UI")
@@ -143,6 +149,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|UI")
 	void OpenSkillScreen();
 
+	/** 关闭技能界面（有待选的三选一时不关） */
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|UI")
 	void CloseSkillScreen();
 
@@ -170,8 +177,12 @@ private:
 	AHeroCharacter* GetCurrentLocalHero() const;
 	bool IsGameViewportFocused() const;
 	void HandlePreLoadMap(const FString& MapName);
+	void CloseSkillScreenInternal();
+	void OfferPickIfNeeded();
+	void RollPickChoices();
+	void UpdatePickPause();
 	FString ResolveSkillName(int32 SkillID, const FText& OverrideName) const;
-	FString ResolveSkillDescription(int32 SkillID, const FText& OverrideDesc) const;
+	FString ResolveSkillDescription(int32 SkillID, const FText& OverrideDesc, int32 Level = 1) const;
 
 	UPROPERTY(Transient)
 	mutable TObjectPtr<USkillSystemConfigDataAsset> CachedConfig;
@@ -184,15 +195,18 @@ private:
 
 	bool bProgressionInitialized = false;
 	bool bPrevShowCursor = false;
+	bool bPausedForPick = false;
 
 	int64 TotalSkillExp = 0;
 	int64 ExpConsumedForEarnedPoints = 0;
 	int32 EarnedSkillPoints = 0;
 	int32 BonusSkillPoints = 0;
 	int32 SpentSkillPoints = 0;
-	int32 HighestClearedRegion = 0;
 
-	TSet<int32> UnlockedSkillIDs;
+	/** 已掌握技能的等级（SkillID → 1..最高等级） */
+	TMap<int32, int32> SkillLevels;
+
+	TArray<int32> PickChoices;
 
 	/** 各槽位当前装备的技能 ID 数组（下标即 SlotIndex，0 = 空槽） */
 	TArray<int32> EquippedSkillSlots;
