@@ -33,9 +33,15 @@ public:
 	void RegisterPickup(ALootPickupActor* Pickup);
 	void UnregisterPickup(ALootPickupActor* Pickup);
 
-	/** 拾取距离玩家最近的可拾取掉落物（默认半径 260cm） */
+	/** F 键拾取半径（cm），也是地面装备高亮的范围 */
+	static constexpr float PickupRadius = 260.0f;
+
+	/** 拾取距离玩家最近的可拾取掉落物 */
 	UFUNCTION(BlueprintCallable, Category = "Loot")
 	bool TryPickupNearestForPlayer(float MaxDistance = 260.0f);
+
+	/** 玩家附近（拾取半径内）最近的已落地掉落物，按 F 会捡这件；每帧只算一次 */
+	ALootPickupActor* GetFocusedPickup();
 
 	/** GM 发放指定 BaseID 道具到玩家背包（TargetQuality < 0 时按物品默认 QualityMin 生成） */
 	UFUNCTION(BlueprintCallable, Category = "Loot|GM")
@@ -74,7 +80,11 @@ private:
 	void UnregisterConsoleCommands();
 	void SpawnTestLootAtPlayer(FName ProfileId, int32 MonsterLevel, float MagicFind, int32 BaseGold);
 
+	ALootPickupActor* FindNearestPickupForPlayer(float MaxDistance);
+
 	TArray<TWeakObjectPtr<ALootPickupActor>> ActivePickups;
+	TWeakObjectPtr<ALootPickupActor> FocusedPickup;
+	uint64 FocusedFrame = 0;
 	TSharedPtr<FLootPickupInputProcessor> InputProcessor;
 	TArray<IConsoleObject*> ConsoleCommands;
 

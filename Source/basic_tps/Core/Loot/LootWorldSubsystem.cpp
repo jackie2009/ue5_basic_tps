@@ -96,18 +96,17 @@ bool ULootWorldSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 	{
 		if (PC->bShowMouseCursor) return false;
 	}
-	return TryPickupNearestForPlayer(260.0f);
+	return TryPickupNearestForPlayer(PickupRadius);
 }
 
-bool ULootWorldSubsystem::TryPickupNearestForPlayer(float MaxDistance)
+ALootPickupActor* ULootWorldSubsystem::FindNearestPickupForPlayer(float MaxDistance)
 {
 	UWorld* World = GetWorld();
 	APawn* PlayerPawn = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
-	if (!PlayerPawn) return false;
+	if (!PlayerPawn) return nullptr;
 
 	const FVector PlayerLoc = PlayerPawn->GetActorLocation();
-	const float MaxDistSq = FMath::Square(MaxDistance);
-	float BestDistSq = MaxDistSq;
+	float BestDistSq = FMath::Square(MaxDistance);
 	ALootPickupActor* BestPickup = nullptr;
 
 	for (int32 i = ActivePickups.Num() - 1; i >= 0; --i)
@@ -127,8 +126,24 @@ bool ULootWorldSubsystem::TryPickupNearestForPlayer(float MaxDistance)
 			BestPickup = Pickup;
 		}
 	}
+	return BestPickup;
+}
 
-	return BestPickup ? BestPickup->TryPickupBy(PlayerPawn) : false;
+ALootPickupActor* ULootWorldSubsystem::GetFocusedPickup()
+{
+	if (FocusedFrame != GFrameCounter)
+	{
+		FocusedFrame = GFrameCounter;
+		FocusedPickup = FindNearestPickupForPlayer(PickupRadius);
+	}
+	return FocusedPickup.Get();
+}
+
+bool ULootWorldSubsystem::TryPickupNearestForPlayer(float MaxDistance)
+{
+	ALootPickupActor* BestPickup = FindNearestPickupForPlayer(MaxDistance);
+	APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(GetWorld(), 0);
+	return (BestPickup && PlayerPawn) ? BestPickup->TryPickupBy(PlayerPawn) : false;
 }
 
 void ULootWorldSubsystem::SpawnTestLootAtPlayer(FName ProfileId, int32 MonsterLevel, float MagicFind, int32 BaseGold)
