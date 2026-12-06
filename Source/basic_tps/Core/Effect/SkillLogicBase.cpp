@@ -5,7 +5,37 @@
 #include "BuffLogicBase.h"
 #include "MagicEffect.h"
 #include "basic_tps/Core/Character/BuffComponent.h"
+#include "basic_tps/Core/Character/HeroCharacter.h"
+#include "basic_tps/Core/Character/MonsterCharacter.h"
 #include "basic_tps/Core/Character/SkillComponent.h"
+#include "basic_tps/Core/Data/CharacterDataComponent.h"
+#include "basic_tps/Core/SkillSystem/Notifies/SkillAreaHit.h"
+#include "basic_tps/Core/SkillSystem/SkillSystemSettings.h"
+#include "basic_tps/Core/Utils/CombatCalculator.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/World.h"
+
+namespace SkillBranchEffect
+{
+	constexpr float StunRepeatCooldown = 6.0f;   // 同一目标多久内不重复眩晕
+	constexpr float ShockwaveForward = 300.0f;   // 冲击波圆心在攻击者前方多远
+	constexpr float ShockwaveRadius = 300.0f;
+
+	/** 各目标上次被分支眩晕的时间（只在当局内有意义，弱引用，目标死了自动失效） */
+	static TMap<TWeakObjectPtr<const AActor>, double> LastStunTime;
+
+	static void AddTimedBuff(const TSoftClassPtr<UBuffLogicBase>& BuffClassPtr, ACombatCharacter* Victim, ACombatCharacter* From, float Seconds, int32 Value)
+	{
+		UClass* BuffClass = BuffClassPtr.LoadSynchronous();
+		if (!BuffClass || !IsValid(Victim) || !Victim->IsAlive() || !Victim->BuffComp || Seconds <= 0.0f)
+		{
+			return;
+		}
+		UBuffLogicBase* Buff = NewObject<UBuffLogicBase>(Victim, BuffClass);
+		Buff->InitBaseData(Victim, From, Seconds, Value);
+		Victim->BuffComp->AddBuff(Buff);
+	}
+}
 
 void USkillLogicBase::SetSkillBaseHarm(int32 attackPoint)
 {
@@ -51,6 +81,35 @@ bool USkillLogicBase::CanCastSkill_Implementation(ACombatCharacter* InOwner) con
 	return true;
 }
 
+void USkillLogicBase::AddToVariable(FName VarName, double Add, const TCHAR* Source)
+{
+	FProperty* Prop = GetClass()->FindPropertyByName(VarName);
+	void* Ptr = Prop ? Prop->ContainerPtrToValuePtr<void>(this) : nullptr;
+	if (const FIntProperty* IntProp = CastField<FIntProperty>(Prop))
+	{
+		IntProp->SetPropertyValue(Ptr, IntProp->GetPropertyValue(Ptr) + FMath::RoundToInt(Add));
+	}
+	else if (const FFloatProperty* FloatProp = CastField<FFloatProperty>(Prop))
+	{
+		FloatProp->SetPropertyValue(Ptr, FloatProp->GetPropertyValue(Ptr) + static_cast<float>(Add));
+	}
+	else if (const FDoubleProperty* DoubleProp = CastField<FDoubleProperty>(Prop))
+	{
+		DoubleProp->SetPropertyValue(Ptr, DoubleProp->GetPropertyValue(Ptr) + Add);
+	}
+	else if (const FBoolProperty* BoolProp = CastField<FBoolProperty>(Prop))
+	{
+		if (Add != 0.0)
+		{
+			BoolProp->SetPropertyValue(Ptr, true);
+		}
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("%s 的%s：找不到变量 %s"), *GetClass()->GetName(), Source, *VarName.ToString());
+	}
+}
+
 void USkillLogicBase::ApplySkillLevel(int32 InSkillLevel)
 {
 	SkillLevel = FMath::Max(1, InSkillLevel);
@@ -61,24 +120,93 @@ void USkillLogicBase::ApplySkillLevel(int32 InSkillLevel)
 	}
 	for (const TPair<FName, float>& Bonus : LevelBonus)
 	{
-		FProperty* Prop = GetClass()->FindPropertyByName(Bonus.Key);
-		void* Ptr = Prop ? Prop->ContainerPtrToValuePtr<void>(this) : nullptr;
-		const double Add = static_cast<double>(Bonus.Value) * Steps;
-		if (const FIntProperty* IntProp = CastField<FIntProperty>(Prop))
+		AddToVariable(Bonus.Key, static_cast<double>(Bonus.Value) * Steps, TEXT("每级加成"));
+	}
+}
+
+void USkillLogicBase::ApplySkillBranch(int32 InBranch, int32 InBranchLevel)
+{
+	SkillBranch = (InBranch == 1 || InBranch == 2) ? InBranch : 0;
+	SkillBranchLevel = SkillBranch > 0 ? FMath::Clamp(InBranchLevel, 1, 2) : 0;
+	if (SkillBranch == 0)
+	{
+		return;
+	}
+	const FSkillBranchBonus& Bonus = (SkillBranch == 1) ? BranchABonus : BranchBBonus;
+	const TMap<FName, float>& Values = (SkillBranchLevel >= 2 && Bonus.Lv2.Num() > 0) ? Bonus.Lv2 : Bonus.Lv1;
+	for (const TPair<FName, float>& Pair : Values)
+	{
+		AddToVariable(Pair.Key, Pair.Value, TEXT("分支加成"));
+	}
+}
+
+void USkillLogicBase::ApplyBranchPostHit(FCombatResult& Result)
+{
+	using namespace SkillBranchEffect;
+	ACombatCharacter* Attacker = Result.Attacker;
+	ACombatCharacter* Victim = Result.Victim;
+	if (Result.Calc.bIsExtraDamage || !IsValid(Attacker) || !IsValid(Victim))
+	{
+		return;
+	}
+	const bool bFirstHit = !bBranchFirstHitDone;
+	bBranchFirstHitDone = true;
+	const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
+	AMonsterCharacter* Monster = Cast<AMonsterCharacter>(Victim);
+
+	if (bBackstabInterrupt && Result.Calc.bBackstab && Monster)
+	{
+		Monster->InterruptAttack();
+	}
+
+	if (HitSlowSeconds > 0.0f && Settings)
+	{
+		AddTimedBuff(Settings->SlowBuffClass, Victim, Attacker, HitSlowSeconds, FMath::Clamp(HitSlowPercent, 0, 90));
+	}
+
+	if (bFirstHit && StunSeconds > 0.0f && Monster && Monster->IsAlive())
+	{
+		const bool bBoss = Monster->CharacterDataComp && Monster->CharacterDataComp->bIsBoss;
+		const UWorld* World = Monster->GetWorld();
+		const double Now = World ? World->GetTimeSeconds() : 0.0;
+		const double* Last = LastStunTime.Find(Monster);
+		if (bBoss)
 		{
-			IntProp->SetPropertyValue(Ptr, IntProp->GetPropertyValue(Ptr) + FMath::RoundToInt(Add));
+			Monster->InterruptAttack();
 		}
-		else if (const FFloatProperty* FloatProp = CastField<FFloatProperty>(Prop))
+		else if (!Last || Now - *Last >= StunRepeatCooldown || Now < *Last)
 		{
-			FloatProp->SetPropertyValue(Ptr, FloatProp->GetPropertyValue(Ptr) + static_cast<float>(Add));
+			LastStunTime.Add(Monster, Now);
+			Monster->InterruptAttack();
+			if (Settings)
+			{
+				AddTimedBuff(Settings->StunBuffClass, Monster, Attacker, StunSeconds, 0);
+			}
 		}
-		else if (const FDoubleProperty* DoubleProp = CastField<FDoubleProperty>(Prop))
+	}
+
+	if (bFirstHit && ShockwavePercent > 0 && Result.FinalDamage > 0)
+	{
+		UWorld* World = Attacker->GetWorld();
+		const float WaveDamage = Result.FinalDamage * ShockwavePercent / 100.0f;
+		const FVector Center = Attacker->GetActorLocation() + Attacker->GetActorForwardVector() * ShockwaveForward;
+		TArray<FOverlapResult> Overlaps;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(SkillShockwave), false, Attacker);
+		if (World)
 		{
-			DoubleProp->SetPropertyValue(Ptr, DoubleProp->GetPropertyValue(Ptr) + Add);
-		}
-		else
-		{
-			UE_LOG(LogTemp, Warning, TEXT("%s 的每级加成：找不到数值变量 %s"), *GetClass()->GetName(), *Bonus.Key.ToString());
+			// 返回值只表示有没有“阻挡”结果，不能拿来判断有没有重叠
+			World->OverlapMultiByObjectType(Overlaps, Center, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
+				FCollisionShape::MakeSphere(ShockwaveRadius), Params);
+			TSet<ACombatCharacter*> Hit;
+			for (const FOverlapResult& O : Overlaps)
+			{
+				ACombatCharacter* Other = Cast<ACombatCharacter>(O.GetActor());
+				if (IsValid(Other) && Other != Victim && Other->IsAlive() && SkillAreaHit::IsHostile(Attacker, Other) && !Hit.Contains(Other))
+				{
+					Hit.Add(Other);
+					UCombatCalculator::ApplyExtraDamage(Attacker, Other, -1, WaveDamage);
+				}
+			}
 		}
 	}
 }
@@ -90,6 +218,18 @@ void USkillLogicBase::PreDamageProcess_Ref(FCombatResult& InOutResult)
 	this->CombatResult = InOutResult;
 	this->PreDamageProcess();
 	InOutResult = this->CombatResult;
+
+	// 分支：背击必定暴击（背击倍率在后面的 AdjustFinalDamage 里乘）
+	if (bBackstabCrit && !InOutResult.Calc.bIsExtraDamage && Cast<AHeroCharacter>(InOutResult.Attacker))
+	{
+		if (const AMonsterCharacter* Monster = Cast<AMonsterCharacter>(InOutResult.Victim))
+		{
+			if (Monster->IsAttackFromBehind(InOutResult.Attacker))
+			{
+				InOutResult.bIsCritical = true;
+			}
+		}
+	}
 }
 
 void USkillLogicBase::AdjustFinalDamage_Ref(FCombatResult& InOutResult)
@@ -98,6 +238,14 @@ void USkillLogicBase::AdjustFinalDamage_Ref(FCombatResult& InOutResult)
 	this->CombatResult = InOutResult;
 	this->AdjustFinalDamage();
 	InOutResult = this->CombatResult;
+
+	// 分支：背击额外伤害
+	if (BackstabBonusPercent > 0 && InOutResult.Calc.bBackstab && InOutResult.FinalDamage > 0)
+	{
+		const float Mult = 1.0f + BackstabBonusPercent / 100.0f;
+		InOutResult.Calc.DamageValue *= Mult;
+		InOutResult.FinalDamage = FMath::Max(1, FMath::RoundToInt32(InOutResult.FinalDamage * Mult));
+	}
 }
 
 void USkillLogicBase::PostDamageProcess_Ref(FCombatResult& InOutResult)
@@ -106,6 +254,7 @@ void USkillLogicBase::PostDamageProcess_Ref(FCombatResult& InOutResult)
 	this->CombatResult = InOutResult;
 	this->PostDamageProcess();
 	InOutResult = this->CombatResult;
+	ApplyBranchPostHit(InOutResult);
 }
 
 

@@ -101,6 +101,14 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Ski
     {
         SkillLogicData = NewObject<USkillLogicBase>(Attacker, SkillLogicData->GetClass());
         SkillLogicData->ApplySkillLevel(SkillLevel);
+        // 英雄技能：按三选一选定的分支加上分支加成（Lv4 / Lv5）
+        if (HeroAttacker)
+        {
+            if (const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(HeroAttacker))
+            {
+                SkillLogicData->ApplySkillBranch(SkillSub->GetSkillBranch(SkillID), SkillSub->GetSkillBranchLevel(SkillID));
+            }
+        }
     }
     if (!IsValid(SkillLogicData)) return false;
     if (!SkillLogicData->CanCastSkill(Attacker)) return false;

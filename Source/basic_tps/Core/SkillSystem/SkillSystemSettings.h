@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "SkillSystemSettings.generated.h"
 
+class UBuffLogicBase;
 class USkillSystemConfigDataAsset;
 class USkillScreenWidget;
 
@@ -42,4 +43,14 @@ public:
 	/** 怪物击杀技能经验倍率（默认 1.0；调试/测试可临时调大） */
 	UPROPERTY(Config, EditAnywhere, Category = "Progression", meta = (ClampMin = "0.0", ClampMax = "100.0"))
 	float SkillExpMultiplier = 1.0f;
+
+	/** 技能分支“首个目标眩晕”用的 Buff（持续时间 = 眩晕秒数） */
+	UPROPERTY(Config, EditAnywhere, Category = "Branch", meta = (DisplayName = "分支眩晕 Buff"))
+	TSoftClassPtr<UBuffLogicBase> StunBuffClass =
+		TSoftClassPtr<UBuffLogicBase>(FSoftObjectPath(TEXT("/Game/TableDataExtra/Buffs/BP_BFLG_Stun.BP_BFLG_Stun_C")));
+
+	/** 技能分支“命中减速”用的 Buff（Value = 减速%） */
+	UPROPERTY(Config, EditAnywhere, Category = "Branch", meta = (DisplayName = "分支减速 Buff"))
+	TSoftClassPtr<UBuffLogicBase> SlowBuffClass =
+		TSoftClassPtr<UBuffLogicBase>(FSoftObjectPath(TEXT("/Game/TableDataExtra/Buffs/BP_BFLG_MoveSlow.BP_BFLG_MoveSlow_C")));
 };

@@ -5,6 +5,24 @@
 
 class UTexture2D;
 
+/** 技能分支（第 4 次选中这个技能时二选一，第 5 次强化所选分支）。效果数值在技能逻辑蓝图的“分支 A / B 加成”里 */
+USTRUCT(BlueprintType)
+struct BASIC_TPS_API FSkillBranchEntry
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Branch")
+	FText DisplayName;
+
+	/** 分支 Lv1 效果描述（第 4 次选中时） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Branch", meta = (MultiLine = "true"))
+	FText DescLv1;
+
+	/** 分支 Lv2 效果描述（第 5 次选中时） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Branch", meta = (MultiLine = "true"))
+	FText DescLv2;
+};
+
 /** 单个技能的配置条目（三选一抽到即掌握，再抽到升级；最高等级 = SkillBaseVo 里该技能的等级行数） */
 USTRUCT(BlueprintType)
 struct BASIC_TPS_API FSkillUnlockEntry
@@ -38,6 +56,12 @@ struct BASIC_TPS_API FSkillUnlockEntry
 	/** 每局开始时是否已掌握（1 级） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill")
 	bool bUnlockedByDefault = false;
+
+	/** 两条分支 [A, B]；不足 2 条 = 这个技能没有分支，Lv4、Lv5 只升数值 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill", meta = (DisplayName = "分支 A / B"))
+	TArray<FSkillBranchEntry> Branches;
+
+	bool HasBranches() const { return Branches.Num() >= 2; }
 };
 
 /** 单个技能槽位下的技能池（槽位由数组下标 SlotIndex = 0, 1, 2, ... 标识，不绑定具体按键） */
@@ -119,5 +143,9 @@ struct BASIC_TPS_API FSkillNodeViewState
 
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	bool bIsEquipped = false;
+
+	/** 已选分支（0 = 未选，1 = A，2 = B） */
+	UPROPERTY(BlueprintReadOnly, Category = "Skill")
+	int32 Branch = 0;
 
 };

@@ -93,6 +93,25 @@ namespace SkillConsoleCommands
 				FColor(140, 235, 140));
 		}));
 
+	static FAutoConsoleCommandWithWorldAndArgs CmdSetSkill(
+		TEXT("Skill.Set"),
+		TEXT("直接设技能等级并装备（测分支用）。用法: Skill.Set <技能ID> <等级 0~5> [A|B]，例如 Skill.Set 100004 5 B"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			USkillProgressionSubsystem* Sub = ResolveSubsystem(World);
+			if (!Sub || Args.Num() < 2 || !Args[0].IsNumeric() || !Args[1].IsNumeric())
+			{
+				NotifyScreenAndLog(TEXT("用法: Skill.Set <技能ID> <等级> [A|B]（请在 PIE 中使用）"), FColor::Red);
+				return;
+			}
+			const int32 SkillID = FCString::Atoi(*Args[0]);
+			const int32 Level = FCString::Atoi(*Args[1]);
+			const int32 Branch = Args.Num() > 2 ? (Args[2].Equals(TEXT("B"), ESearchCase::IgnoreCase) || Args[2] == TEXT("2") ? 2 : 1) : 0;
+			const bool bOk = Sub->DebugSetSkill(SkillID, Level, Branch);
+			NotifyScreenAndLog(FString::Printf(TEXT("Skill.Set %d → Lv%d 分支 %d：%s"), SkillID, Sub->GetSkillLevel(SkillID),
+				Sub->GetSkillBranch(SkillID), bOk ? TEXT("成功") : TEXT("失败（技能不在配置里？）")), bOk ? FColor(140, 235, 140) : FColor::Red);
+		}));
+
 	static FAutoConsoleCommandWithWorldAndArgs CmdResetSkills(
 		TEXT("Skill.Reset"),
 		TEXT("重置技能经验、技能点与已学技能（回到全部未学习初始状态）"),
@@ -233,6 +252,7 @@ void USkillProgressionSubsystem::EnsureInitialized()
 void USkillProgressionSubsystem::ApplyDefaultUnlocks()
 {
 	SkillLevels.Reset();
+	SkillBranches.Reset();
 	PickChoices.Reset();
 	EquippedSkillSlots.Reset();
 
@@ -334,6 +354,46 @@ void USkillProgressionSubsystem::AddBonusSkillPoints(int32 BonusPoints)
 	OnSkillProgressionChanged.Broadcast();
 	OnSkillPointsEarned.Broadcast(BonusPoints, GetAvailableSkillPoints());
 	OfferPickIfNeeded();
+}
+
+bool USkillProgressionSubsystem::DebugSetSkill(int32 SkillID, int32 Level, int32 Branch)
+{
+	EnsureInitialized();
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	int32 SlotIndex = INDEX_NONE;
+	const FSkillUnlockEntry* Entry = Config ? Config->FindSkillEntry(SkillID, &SlotIndex) : nullptr;
+	if (!Entry || SlotIndex == INDEX_NONE)
+	{
+		return false;
+	}
+	Level = FMath::Clamp(Level, 0, FMath::Max(1, GetSkillMaxLevel(SkillID)));
+	SkillBranches.Remove(SkillID);
+	if (Level <= 0)
+	{
+		SkillLevels.Remove(SkillID);
+		if (EquippedSkillSlots.IsValidIndex(SlotIndex) && EquippedSkillSlots[SlotIndex] == SkillID)
+		{
+			EquippedSkillSlots[SlotIndex] = 0;
+		}
+	}
+	else
+	{
+		SkillLevels.Add(SkillID, Level);
+		if (Level >= BranchUnlockLevel && Entry->HasBranches())
+		{
+			SkillBranches.Add(SkillID, Branch == 2 ? 2 : 1);
+		}
+		if (EquippedSkillSlots.Num() <= SlotIndex)
+		{
+			EquippedSkillSlots.SetNumZeroed(SlotIndex + 1);
+		}
+		EquippedSkillSlots[SlotIndex] = SkillID;
+	}
+	PickChoices.Reset();
+	SyncToCurrentLocalHero();
+	OnSkillSlotEquippedChanged.Broadcast(SlotIndex, EquippedSkillSlots.IsValidIndex(SlotIndex) ? EquippedSkillSlots[SlotIndex] : 0);
+	OnSkillProgressionChanged.Broadcast();
+	return true;
 }
 
 int32 USkillProgressionSubsystem::GetAvailableSkillPoints() const
@@ -448,7 +508,28 @@ void USkillProgressionSubsystem::UpdatePickPause()
 	bPausedForPick = bWantPause;
 }
 
-bool USkillProgressionSubsystem::PickSkill(int32 SkillID)
+bool USkillProgressionSubsystem::IsBranchPick(int32 SkillID) const
+{
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	const FSkillUnlockEntry* Entry = Config ? Config->FindSkillEntry(SkillID) : nullptr;
+	return Entry && Entry->HasBranches()
+		&& GetSkillLevel(SkillID) == BranchUnlockLevel - 1
+		&& GetSkillMaxLevel(SkillID) >= BranchUnlockLevel
+		&& GetSkillBranch(SkillID) == 0;
+}
+
+int32 USkillProgressionSubsystem::GetSkillBranch(int32 SkillID) const
+{
+	const int32* Branch = SkillBranches.Find(SkillID);
+	return Branch ? *Branch : 0;
+}
+
+int32 USkillProgressionSubsystem::GetSkillBranchLevel(int32 SkillID) const
+{
+	return GetSkillBranch(SkillID) > 0 ? FMath::Clamp(GetSkillLevel(SkillID) - BranchUnlockLevel + 1, 0, 2) : 0;
+}
+
+bool USkillProgressionSubsystem::PickSkill(int32 SkillID, int32 Branch)
 {
 	EnsureInitialized();
 	if (!PickChoices.Contains(SkillID) || GetAvailableSkillPoints() <= 0)
@@ -460,6 +541,14 @@ bool USkillProgressionSubsystem::PickSkill(int32 SkillID)
 	if (!Config || !Config->FindSkillEntry(SkillID, &SlotIndex) || SlotIndex == INDEX_NONE)
 	{
 		return false;
+	}
+	if (IsBranchPick(SkillID))
+	{
+		if (Branch != 1 && Branch != 2)
+		{
+			return false;  // 这一次必须选分支
+		}
+		SkillBranches.Add(SkillID, Branch);
 	}
 
 	int32& Level = SkillLevels.FindOrAdd(SkillID);
@@ -683,6 +772,7 @@ bool USkillProgressionSubsystem::BuildSkillViewState(int32 SkillID, FSkillNodeVi
 
 	OutState.bIsUnlocked = OutState.Level > 0;
 	OutState.bIsEquipped = OutState.bIsUnlocked && (GetEquippedSkill(SlotIndex) == Entry->SkillID);
+	OutState.Branch = GetSkillBranch(Entry->SkillID);
 	return true;
 }
 

@@ -132,7 +132,11 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 
 	if (TierText)
 	{
-		const FString LevelStr = (InState.Level > 0) ? FString::Printf(TEXT("[Lv%d/%d]"), InState.Level, InState.MaxLevel) : FString(TEXT("[未掌握]"));
+		FString LevelStr = (InState.Level > 0) ? FString::Printf(TEXT("[Lv%d/%d]"), InState.Level, InState.MaxLevel) : FString(TEXT("[未掌握]"));
+		if (InState.Branch > 0)
+		{
+			LevelStr += InState.Branch == 1 ? TEXT(" 分支A") : TEXT(" 分支B");
+		}
 		TierText->SetText(FText::FromString(LevelStr));
 		TierText->SetColorAndOpacity(FSlateColor(
 			InState.Level >= InState.MaxLevel ? FLinearColor(0.95f, 0.72f, 0.34f, 1.0f) : FLinearColor(0.66f, 0.60f, 0.48f, 1.0f)));

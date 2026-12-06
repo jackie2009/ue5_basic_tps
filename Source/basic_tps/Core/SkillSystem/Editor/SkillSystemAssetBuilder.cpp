@@ -1251,6 +1251,9 @@ bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 
 	const int32 LastSlot = Config->SlotCatalogs.Num() - 1;
 	Config->SlotCatalogs[LastSlot].RequiredMasteredSkills = 2;
+	// 重击配两条分支：升 Lv4 那次必须选分支
+	const int32 BranchSkillID = 100004;
+	Config->SlotCatalogs[0].Skills[0].Branches.SetNum(2);
 	Sub->OverrideConfigForTest(Config);
 
 	// 1. 初始：没有技能、没有点数、没有三选一
@@ -1281,14 +1284,31 @@ bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 				TestTrue(TEXT("Last slot offered only after 2 mastered"), Mastered >= 2);
 			}
 		}
-		const int32 ID = Sub->GetPickChoices()[0];
+		const int32 ID = Sub->GetPickChoices().Contains(BranchSkillID) ? BranchSkillID : Sub->GetPickChoices()[0];
 		const int32 Before = Sub->GetSkillLevel(ID);
-		TestTrue(TEXT("Pick offered skill"), Sub->PickSkill(ID));
+		int32 Branch = 0;
+		if (Sub->IsBranchPick(ID))
+		{
+			TestEqual(TEXT("Branch pick happens at Lv3"), Before, USkillProgressionSubsystem::BranchUnlockLevel - 1);
+			TestFalse(TEXT("Branch pick needs a branch"), Sub->PickSkill(ID, 0));
+			Branch = 2;
+		}
+		TestTrue(TEXT("Pick offered skill"), Sub->PickSkill(ID, Branch));
+		if (Branch > 0)
+		{
+			TestEqual(TEXT("Branch recorded"), Sub->GetSkillBranch(ID), 2);
+			TestEqual(TEXT("Branch level 1 at Lv4"), Sub->GetSkillBranchLevel(ID), 1);
+		}
 		TestEqual(TEXT("Pick raises level by 1"), Sub->GetSkillLevel(ID), Before + 1);
 		TestTrue(TEXT("Level within max"), Sub->GetSkillLevel(ID) <= Sub->GetSkillMaxLevel(ID));
 		++Picks;
 	}
 	TestTrue(TEXT("Picked at least once"), Picks > 0);
+	if (Sub->GetSkillLevel(BranchSkillID) >= USkillProgressionSubsystem::BranchUnlockLevel + 1)
+	{
+		TestEqual(TEXT("Branch kept at Lv5"), Sub->GetSkillBranch(BranchSkillID), 2);
+		TestEqual(TEXT("Branch level 2 at Lv5"), Sub->GetSkillBranchLevel(BranchSkillID), 2);
+	}
 
 	// 4. 已掌握的同槽技能可以切换装备，不能装到别的槽
 	for (int32 SlotIdx = 0; SlotIdx <= LastSlot; ++SlotIdx)
@@ -1306,6 +1326,7 @@ bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 	// 5. 重置后全部清空
 	Sub->ResetProgression();
 	TestEqual(TEXT("Reset clears mastered skills"), Sub->GetMasteredSkillCount(), 0);
+	TestEqual(TEXT("Reset clears branches"), Sub->GetSkillBranch(BranchSkillID), 0);
 	TestFalse(TEXT("Reset clears pending pick"), Sub->HasPendingPick());
 	return true;
 }

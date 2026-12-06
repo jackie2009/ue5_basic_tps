@@ -47,6 +47,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Progression")
 	int32 AddSkillExp(int32 RawExpAmount);
 
+	/** 调试/测试用：直接把技能设为某一级（0 = 未掌握）并装备到所属槽；Lv4 起按 Branch（1 = A，2 = B，0 = 默认 A）记录分支 */
+	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Progression")
+	bool DebugSetSkill(int32 SkillID, int32 Level, int32 Branch = 0);
+
 	/** 调试/测试用：直接增加可用技能点 */
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Progression")
 	void AddBonusSkillPoints(int32 BonusPoints);
@@ -91,9 +95,27 @@ public:
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
 	bool HasPendingPick() const { return PickChoices.Num() > 0; }
 
-	/** 选中一个候选：未掌握则掌握（所属槽位为空时自动装备），已掌握则升 1 级 */
+	/**
+	 * 选中一个候选：未掌握则掌握（所属槽位为空时自动装备），已掌握则升 1 级。
+	 * 升到 Lv4 的那一次（IsBranchPick）必须带分支 Branch = 1（A）或 2（B），另一条本局关闭；其他时候 Branch 被忽略。
+	 */
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Skills")
-	bool PickSkill(int32 SkillID);
+	bool PickSkill(int32 SkillID, int32 Branch = 0);
+
+	/** 技能升到这一级时选分支（之后再升 1 级 = 分支 Lv2） */
+	static constexpr int32 BranchUnlockLevel = 4;
+
+	/** 这个技能下一次被选中时是否要选分支（配置了 2 条分支、当前 Lv3、还没选过） */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
+	bool IsBranchPick(int32 SkillID) const;
+
+	/** 已选分支：0 = 未选，1 = A，2 = B */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
+	int32 GetSkillBranch(int32 SkillID) const;
+
+	/** 分支等级：0 = 未选，1 = 技能 Lv4，2 = 技能 Lv5 */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
+	int32 GetSkillBranchLevel(int32 SkillID) const;
 
 	// ==================== 槽位数组管理 ====================
 
@@ -217,6 +239,9 @@ private:
 
 	/** 已掌握技能的等级（SkillID → 1..最高等级） */
 	TMap<int32, int32> SkillLevels;
+
+	/** 已选分支（SkillID → 1 / 2） */
+	TMap<int32, int32> SkillBranches;
 
 	TArray<int32> PickChoices;
 

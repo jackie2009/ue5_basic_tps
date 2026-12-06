@@ -142,6 +142,29 @@ bool AMonsterCharacter::IsFacingLocked() const
 	return AnimInst && AnimInst->IsAnyMontagePlaying();
 }
 
+void AMonsterCharacter::InterruptAttack()
+{
+	CancelPendingAttack();
+	USkeletalMeshComponent* MeshComp = GetMesh();
+	UAnimInstance* AnimInst = MeshComp ? MeshComp->GetAnimInstance() : nullptr;
+	if (!AnimInst)
+	{
+		return;
+	}
+	TArray<UAnimMontage*> ToStop;
+	for (const FAnimMontageInstance* Inst : AnimInst->MontageInstances)
+	{
+		if (Inst && Inst->IsActive() && Inst->Montage && Inst->Montage != HitMontage && Inst->Montage != DeathMontage)
+		{
+			ToStop.AddUnique(Inst->Montage);
+		}
+	}
+	for (UAnimMontage* Montage : ToStop)
+	{
+		AnimInst->Montage_Stop(0.15f, Montage);
+	}
+}
+
 void AMonsterCharacter::CancelPendingAttack()
 {
 	bPendingAttack = false;
