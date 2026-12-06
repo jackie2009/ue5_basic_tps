@@ -357,6 +357,14 @@ private:
 	TWeakObjectPtr<UEquipmentComponent> BoundEquipment;
 	float EquipmentBindRetryTimer = 0.0f;
 
+	/** 从上一关带过来的生命 / 体力 / 怒气：等装备属性上身后再写入（装备会改上限、按差值加血） */
+	bool bPendingCarriedVitals = false;
+	int32 CarriedHP = 0;
+	int32 CarriedStamina = 0;
+	float CarriedRage = 0.0f;
+	float CarriedVitalsWait = 0.0f;
+	void ApplyCarriedVitals();
+
 	UFUNCTION()
 	void HandleMontageStarted(UAnimMontage* Montage);
 

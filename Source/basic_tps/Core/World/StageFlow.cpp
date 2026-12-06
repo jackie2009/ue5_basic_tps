@@ -1,6 +1,10 @@
 #include "basic_tps/Core/World/StageFlow.h"
 
 #include "basic_tps/Core/World/PortalActor.h"
+#include "basic_tps/Core/Character/HeroCharacter.h"
+#include "basic_tps/Core/Data/CharacterDataComponent.h"
+#include "basic_tps/Core/SkillSystem/SkillSystemSettings.h"
+#include "Engine/GameInstance.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
 #include "Kismet/GameplayStatics.h"
@@ -74,6 +78,10 @@ static void SpawnStagePortal(UWorld* World, FStageFlowEntry Entry, FVector Locat
 	Portal->DisplayName = Entry.PortalName;
 	Portal->LabelColor = Entry.LabelColor;
 	Portal->ArmDelay = 1.5f;
+	// 去下一个战斗关卡：生命 / 体力 / 怒气原样带过去；回营地不带
+	const USkillSystemSettings* SkillSettings = GetDefault<USkillSystemSettings>();
+	Portal->bCarryHeroVitals = !(SkillSettings && !SkillSettings->CampLevel.IsNull()
+		&& Entry.NextLevel.GetAssetName() == SkillSettings->CampLevel.GetAssetName());
 	if (UMaterialInterface* MI = Entry.PortalMaterial.LoadSynchronous())
 	{
 		Portal->SetSurfaceMaterial(MI);
@@ -109,4 +117,28 @@ void UStageFlowSettings::HandleBossKilled(AActor* Boss)
 	{
 		SpawnStagePortal(WeakWorld.Get(), Entry, Loc);
 	}), FMath::Max(Delay, 0.01f), false);
+}
+
+UStageFlowSubsystem* UStageFlowSubsystem::Get(const UObject* WorldContext)
+{
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	return GI ? GI->GetSubsystem<UStageFlowSubsystem>() : nullptr;
+}
+
+void UStageFlowSubsystem::StashHeroVitals(AHeroCharacter* Hero)
+{
+	Pending = FHeroVitalsCarry();
+	if (!IsValid(Hero) || !Hero->CharacterDataComp) return;
+	Pending.bValid = true;
+	Pending.HP = Hero->CharacterDataComp->GetCurrentHP();
+	Pending.Stamina = Hero->CharacterDataComp->GetCurrentMP();
+	Pending.Rage = Hero->GetCurrentRage();
+}
+
+bool UStageFlowSubsystem::TakeHeroVitals(FHeroVitalsCarry& Out)
+{
+	Out = Pending;
+	Pending = FHeroVitalsCarry();
+	return Out.bValid;
 }

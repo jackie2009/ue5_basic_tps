@@ -18,6 +18,7 @@
 #include "basic_tps/Core/Character/SkillComponent.h"
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 #include "Equipment/EquipmentComponent.h"
+#include "basic_tps/Core/World/StageFlow.h"
 #include "GameFramework/Controller.h"
 
 
@@ -51,6 +52,20 @@ void AHeroCharacter::BeginPlay()
 	if (USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(this))
 	{
 		SkillSub->SyncEquippedSkillsToHero(this);
+	}
+
+	// 从上一个战斗关卡传送过来：生命 / 体力 / 怒气接着用，不补满
+	if (UStageFlowSubsystem* Flow = UStageFlowSubsystem::Get(this))
+	{
+		FHeroVitalsCarry Carry;
+		if (Flow->TakeHeroVitals(Carry))
+		{
+			bPendingCarriedVitals = true;
+			CarriedHP = Carry.HP;
+			CarriedStamina = Carry.Stamina;
+			CarriedRage = Carry.Rage;
+			CarriedVitalsWait = 2.0f;
+		}
 	}
 
 	if (USkeletalMeshComponent* MeshComp = GetMesh())
@@ -891,6 +906,27 @@ void AHeroCharacter::Tick(float DeltaTime)
 			TryBindEquipment();
 		}
 	}
+
+	// 带过来的状态：装备绑定后立即写入；万一一直没装备栏，2 秒后也写入
+	if (bPendingCarriedVitals)
+	{
+		CarriedVitalsWait -= DeltaTime;
+		if (BoundEquipment.IsValid() || CarriedVitalsWait <= 0.0f)
+		{
+			ApplyCarriedVitals();
+		}
+	}
+}
+
+void AHeroCharacter::ApplyCarriedVitals()
+{
+	bPendingCarriedVitals = false;
+	if (!IsValid(CharacterDataComp)) return;
+	CharacterDataComp->SetCurrentHP(FMath::Clamp(CarriedHP, 1, FMath::Max(1, CharacterDataComp->GetMaxHP())));
+	CharacterDataComp->SetCurrentMP(FMath::Clamp(CarriedStamina, 0, GetTotalStaminaMax()));
+	StaminaRegenAccumulator = 0.0f;
+	SetCurrentRage(CarriedRage);
+	CheckAndBroadcastZoneChange();
 }
 
 // ==================== 装备资源属性 ====================

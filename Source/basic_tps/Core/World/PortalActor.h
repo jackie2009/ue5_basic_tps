@@ -39,6 +39,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Portal", meta = (ClampMin = "0"))
 	float ArmDelay = 1.0f;
 
+	/** 传送时把英雄当前生命 / 体力 / 怒气带到目标关卡（Boss 传送门去下一关时开） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Portal")
+	bool bCarryHeroVitals = false;
+
 	/** 传送（也可在蓝图里手动调用） */
 	UFUNCTION(BlueprintCallable, Category = "Portal")
 	void Travel();

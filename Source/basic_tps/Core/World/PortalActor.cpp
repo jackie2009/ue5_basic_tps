@@ -5,6 +5,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/WidgetComponent.h"
 #include "basic_tps/Core/Loot/LootPickupActor.h"
+#include "basic_tps/Core/Character/HeroCharacter.h"
+#include "basic_tps/Core/World/StageFlow.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
@@ -77,6 +79,13 @@ void APortalActor::Travel()
 {
 	if (bTraveling || TargetLevel.IsNull()) return;
 	bTraveling = true;
+	if (bCarryHeroVitals)
+	{
+		if (UStageFlowSubsystem* Flow = UStageFlowSubsystem::Get(this))
+		{
+			Flow->StashHeroVitals(Cast<AHeroCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)));
+		}
+	}
 	UGameplayStatics::OpenLevelBySoftObjectPtr(this, TargetLevel);
 }
 

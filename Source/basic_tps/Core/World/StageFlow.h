@@ -2,10 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
+#include "Subsystems/GameInstanceSubsystem.h"
 #include "Engine/World.h"
 #include "StageFlow.generated.h"
 
 class APortalActor;
+class AHeroCharacter;
 class UMaterialInterface;
 
 /** 一个战斗关卡打完 Boss 之后去哪 */
@@ -72,4 +74,32 @@ public:
 
 	/** 当前关卡的 Boss 是否给技能经验 */
 	static bool BossGivesSkillExp(const UObject* WorldContext);
+};
+
+/** 关卡之间带过去的英雄状态（生命 / 体力 / 怒气） */
+struct FHeroVitalsCarry
+{
+	bool bValid = false;
+	int32 HP = 0;
+	int32 Stamina = 0;
+	float Rage = 0.0f;
+};
+
+/**
+ * 战斗关卡之间（Boss 传送门 1-1 → 1-2 → 1-3）英雄的生命、体力、怒气原样带过去，不补满。
+ * 传送门 Travel 时 Stash，新关卡英雄 BeginPlay 时 Take。回营地不带（营地重新满状态）。
+ */
+UCLASS()
+class BASIC_TPS_API UStageFlowSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	static UStageFlowSubsystem* Get(const UObject* WorldContext);
+
+	void StashHeroVitals(AHeroCharacter* Hero);
+	bool TakeHeroVitals(FHeroVitalsCarry& Out);
+
+private:
+	FHeroVitalsCarry Pending;
 };
