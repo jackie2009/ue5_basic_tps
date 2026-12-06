@@ -70,16 +70,17 @@ namespace CombatHUDLayout
 	constexpr float PlayerHealthFillW = 439.0f;
 	constexpr float PlayerHealthFillH = 15.0f;
 
-	// 怒气分割线（Rage_Divider: 29x54）与怒气火焰（Rage_On/Off: 46x62）
+	// 怒气分割线（Rage_Divider: 29x54）与怒气火焰（Rage_On/Off/Glow: 92x116）
 	constexpr float RageDividerX = 602.0f;
 	constexpr float RageDividerY = 12.0f;
 	constexpr float RageDividerW = 29.0f;
 	constexpr float RageDividerH = 54.0f;
 
 	constexpr float RageFlamesX = 642.0f;
-	constexpr float RageFlamesY = 2.0f;
-	constexpr float RageFlameW = 46.0f;
-	constexpr float RageFlameH = 58.0f;
+	// 怒气图标贴图 92x116（SourceArt/HUD，Scripts/HUD/gen_rage_icons.py 生成），四周留透明边距，所以槽位比旧图大一圈
+	constexpr float RageFlamesY = -3.0f;
+	constexpr float RageFlameW = 54.0f;
+	constexpr float RageFlameH = 68.0f;
 	constexpr float RageMiniBarW = 32.0f;
 	constexpr float RageMiniBarH = 4.0f;
 	constexpr float RageFlamePadX = 3.0f;
@@ -101,13 +102,33 @@ namespace CombatHUDLayout
 	constexpr float StaminaFillW = 856.0f;
 	constexpr float StaminaFillH = 15.0f;
 	constexpr float StaminaDividerW = 2.0f;
-	constexpr float SkillStripY = 169.0f;
+	constexpr float SkillStripY = 167.0f;
+	constexpr float SkillSlotH = 30.0f;
 
 	// 体力条下方的技能经验条：与体力条填充区同宽对齐，位于体力框底部菱形装饰之下、技能名一行之上
 	constexpr float ExpBarX = StaminaFillX;
 	constexpr float ExpBarY = 141.0f;
 	constexpr float ExpBarW = StaminaFillW;
 	constexpr float ExpBarH = 7.0f;
+}
+
+namespace CombatHUDSkillSlotStyle
+{
+	// UMG 颜色是线性空间
+	const FLinearColor Back(0.0f, 0.0f, 0.0f, 0.55f);          // 半透明黑底
+	const FLinearColor Outline(0.16f, 0.11f, 0.04f, 0.75f);     // 暗金细描边
+	const FLinearColor CdFill(0.03f, 0.10f, 0.24f, 0.70f);      // 冷却中：冷蓝色自下而上回充
+	const FLinearColor ReadyFlash(1.0f, 0.80f, 0.42f, 1.0f);    // 冷却好了：暖金一闪
+	const FLinearColor KeyUsable(0.95f, 0.68f, 0.25f, 1.0f);
+	const FLinearColor KeyDisabled(0.45f, 0.42f, 0.38f, 0.75f);
+	const FLinearColor NameUsable(0.28f, 1.0f, 0.36f, 1.0f);
+	const FLinearColor NameDisabled(0.55f, 0.55f, 0.54f, 0.72f);
+	constexpr float Radius = 4.0f;
+	constexpr float FlashDuration = 0.35f;
+	constexpr float FlashPeak = 0.45f;
+	constexpr float Gap = 6.0f;                 // 框与框的间距（左右各一半）
+	constexpr float PadL = 10.0f;
+	constexpr float PadR = 12.0f;
 }
 
 namespace CombatHUDExpStyle
@@ -205,6 +226,7 @@ void UCombatHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	}
 	UpdateRageActivationFlash(InDeltaTime);
 	UpdateExpBar(InDeltaTime);
+	UpdateSkillSlotCooldowns(ResolveHeroCharacter(), InDeltaTime);
 }
 
 void UCombatHUDWidget::EnsureHudLayoutBuilt()
@@ -235,6 +257,11 @@ void UCombatHUDWidget::EnsureHudLayoutBuilt()
 	HintSkillSlotRows.Reset();
 	StaminaStatusText = nullptr;
 	SkillStripBox = nullptr;
+	SkillSlotFrames.Reset();
+	SkillSlotCdBars.Reset();
+	SkillSlotReadyFlashes.Reset();
+	SkillSlotLastCd.Reset();
+	SkillSlotFlashTime.Reset();
 	ExpBarContainer = nullptr;
 	ExpLeadBar = nullptr;
 	ExpFillBar = nullptr;
@@ -605,7 +632,7 @@ void UCombatHUDWidget::BuildPlayerStatusSection(UCanvasPanel* Root)
 		ChildSlot->SetSize(FVector2D(CombatHUDLayout::StaminaFrameW, CombatHUDLayout::StaminaFrameH));
 	}
 
-	// 5. 体力条下方：技能名一行居中显示，不显示快捷键
+	// 5. 体力条下方：技能一行居中，每个技能一个半透明黑底框“[Q]旋风斩”，冷却用框内填充表现
 	const USkillSystemSettings* SkillSettings = GetDefault<USkillSystemSettings>();
 	const USkillSystemConfigDataAsset* SkillConfig = (SkillSettings && !SkillSettings->SkillConfigAsset.IsNull())
 		? SkillSettings->SkillConfigAsset.LoadSynchronous() : nullptr;
@@ -621,8 +648,91 @@ void UCombatHUDWidget::BuildPlayerStatusSection(UCanvasPanel* Root)
 		StripSlot->SetAutoSize(true);
 		StripSlot->SetZOrder(10);
 	}
+	auto MakeRoundBrush = [](const FLinearColor& Fill, const FLinearColor& OutlineColor, float OutlineWidth)
+	{
+		FSlateBrush Brush;
+		Brush.DrawAs = ESlateBrushDrawType::RoundedBox;
+		Brush.TintColor = FSlateColor(Fill);
+		const float R = CombatHUDSkillSlotStyle::Radius;
+		Brush.OutlineSettings.CornerRadii = FVector4(R, R, R, R);
+		Brush.OutlineSettings.Color = FSlateColor(OutlineColor);
+		Brush.OutlineSettings.Width = OutlineWidth;
+		Brush.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+		return Brush;
+	};
+	const FSlateFontInfo SlotKeyFont = FCoreStyle::GetDefaultFontStyle("Bold", 15);
+
 	for (int32 SlotIdx = 0; SlotIdx < SlotCount; ++SlotIdx)
 	{
+		// 外框：固定高度的 Overlay（黑底 / 冷却填充 / 就绪闪光 / 文字）
+		USizeBox* FrameBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("HUD_SkillSlot_%d"), SlotIdx));
+		FrameBox->SetHeightOverride(CombatHUDLayout::SkillSlotH);
+		FrameBox->SetVisibility(ESlateVisibility::Collapsed);
+		UOverlay* FrameOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("HUD_SkillSlotOverlay_%d"), SlotIdx));
+		FrameBox->AddChild(FrameOverlay);
+		auto AddFill = [FrameOverlay](UWidget* Widget, float Inset)
+		{
+			if (UOverlaySlot* OSlot = FrameOverlay->AddChildToOverlay(Widget))
+			{
+				OSlot->SetHorizontalAlignment(HAlign_Fill);
+				OSlot->SetVerticalAlignment(VAlign_Fill);
+				OSlot->SetPadding(FMargin(Inset));
+			}
+		};
+
+		UBorder* Back = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), *FString::Printf(TEXT("HUD_SkillSlotBack_%d"), SlotIdx));
+		Back->SetBrush(MakeRoundBrush(FLinearColor::White, CombatHUDSkillSlotStyle::Outline, 1.0f));
+		Back->SetBrushColor(CombatHUDSkillSlotStyle::Back);
+		AddFill(Back, 0.0f);
+
+		// 冷却：放完技能后从底部往上回充，充满即可用（填充层随即隐藏）
+		UProgressBar* CdBar = WidgetTree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), *FString::Printf(TEXT("HUD_SkillSlotCd_%d"), SlotIdx));
+		{
+			FProgressBarStyle Style;
+			Style.BackgroundImage.DrawAs = ESlateBrushDrawType::NoDrawType;
+			Style.FillImage = MakeRoundBrush(FLinearColor::White, FLinearColor::Transparent, 0.0f);
+			Style.FillImage.OutlineSettings.CornerRadii = FVector4(3.0f, 3.0f, 3.0f, 3.0f);
+			CdBar->SetWidgetStyle(Style);
+		}
+		CdBar->SetFillColorAndOpacity(CombatHUDSkillSlotStyle::CdFill);
+		CdBar->SetBarFillType(EProgressBarFillType::BottomToTop);
+		CdBar->SetPercent(0.0f);
+		CdBar->SetVisibility(ESlateVisibility::Hidden);
+		AddFill(CdBar, 1.0f);
+
+		UBorder* Flash = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), *FString::Printf(TEXT("HUD_SkillSlotFlash_%d"), SlotIdx));
+		Flash->SetBrush(MakeRoundBrush(FLinearColor::White, FLinearColor::Transparent, 0.0f));
+		Flash->SetBrushColor(CombatHUDSkillSlotStyle::ReadyFlash);
+		Flash->SetRenderOpacity(0.0f);
+		AddFill(Flash, 0.0f);
+
+		// 文字：[快捷键] 技能名
+		UHorizontalBox* TextRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *FString::Printf(TEXT("HUD_SkillSlotRow_%d"), SlotIdx));
+		if (UOverlaySlot* OSlot = FrameOverlay->AddChildToOverlay(TextRow))
+		{
+			OSlot->SetHorizontalAlignment(HAlign_Fill);
+			OSlot->SetVerticalAlignment(VAlign_Center);
+			OSlot->SetPadding(FMargin(CombatHUDSkillSlotStyle::PadL, 0.0f, CombatHUDSkillSlotStyle::PadR, 0.0f));
+		}
+
+		FString KeyCap;
+		if (SkillConfig && SkillConfig->SlotCatalogs.IsValidIndex(SlotIdx))
+		{
+			KeyCap = SkillConfig->SlotCatalogs[SlotIdx].KeyCapLabel.ToString();
+		}
+		UTextBlock* KeyPtr = WidgetTree->ConstructWidget<UTextBlock>(
+			UTextBlock::StaticClass(), *FString::Printf(TEXT("HUD_SkillStripKey_%d"), SlotIdx));
+		KeyPtr->SetFont(SlotKeyFont);
+		KeyPtr->SetColorAndOpacity(FSlateColor(CombatHUDSkillSlotStyle::KeyUsable));
+		KeyPtr->SetShadowOffset(FVector2D(1.0f, 1.0f));
+		KeyPtr->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.9f));
+		KeyPtr->SetText(FText::FromString(KeyCap.IsEmpty() ? FString() : FString::Printf(TEXT("[%s]"), *KeyCap)));
+		if (UHorizontalBoxSlot* KSlot = TextRow->AddChildToHorizontalBox(KeyPtr))
+		{
+			KSlot->SetVerticalAlignment(VAlign_Center);
+			KSlot->SetPadding(FMargin(0.0f, 0.0f, 4.0f, 0.0f));
+		}
+
 		UTextBlock* LabelPtr = WidgetTree->ConstructWidget<UTextBlock>(
 			UTextBlock::StaticClass(), *FString::Printf(TEXT("HUD_SkillStripLabel_%d"), SlotIdx));
 		LabelPtr->SetFont(HintLabelFont);
@@ -630,15 +740,25 @@ void UCombatHUDWidget::BuildPlayerStatusSection(UCanvasPanel* Root)
 		LabelPtr->SetShadowOffset(FVector2D(1.5f, 1.5f));
 		LabelPtr->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.9f));
 		LabelPtr->SetText(FText::GetEmpty());
-		LabelPtr->SetVisibility(ESlateVisibility::Collapsed);
-		if (UHorizontalBoxSlot* LabelSlot = SkillStripBox->AddChildToHorizontalBox(LabelPtr))
+		if (UHorizontalBoxSlot* LabelSlot = TextRow->AddChildToHorizontalBox(LabelPtr))
 		{
-			LabelSlot->SetPadding(FMargin(16.0f, 0.0f));
 			LabelSlot->SetVerticalAlignment(VAlign_Center);
 		}
-		HintSkillSlotKeyTexts.Add(nullptr);
+
+		if (UHorizontalBoxSlot* FrameSlot = SkillStripBox->AddChildToHorizontalBox(FrameBox))
+		{
+			FrameSlot->SetPadding(FMargin(CombatHUDSkillSlotStyle::Gap * 0.5f, 0.0f));
+			FrameSlot->SetVerticalAlignment(VAlign_Center);
+		}
+
+		HintSkillSlotKeyTexts.Add(KeyPtr);
 		HintSkillSlotLabelTexts.Add(LabelPtr);
-		HintSkillSlotRows.Add(nullptr);
+		HintSkillSlotRows.Add(TextRow);
+		SkillSlotFrames.Add(FrameBox);
+		SkillSlotCdBars.Add(CdBar);
+		SkillSlotReadyFlashes.Add(Flash);
+		SkillSlotLastCd.Add(0.0f);
+		SkillSlotFlashTime.Add(0.0f);
 	}
 
 	// 6. 体力条下方：技能经验条
@@ -1343,7 +1463,15 @@ void UCombatHUDWidget::ApplyDesignTimePreview()
 		if (IsValid(HintSkillSlotLabelTexts[SlotIdx]))
 		{
 			HintSkillSlotLabelTexts[SlotIdx]->SetText(FText::FromString(FString::Printf(TEXT("技能槽 %d"), SlotIdx + 1)));
-			HintSkillSlotLabelTexts[SlotIdx]->SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
+		if (SkillSlotFrames.IsValidIndex(SlotIdx) && IsValid(SkillSlotFrames[SlotIdx]))
+		{
+			SkillSlotFrames[SlotIdx]->SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
+		if (SkillSlotCdBars.IsValidIndex(SlotIdx) && IsValid(SkillSlotCdBars[SlotIdx]) && SlotIdx == 1)
+		{
+			SkillSlotCdBars[SlotIdx]->SetPercent(0.4f);
+			SkillSlotCdBars[SlotIdx]->SetVisibility(ESlateVisibility::HitTestInvisible);
 		}
 	}
 	if (IsValid(HintDodgeLabelText))
@@ -1459,7 +1587,10 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 		{
 			const FString Name = InHero->GetEquippedSkillDisplayName(SlotIdx);
 			HintSkillSlotLabelTexts[SlotIdx]->SetText(FText::FromString(Name.IsEmpty() ? TEXT("") : Name));
-			HintSkillSlotLabelTexts[SlotIdx]->SetVisibility((EquippedID > 0 && !Name.IsEmpty()) ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+			if (SkillSlotFrames.IsValidIndex(SlotIdx) && IsValid(SkillSlotFrames[SlotIdx]))
+			{
+				SkillSlotFrames[SlotIdx]->SetVisibility((EquippedID > 0 && !Name.IsEmpty()) ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+			}
 		}
 		if (IsValid(HintSkillSlotLabelTexts[SlotIdx]))
 		{
@@ -1481,8 +1612,12 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 				&& InHero->HasEnoughRage(InHero->GetSkillRageCostByID(EquippedID))
 				&& (!IsValid(InHero->SkillComp) || (InHero->SkillComp->IsSkillReady(EquippedID) && InHero->SkillComp->CanCastSkillNow(EquippedID)));
 			HintSkillSlotLabelTexts[SlotIdx]->SetColorAndOpacity(FSlateColor(bSlotUsable
-				? FLinearColor(0.28f, 1.0f, 0.36f, 1.0f)
-				: FLinearColor(0.55f, 0.55f, 0.54f, 0.72f)));
+				? CombatHUDSkillSlotStyle::NameUsable : CombatHUDSkillSlotStyle::NameDisabled));
+			if (HintSkillSlotKeyTexts.IsValidIndex(SlotIdx) && IsValid(HintSkillSlotKeyTexts[SlotIdx]))
+			{
+				HintSkillSlotKeyTexts[SlotIdx]->SetColorAndOpacity(FSlateColor(bSlotUsable
+					? CombatHUDSkillSlotStyle::KeyUsable : CombatHUDSkillSlotStyle::KeyDisabled));
+			}
 		}
 	}
 
@@ -1641,4 +1776,43 @@ ACombatCharacter* UCombatHUDWidget::GetBlueprintFallbackEnemyCharacter() const
 		return Cast<ACombatCharacter>(Prop->GetObjectPropertyValue_InContainer(this));
 	}
 	return nullptr;
+}
+
+void UCombatHUDWidget::UpdateSkillSlotCooldowns(AHeroCharacter* InHero, float DeltaTime)
+{
+	for (int32 SlotIdx = 0; SlotIdx < SkillSlotCdBars.Num(); ++SlotIdx)
+	{
+		UProgressBar* CdBar = SkillSlotCdBars[SlotIdx];
+		if (!IsValid(CdBar)) continue;
+
+		const int32 SkillID = IsValid(InHero) ? InHero->GetEquippedSkillID(SlotIdx) : 0;
+		const float Cd = (SkillID > 0 && IsValid(InHero->SkillComp)) ? InHero->SkillComp->GetSkillCooldownFraction(SkillID) : 0.0f;
+
+		// 冷却中：填充 = 已回充的部分，从底部涨到顶；好了就隐藏填充
+		if (Cd > 0.0f)
+		{
+			CdBar->SetPercent(1.0f - Cd);
+			CdBar->SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
+		else
+		{
+			CdBar->SetVisibility(ESlateVisibility::Hidden);
+		}
+
+		// 从冷却中变成可用 → 整框暖金一闪
+		float& Last = SkillSlotLastCd[SlotIdx];
+		float& FlashT = SkillSlotFlashTime[SlotIdx];
+		if (Last > 0.0f && Cd <= 0.0f && SkillID > 0)
+		{
+			FlashT = CombatHUDSkillSlotStyle::FlashDuration;
+		}
+		Last = Cd;
+
+		if (SkillSlotReadyFlashes.IsValidIndex(SlotIdx) && IsValid(SkillSlotReadyFlashes[SlotIdx]))
+		{
+			FlashT = FMath::Max(0.0f, FlashT - DeltaTime);
+			const float A = FlashT / CombatHUDSkillSlotStyle::FlashDuration;
+			SkillSlotReadyFlashes[SlotIdx]->SetRenderOpacity(CombatHUDSkillSlotStyle::FlashPeak * A * A);
+		}
+	}
 }

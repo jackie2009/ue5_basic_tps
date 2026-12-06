@@ -300,6 +300,21 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UHorizontalBox> SkillStripBox = nullptr;
 
+	/** 每个技能槽一个半透明黑底框：[快捷键]技能名，冷却用框内自下而上的填充表现（不显示时间数字） */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UWidget>> SkillSlotFrames;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UProgressBar>> SkillSlotCdBars;
+
+	/** 冷却结束时整框亮一下 */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBorder>> SkillSlotReadyFlashes;
+
+	TArray<float> SkillSlotLastCd;
+	TArray<float> SkillSlotFlashTime;
+	void UpdateSkillSlotCooldowns(AHeroCharacter* InHero, float DeltaTime);
+
 	// 体力条下方：技能经验条（经验满 = 弹出三选一）
 	UPROPERTY(Transient)
 	TObjectPtr<UCanvasPanel> ExpBarContainer = nullptr;

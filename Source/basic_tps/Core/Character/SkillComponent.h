@@ -64,6 +64,9 @@ public:
 	bool CanCastSkillNow(int32 SkillID) const;
 	UFUNCTION(BlueprintCallable, Category="Combat")
 	float GetSkillCDDetails(int32 SkillID,int32& OutCharges) const;
+	/** HUD 用：冷却剩余比例（1 = 刚放完，0 = 至少有一次可用） */
+	UFUNCTION(BlueprintPure, Category="Combat")
+	float GetSkillCooldownFraction(int32 SkillID) const;
 private:
 	/** 武器技能返回英雄身上的逻辑实例，其余返回技能逻辑蓝图类的 CDO（UseSkill 再据此 NewObject） */
 	USkillLogicBase* FindSkillLogicTemplate(const struct FSkillBaseVo* SkillVo, int32 CurrentWeaponType) const;

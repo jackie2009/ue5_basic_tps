@@ -240,3 +240,13 @@ float USkillComponent::GetSkillCDDetails(int32 SkillID, int32& OutCharges) const
 
 	return 0.f;
 }
+
+float USkillComponent::GetSkillCooldownFraction(int32 SkillID) const
+{
+	const FSkillChargeState* State = SkillChargeStateMap.Find(SkillID);
+	if (!State || !GetWorld() || State->RechargeDuration <= KINDA_SMALL_NUMBER) return 0.0f;
+	int32 Charges = 0;
+	const float Remaining = GetSkillCDDetails(SkillID, Charges);
+	if (Charges > 0) return 0.0f;
+	return FMath::Clamp(Remaining / State->RechargeDuration, 0.0f, 1.0f);
+}
