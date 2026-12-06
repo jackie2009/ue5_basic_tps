@@ -20,6 +20,7 @@
 #include "basic_tps/Core/Data/MonsterDataComponent.h"
 #include "basic_tps/Core/Loot/LootDropComponent.h"
 #include "basic_tps/Core/TableData/MonsterBaseVo.h"
+#include "basic_tps/Core/World/StageFlow.h"
 
 #if WITH_EDITOR
 #include "EdGraph/EdGraph.h"
@@ -401,6 +402,12 @@ void AMonsterCharacter::SelfOnDead()
 {
 	PlayMonsterDeathFeedback();
 	Super::SelfOnDead();
+
+	// Boss 死亡 → 原地出现去下一关（最后一关为回营地）的传送门
+	if (CharacterDataComp && CharacterDataComp->bIsBoss)
+	{
+		UStageFlowSettings::HandleBossKilled(this);
+	}
 }
 
 int32 AMonsterCharacter::ConsumeKillSkillExp()
@@ -410,6 +417,11 @@ int32 AMonsterCharacter::ConsumeKillSkillExp()
 		return 0;
 	}
 	bKillSkillExpGranted = true;
+	// 最后一关的 Boss 不给技能经验（之后回营地就清空了）
+	if (CharacterDataComp && CharacterDataComp->bIsBoss && !UStageFlowSettings::BossGivesSkillExp(this))
+	{
+		return 0;
+	}
 	if (IsValid(MonsterDataComp) && MonsterDataComp->baseVo)
 	{
 		return FMath::Max(0, MonsterDataComp->baseVo->Exp);

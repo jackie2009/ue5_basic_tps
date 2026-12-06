@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInterface.h"
 
 APortalActor::APortalActor()
 {
@@ -77,4 +78,9 @@ void APortalActor::Travel()
 	if (bTraveling || TargetLevel.IsNull()) return;
 	bTraveling = true;
 	UGameplayStatics::OpenLevelBySoftObjectPtr(this, TargetLevel);
+}
+
+void APortalActor::SetSurfaceMaterial(UMaterialInterface* Material)
+{
+	if (Surface && Material) Surface->SetMaterial(0, Material);
 }

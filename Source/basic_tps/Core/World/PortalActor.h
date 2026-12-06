@@ -43,6 +43,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Portal")
 	void Travel();
 
+	/** 换光面材质（运行时生成的门用，颜色区分去向） */
+	void SetSurfaceMaterial(class UMaterialInterface* Material);
+
 protected:
 	virtual void BeginPlay() override;
 
