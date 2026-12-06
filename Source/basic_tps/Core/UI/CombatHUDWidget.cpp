@@ -15,6 +15,8 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/Texture2D.h"
+#include "Engine/LocalPlayer.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
 #include "Styling/CoreStyle.h"
 #include "UObject/ConstructorHelpers.h"
@@ -100,6 +102,28 @@ namespace CombatHUDLayout
 	constexpr float StaminaFillH = 15.0f;
 	constexpr float StaminaDividerW = 2.0f;
 	constexpr float SkillStripY = 169.0f;
+
+	// 体力条下方的技能经验条：与体力条填充区同宽对齐，位于体力框底部菱形装饰之下、技能名一行之上
+	constexpr float ExpBarX = StaminaFillX;
+	constexpr float ExpBarY = 141.0f;
+	constexpr float ExpBarW = StaminaFillW;
+	constexpr float ExpBarH = 7.0f;
+}
+
+namespace CombatHUDExpStyle
+{
+	// 颜色与经验球（翡翠青）一致；UMG 颜色是线性空间
+	const FLinearColor Frame(0.20f, 0.15f, 0.07f, 0.95f);
+	const FLinearColor Track(0.012f, 0.016f, 0.014f, 0.88f);
+	const FLinearColor Fill(0.02f, 0.52f, 0.40f, 1.0f);
+	const FLinearColor Lead(0.55f, 1.0f, 0.88f, 0.80f);
+	const FLinearColor Glow(0.70f, 1.0f, 0.92f, 1.0f);
+	const FLinearColor Flash(0.85f, 1.0f, 0.95f, 1.0f);
+
+	constexpr float CatchupDelay = 0.12f;   // 先行段亮出后，主条等这么久再追
+	constexpr float CatchupSpeed = 7.0f;    // 主条追赶速度（指数）
+	constexpr float WrapFillSpeed = 2.6f;   // 升级时主条冲满的速度（每秒满条比例）
+	constexpr float NearFullStart = 0.85f;  // 超过这个比例开始呼吸发光
 }
 
 UCombatHUDWidget::UCombatHUDWidget(const FObjectInitializer& ObjectInitializer)
@@ -180,6 +204,7 @@ void UCombatHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		RefreshHUDFromHero(Hero);
 	}
 	UpdateRageActivationFlash(InDeltaTime);
+	UpdateExpBar(InDeltaTime);
 }
 
 void UCombatHUDWidget::EnsureHudLayoutBuilt()
@@ -210,6 +235,14 @@ void UCombatHUDWidget::EnsureHudLayoutBuilt()
 	HintSkillSlotRows.Reset();
 	StaminaStatusText = nullptr;
 	SkillStripBox = nullptr;
+	ExpBarContainer = nullptr;
+	ExpLeadBar = nullptr;
+	ExpFillBar = nullptr;
+	ExpGlowBar = nullptr;
+	ExpFullFlash = nullptr;
+	ExpLastEarnedPoints = -1;
+	ExpLastTotal = -1;
+	ExpPendingWraps = 0;
 	ControlHintRows.Reset();
 	for (int32 i = 0; i < HeroStaminaDefaults::ZoneCount; ++i)
 	{
@@ -608,6 +641,9 @@ void UCombatHUDWidget::BuildPlayerStatusSection(UCanvasPanel* Root)
 		HintSkillSlotRows.Add(nullptr);
 	}
 
+	// 6. 体力条下方：技能经验条
+	BuildExpBar(PlayerStatusContainer);
+
 	StaminaFrameImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("HUD_StaminaFrame"));
 	if (PlayerStaminaFrameTexture)
 	{
@@ -734,6 +770,165 @@ void UCombatHUDWidget::BuildPlayerStatusSection(UCanvasPanel* Root)
 			StaminaZoneDividers.Add(Divider);
 		}
 	}
+}
+
+void UCombatHUDWidget::BuildExpBar(UCanvasPanel* Parent)
+{
+	ExpBarContainer = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HUD_ExpBarContainer"));
+	ExpBarContainer->SetVisibility(ESlateVisibility::HitTestInvisible);
+	if (UCanvasPanelSlot* ChildSlot = Parent->AddChildToCanvas(ExpBarContainer))
+	{
+		ChildSlot->SetPosition(FVector2D(CombatHUDLayout::ExpBarX - 1.0f, CombatHUDLayout::ExpBarY - 1.0f));
+		ChildSlot->SetSize(FVector2D(CombatHUDLayout::ExpBarW + 2.0f, CombatHUDLayout::ExpBarH + 2.0f));
+		ChildSlot->SetZOrder(5);
+	}
+
+	auto AddFull = [this](UWidget* Widget, float Inset, int32 Z)
+	{
+		if (UCanvasPanelSlot* ChildSlot = ExpBarContainer->AddChildToCanvas(Widget))
+		{
+			ChildSlot->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 1.0f));
+			ChildSlot->SetOffsets(FMargin(Inset));
+			ChildSlot->SetZOrder(Z);
+		}
+	};
+	auto MakeBar = [this](const TCHAR* Name, const FLinearColor& Color)
+	{
+		UProgressBar* Bar = WidgetTree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), Name);
+		FProgressBarStyle Style;
+		Style.BackgroundImage.DrawAs = ESlateBrushDrawType::NoDrawType;
+		Style.FillImage.DrawAs = ESlateBrushDrawType::Image;
+		Style.FillImage.TintColor = FSlateColor(FLinearColor::White);
+		Bar->SetWidgetStyle(Style);
+		Bar->SetFillColorAndOpacity(Color);
+		Bar->SetBarFillType(EProgressBarFillType::LeftToRight);
+		Bar->SetPercent(0.0f);
+		return Bar;
+	};
+
+	// 1px 暗金描边 + 深色槽
+	UBorder* FrameBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HUD_ExpFrame"));
+	FrameBorder->SetBrushColor(CombatHUDExpStyle::Frame);
+	AddFull(FrameBorder, 0.0f, 0);
+
+	UBorder* TrackBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HUD_ExpTrack"));
+	TrackBorder->SetBrushColor(CombatHUDExpStyle::Track);
+	AddFull(TrackBorder, 1.0f, 1);
+
+	ExpLeadBar = MakeBar(TEXT("HUD_ExpLead"), CombatHUDExpStyle::Lead);
+	AddFull(ExpLeadBar, 1.0f, 2);
+
+	ExpFillBar = MakeBar(TEXT("HUD_ExpFill"), CombatHUDExpStyle::Fill);
+	AddFull(ExpFillBar, 1.0f, 3);
+
+	ExpGlowBar = MakeBar(TEXT("HUD_ExpGlow"), CombatHUDExpStyle::Glow);
+	ExpGlowBar->SetRenderOpacity(0.0f);
+	AddFull(ExpGlowBar, 1.0f, 4);
+
+	ExpFullFlash = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HUD_ExpFullFlash"));
+	ExpFullFlash->SetBrushColor(CombatHUDExpStyle::Flash);
+	ExpFullFlash->SetRenderOpacity(0.0f);
+	AddFull(ExpFullFlash, 0.0f, 5);
+}
+
+void UCombatHUDWidget::UpdateExpBar(float DeltaTime)
+{
+	if (!IsValid(ExpBarContainer) || !IsValid(ExpFillBar))
+	{
+		return;
+	}
+
+	// 营地里经验会被清空，不显示经验条
+	const USkillSystemSettings* SkillSettings = GetDefault<USkillSystemSettings>();
+	const bool bInCamp = SkillSettings && !SkillSettings->CampLevel.IsNull()
+		&& UGameplayStatics::GetCurrentLevelName(this, true) == SkillSettings->CampLevel.GetAssetName();
+	ULocalPlayer* LocalPlayer = GetOwningLocalPlayer();
+	USkillProgressionSubsystem* Progression = LocalPlayer ? LocalPlayer->GetSubsystem<USkillProgressionSubsystem>() : nullptr;
+	if (bInCamp || !Progression)
+	{
+		ExpBarContainer->SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+	ExpBarContainer->SetVisibility(ESlateVisibility::HitTestInvisible);
+
+	int32 InStep = 0;
+	int32 Required = 0;
+	float Target = 0.0f;
+	Progression->GetNextPointExpProgress(InStep, Required, Target);
+	const int32 Earned = Progression->GetEarnedSkillPoints();
+	const int64 Total = Progression->GetTotalSkillExp();
+
+	if (ExpLastEarnedPoints < 0 || Total < ExpLastTotal || Earned < ExpLastEarnedPoints)
+	{
+		// 第一次显示，或经验被清空（回营地 / 重置）：直接对齐，不播动画
+		ExpShownPercent = Target;
+		ExpLeadPercent = Target;
+		ExpPendingWraps = 0;
+		ExpGainFlash = 0.0f;
+		ExpFullFlashAlpha = 0.0f;
+	}
+	else
+	{
+		if (Earned > ExpLastEarnedPoints)
+		{
+			// 满了：主条先冲到头、整条闪亮，再从头涨到新进度（一次跨多级就重复几次）
+			ExpPendingWraps += Earned - ExpLastEarnedPoints;
+		}
+		if (Total > ExpLastTotal)
+		{
+			ExpGainFlash = 1.0f;
+			ExpCatchupDelay = CombatHUDExpStyle::CatchupDelay;
+		}
+	}
+	ExpLastEarnedPoints = Earned;
+	ExpLastTotal = Total;
+
+	ExpAnimTime += DeltaTime;
+	ExpCatchupDelay = FMath::Max(0.0f, ExpCatchupDelay - DeltaTime);
+
+	if (ExpPendingWraps > 0)
+	{
+		ExpLeadPercent = 1.0f;
+		if (ExpCatchupDelay <= 0.0f)
+		{
+			ExpShownPercent = FMath::Min(1.0f, ExpShownPercent + CombatHUDExpStyle::WrapFillSpeed * DeltaTime);
+			if (ExpShownPercent >= 1.0f)
+			{
+				--ExpPendingWraps;
+				ExpFullFlashAlpha = 1.0f;
+				ExpShownPercent = 0.0f;
+				ExpLeadPercent = ExpPendingWraps > 0 ? 1.0f : Target;
+				ExpCatchupDelay = CombatHUDExpStyle::CatchupDelay;
+			}
+		}
+	}
+	else
+	{
+		ExpLeadPercent = Target;
+		if (ExpCatchupDelay <= 0.0f)
+		{
+			ExpShownPercent = FMath::FInterpTo(ExpShownPercent, Target, DeltaTime, CombatHUDExpStyle::CatchupSpeed);
+			if (FMath::Abs(ExpShownPercent - Target) < 0.002f)
+			{
+				ExpShownPercent = Target;
+			}
+		}
+	}
+
+	ExpGainFlash = FMath::Max(0.0f, ExpGainFlash - DeltaTime * 3.0f);
+	ExpFullFlashAlpha = FMath::Max(0.0f, ExpFullFlashAlpha - DeltaTime * 2.2f);
+
+	ExpLeadBar->SetPercent(ExpLeadPercent);
+	ExpFillBar->SetPercent(ExpShownPercent);
+
+	// 快满时呼吸发光，提示“再打几只就能选技能了”；每次到账也亮一下
+	const float NearFull = FMath::Clamp((ExpShownPercent - CombatHUDExpStyle::NearFullStart) / (1.0f - CombatHUDExpStyle::NearFullStart), 0.0f, 1.0f);
+	const float Breath = 0.5f + 0.5f * FMath::Sin(ExpAnimTime * FMath::Lerp(3.0f, 6.0f, NearFull));
+	const float GlowAlpha = FMath::Max(NearFull * (0.18f + 0.32f * Breath), ExpGainFlash * 0.55f);
+	ExpGlowBar->SetPercent(ExpShownPercent);
+	ExpGlowBar->SetRenderOpacity(GlowAlpha);
+
+	ExpFullFlash->SetRenderOpacity(FMath::Square(ExpFullFlashAlpha) * 0.9f);
 }
 
 void UCombatHUDWidget::RebuildRageFlameWidgets(int32 MaxCount)

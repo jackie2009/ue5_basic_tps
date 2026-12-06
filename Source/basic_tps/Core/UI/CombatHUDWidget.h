@@ -23,7 +23,7 @@ class UTexture2D;
  * 战斗主 HUD 控件基类（对应 WBP_CombatCharater）：
  * - 顶部居中：敌人血条与名称（支持锁定目标与受击目标）
  * - 右上角：操作键位提示图
- * - 底部居中：玩家血条 + 金色分割线 + 怒气火焰 + 4段动态比例体力条
+ * - 底部居中：玩家血条 + 金色分割线 + 怒气火焰 + 4段动态比例体力条 + 体力条下方技能经验条（满了弹三选一）
  */
 UCLASS(Blueprintable)
 class BASIC_TPS_API UCombatHUDWidget : public UUserWidget
@@ -146,6 +146,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "HUD|Rage")
 	bool IsRagePipCharging(int32 Index) const;
 
+	/** 测试与外部查询：经验条当前显示的进度（0～1，带追赶动画） */
+	UFUNCTION(BlueprintPure, Category = "HUD|Exp")
+	float GetDisplayedExpPercent() const { return ExpShownPercent; }
+
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativePreConstruct() override;
@@ -157,6 +161,8 @@ private:
 	void BuildEnemyHealthSection(UCanvasPanel* Root);
 	void BuildControlHintsSection(UCanvasPanel* Root);
 	void BuildPlayerStatusSection(UCanvasPanel* Root);
+	void BuildExpBar(UCanvasPanel* Parent);
+	void UpdateExpBar(float DeltaTime);
 	void RebuildRageFlameWidgets(int32 MaxCount);
 	void UpdateRageFlameDisplay(float CurrentRageValue, int32 MaxCount);
 	void UpdateRageActivationFlash(float DeltaTime);
@@ -293,6 +299,35 @@ private:
 	// 底部体力条下方：已装备技能名称横排条
 	UPROPERTY(Transient)
 	TObjectPtr<UHorizontalBox> SkillStripBox = nullptr;
+
+	// 体力条下方：技能经验条（经验满 = 弹出三选一）
+	UPROPERTY(Transient)
+	TObjectPtr<UCanvasPanel> ExpBarContainer = nullptr;
+
+	/** 先行段：经验到账时立刻跳到目标值，主条随后追上 */
+	UPROPERTY(Transient)
+	TObjectPtr<UProgressBar> ExpLeadBar = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UProgressBar> ExpFillBar = nullptr;
+
+	/** 叠在主条上的亮光：快满时呼吸、到账时闪一下 */
+	UPROPERTY(Transient)
+	TObjectPtr<UProgressBar> ExpGlowBar = nullptr;
+
+	/** 满了的整条闪白 */
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> ExpFullFlash = nullptr;
+
+	float ExpShownPercent = 0.0f;
+	float ExpLeadPercent = 0.0f;
+	float ExpCatchupDelay = 0.0f;
+	float ExpGainFlash = 0.0f;
+	float ExpFullFlashAlpha = 0.0f;
+	float ExpAnimTime = 0.0f;
+	int32 ExpPendingWraps = 0;
+	int32 ExpLastEarnedPoints = -1;
+	int64 ExpLastTotal = -1;
 
 	int32 LastAppliedZoneCapacities[HeroStaminaDefaults::ZoneCount] = { -1, -1, -1, -1 };
 	int32 LastAppliedMaxRage = -1;
