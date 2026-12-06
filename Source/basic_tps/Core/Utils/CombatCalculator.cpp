@@ -13,6 +13,7 @@
 #include "basic_tps/Core/Character/HeroCharacter.h"
 #include "basic_tps/Core/Character/MonsterCharacter.h"
 #include "basic_tps/Core/Character/SkillComponent.h"
+#include "basic_tps/Core/Loot/LootWorldSubsystem.h"
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 #include "basic_tps/Core/Effect/BuffLogicBase.h"
 #include "basic_tps/Core/Effect/SkillLogicBase.h"
@@ -77,7 +78,7 @@ namespace CombatCalcInternal
 			}
 		}
 
-		// 击杀怪物发放总技能经验（MonsterBaseVo.Exp -> 自动累计并转化为技能点）
+		// 击杀怪物掉落技能经验球（玩家靠近磁吸吸收后入账并按阈值弹出三选一；避免击杀同帧打断死亡演出）
 		if (IsHero(Attacker))
 		{
 			if (AMonsterCharacter* MonsterVictim = Cast<AMonsterCharacter>(Victim))
@@ -85,7 +86,12 @@ namespace CombatCalcInternal
 				const int32 KillExp = MonsterVictim->ConsumeKillSkillExp();
 				if (KillExp > 0)
 				{
-					if (USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(Attacker))
+					if (ULootWorldSubsystem* LootSub = ULootWorldSubsystem::Get(MonsterVictim))
+					{
+						const FVector BurstOrigin = MonsterVictim->GetActorLocation() + FVector(0.0f, 0.0f, 55.0f);
+						LootSub->SpawnExpOrbs(BurstOrigin, KillExp, MonsterVictim, Attacker);
+					}
+					else if (USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(Attacker))
 					{
 						SkillSub->AddSkillExp(KillExp);
 					}

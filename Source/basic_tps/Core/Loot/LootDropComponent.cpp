@@ -6,6 +6,7 @@
 #include "basic_tps/Core/Character/MonsterCharacter.h"
 #include "basic_tps/Core/Data/MonsterDataComponent.h"
 #include "basic_tps/Core/Loot/LootPickupActor.h"
+#include "basic_tps/Core/Loot/LootWorldSubsystem.h"
 #include "basic_tps/Core/TableData/MonsterBaseVo.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/Data/CombatTypes.h"
@@ -166,8 +167,34 @@ void ULootDropComponent::SpawnDropActorsAt(const FVector& Origin, const TArray<F
 	UWorld* World = GetWorld();
 	if (!World || Results.Num() == 0) return;
 
+	// 金币统一走高质感磁吸金币球体系；装备/道具继续走地面战利品袋（ALootPickupActor）
+	int32 TotalGold = 0;
+	TArray<FLootDropResult> ItemResults;
+	ItemResults.Reserve(Results.Num());
+	ULootWorldSubsystem* LootWorldSub = ULootWorldSubsystem::Get(this);
+
+	for (const FLootDropResult& R : Results)
+	{
+		if (R.bIsGold && LootWorldSub)
+		{
+			TotalGold += FMath::Max(0, R.GoldAmount);
+		}
+		else
+		{
+			ItemResults.Add(R);
+		}
+	}
+
+	if (TotalGold > 0 && LootWorldSub)
+	{
+		APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(World, 0);
+		LootWorldSub->SpawnGoldOrbs(Origin + FVector(0.f, 0.f, 15.f), TotalGold, GetOwner(), PlayerPawn);
+	}
+
+	if (ItemResults.Num() == 0) return;
+
 	UClass* SpawnClass = ALootPickupActor::ResolvePickupClass();
-	const int32 Count = Results.Num();
+	const int32 Count = ItemResults.Num();
 	const float BaseAngle = FMath::FRandRange(0.f, TWO_PI);
 
 	for (int32 i = 0; i < Count; ++i)
@@ -181,7 +208,7 @@ void ULootDropComponent::SpawnDropActorsAt(const FVector& Origin, const TArray<F
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		if (ALootPickupActor* Pickup = World->SpawnActor<ALootPickupActor>(SpawnClass, Origin, FRotator::ZeroRotator, Params))
 		{
-			Pickup->InitializeLoot(Results[i], Origin, TargetLoc, LaunchArcHeight + FMath::FRandRange(-12.f, 18.f));
+			Pickup->InitializeLoot(ItemResults[i], Origin, TargetLoc, LaunchArcHeight + FMath::FRandRange(-12.f, 18.f));
 		}
 	}
 }

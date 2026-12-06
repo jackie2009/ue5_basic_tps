@@ -25,7 +25,8 @@ enum class EDamagePopUpStyle : uint8
 	Lightning		UMETA(DisplayName = "闪电直伤（苍银蓝）"),
 	LightningChain	UMETA(DisplayName = "闪电连锁（淡银蓝，次跳小字）"),
 	PlayerHurt		UMETA(DisplayName = "玩家受击（暗铁锈血红）"),
-	Blocked			UMETA(DisplayName = "盾牌格挡（暗钢灰）")
+	Blocked			UMETA(DisplayName = "盾牌格挡（暗钢灰）"),
+	GoldPickup		UMETA(DisplayName = "金币拾取（皇家亮金 +xxx 金币 上浮淡出）")
 };
 
 /** 伤害飘字全局外观配置（Project Settings > Game > Damage PopUp） */
@@ -128,6 +129,10 @@ public:
 	/** 手动在指定世界坐标弹出一条伤害数字（蓝图 / 调试命令可用） */
 	UFUNCTION(BlueprintCallable, Category = "Combat|UI", meta = (WorldContext = "WorldContext"))
 	static UDamagePopUpWidget* SpawnDamagePopUp(const UObject* WorldContext, const FVector& WorldLocation, int32 Amount, EDamagePopUpStyle Style);
+
+	/** 在指定世界坐标弹出“+xxx 金币”上浮淡出飘字（不受伤害数字开关影响） */
+	UFUNCTION(BlueprintCallable, Category = "Loot|UI", meta = (WorldContext = "WorldContext"))
+	static UDamagePopUpWidget* SpawnGoldPopUp(const UObject* WorldContext, const FVector& WorldLocation, int32 GoldAmount);
 
 	/** 根据受击者阵营与 FCombatResult 决定飘字视觉样式（纯函数，便于测试） */
 	static EDamagePopUpStyle ResolveStyle(const ACombatCharacter* Victim, const FCombatResult& Result);

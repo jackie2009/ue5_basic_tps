@@ -44,9 +44,12 @@ namespace DamagePopUpPalette
 	static FLinearColor LightningChain()   { return FromHex(TEXT("A9BBE6")); } // 连锁次跳淡银蓝
 	static FLinearColor PlayerCrimson()    { return FromHex(TEXT("B8322E")); } // 玩家受击暗铁锈血红
 	static FLinearColor BlockedSteel()     { return FromHex(TEXT("9FA6AD")); } // 盾牌格挡暗钢灰
+	static FLinearColor GoldFlash()        { return FromHex(TEXT("FFF7CC")); } // 金币初帧香槟亮金
+	static FLinearColor GoldRoyal()        { return FromHex(TEXT("FFD24C")); } // 金币主色皇家纯金
 
 	static FLinearColor OutlineCharcoal()  { return FromHex(TEXT("0B0A09")); }
 	static FLinearColor OutlineCritBrown() { return FromHex(TEXT("1F0F04")); }
+	static FLinearColor OutlineGold()      { return FromHex(TEXT("261502")); }
 	static FLinearColor OutlineBurn()      { return FromHex(TEXT("140905")); }
 	static FLinearColor OutlineIce()       { return FromHex(TEXT("0C1B24")); }
 	static FLinearColor OutlineLightning() { return FromHex(TEXT("0D1226")); }
@@ -173,6 +176,15 @@ void UDamagePopUpWidget::InitPopUp(const FVector& InWorldAnchor, int32 InAmount,
 		ImpactFlashColor = PrimaryColor;
 		break;
 
+	case EDamagePopUpStyle::GoldPickup:
+		Duration = 1.05f;
+		BaseFontSize = 21.0f;
+		DriftSpeedX = FMath::FRandRange(4.0f, 12.0f);
+		PeakRiseY = 68.0f;
+		PrimaryColor = DamagePopUpPalette::GoldRoyal();
+		ImpactFlashColor = DamagePopUpPalette::GoldFlash();
+		break;
+
 	case EDamagePopUpStyle::PhysicalNormal:
 	default:
 		Duration = 0.65f;
@@ -198,22 +210,33 @@ void UDamagePopUpWidget::ApplyStyleVisuals()
 
 	const float GlobalScale = FMath::Clamp(UDamagePopUpSettings::Get()->GlobalScale, 0.5f, 2.5f);
 	const bool bIsCrit = (Style == EDamagePopUpStyle::Critical);
+	const bool bIsGold = (Style == EDamagePopUpStyle::GoldPickup);
 
-	// 玩家受击加减号，敌人伤害保持干净纯粹的罗马碑铭数字（无卡通感叹号/花哨英文）
-	const FString DisplayStr = (Style == EDamagePopUpStyle::PlayerHurt)
-		? FString::Printf(TEXT("-%d"), Amount)
-		: FString::FromInt(Amount);
-	DamageText->SetText(Amount == 0
-		? NSLOCTEXT("CombatDamagePopUp", "Absorbed", "吸收")
-		: FText::FromString(DisplayStr));
+	// 玩家受击加减号，金币显示“+xxx 金币”，敌人伤害保持干净纯粹的罗马碑铭数字
+	if (bIsGold)
+	{
+		DamageText->SetText(FText::FromString(FString::Printf(TEXT("+%d 金币"), Amount)));
+	}
+	else if (Amount == 0)
+	{
+		DamageText->SetText(NSLOCTEXT("CombatDamagePopUp", "Absorbed", "吸收"));
+	}
+	else
+	{
+		const FString DisplayStr = (Style == EDamagePopUpStyle::PlayerHurt)
+			? FString::Printf(TEXT("-%d"), Amount)
+			: FString::FromInt(Amount);
+		DamageText->SetText(FText::FromString(DisplayStr));
+	}
 
+	// 中文文案（吸收 / 金币）使用引擎默认含中文字形的 Bold 字体，避免纯拉丁衬线体缺字
 	FSlateFontInfo FontInfo = FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), FMath::RoundToInt(BaseFontSize * GlobalScale));
-	if (CachedFont && Amount > 0)
+	if (CachedFont && Amount > 0 && !bIsGold)
 	{
 		FontInfo.FontObject = CachedFont;
 		FontInfo.TypefaceFontName = bIsCrit ? FName(TEXT("Black")) : FName(TEXT("Bold"));
 	}
-	FontInfo.LetterSpacing = Amount == 0 ? 0 : (bIsCrit ? 55 : 30);
+	FontInfo.LetterSpacing = (Amount == 0 || bIsGold) ? 15 : (bIsCrit ? 55 : 30);
 
 	FFontOutlineSettings Outline;
 	Outline.bSeparateFillAlpha = false;
@@ -223,6 +246,10 @@ void UDamagePopUpWidget::ApplyStyleVisuals()
 	case EDamagePopUpStyle::Critical:
 		Outline.OutlineSize = 3;
 		Outline.OutlineColor = DamagePopUpPalette::OutlineCritBrown();
+		break;
+	case EDamagePopUpStyle::GoldPickup:
+		Outline.OutlineSize = 2;
+		Outline.OutlineColor = DamagePopUpPalette::OutlineGold();
 		break;
 	case EDamagePopUpStyle::BurnDoT:
 		Outline.OutlineSize = 2;
@@ -258,16 +285,21 @@ void UDamagePopUpWidget::ApplyStyleVisuals()
 	DamageText->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, bIsCrit ? 0.85f : 0.75f));
 	DamageText->SetColorAndOpacity(FSlateColor(ImpactFlashColor));
 
-	// 暴击背后暗金横向斩击星芒底纹
+	// 暴击与金币背后的暖金微光底纹
 	if (CritGlowImage)
 	{
-		if (bIsCrit && UDamagePopUpSettings::Get()->bEnableCritBackGlow && CachedCritGlowTex)
+		const bool bShowGlow = CachedCritGlowTex && ((bIsCrit && UDamagePopUpSettings::Get()->bEnableCritBackGlow) || bIsGold);
+		if (bShowGlow)
 		{
 			FSlateBrush GlowBrush;
 			GlowBrush.SetResourceObject(CachedCritGlowTex);
-			GlowBrush.ImageSize = FVector2D(170.0f * GlobalScale, 42.0f * GlobalScale);
+			GlowBrush.ImageSize = bIsGold
+				? FVector2D(155.0f * GlobalScale, 34.0f * GlobalScale)
+				: FVector2D(170.0f * GlobalScale, 42.0f * GlobalScale);
 			GlowBrush.DrawAs = ESlateBrushDrawType::Image;
-			GlowBrush.TintColor = FSlateColor(FLinearColor(1.0f, 0.78f, 0.32f, 1.0f));
+			GlowBrush.TintColor = FSlateColor(bIsGold
+				? FLinearColor(1.0f, 0.82f, 0.24f, 1.0f)
+				: FLinearColor(1.0f, 0.78f, 0.32f, 1.0f));
 			CritGlowImage->SetBrush(GlowBrush);
 			CritGlowImage->SetVisibility(ESlateVisibility::HitTestInvisible);
 			CritGlowImage->SetRenderOpacity(0.0f);
@@ -381,6 +413,57 @@ void UDamagePopUpWidget::UpdateMotionAndProjection()
 				const float GP = (Elapsed - 0.06f) / 0.22f;
 				CritGlowImage->SetRenderOpacity(0.85f * FMath::Pow(1.0f - GP, 2.0f));
 				CritGlowImage->SetRenderScale(FVector2D(FMath::Lerp(1.25f, 1.45f, GP), FMath::Lerp(1.05f, 0.75f, GP)));
+			}
+			else
+			{
+				CritGlowImage->SetRenderOpacity(0.0f);
+			}
+		}
+	}
+	else if (Style == EDamagePopUpStyle::GoldPickup)
+	{
+		// 金币拾取：轻盈弹起 + 稳步上浮 + 柔滑淡出，配短暂亮金底光
+		if (Elapsed < 0.10f)
+		{
+			const float P = Elapsed / 0.10f;
+			const float EaseOut = 1.0f - FMath::Pow(1.0f - P, 2.5f);
+			Scale = FMath::Lerp(0.68f, 1.16f, EaseOut);
+			Alpha = FMath::Clamp(P * 2.2f, 0.0f, 1.0f);
+			CurrentColor = FMath::Lerp(ImpactFlashColor, PrimaryColor, P);
+		}
+		else if (Elapsed < 0.22f)
+		{
+			const float P = (Elapsed - 0.10f) / 0.12f;
+			Scale = FMath::Lerp(1.16f, 1.0f, P);
+			CurrentColor = PrimaryColor;
+		}
+		else
+		{
+			Scale = 1.0f;
+			CurrentColor = PrimaryColor;
+		}
+
+		OffsetX = DriftDirX * DriftSpeedX * T;
+		OffsetY = -PeakRiseY * (1.0f - FMath::Pow(1.0f - T, 1.65f));
+		if (T > 0.58f)
+		{
+			const float FadeP = (T - 0.58f) / 0.42f;
+			Alpha = FMath::Clamp(1.0f - FMath::Pow(FadeP, 1.45f), 0.0f, 1.0f);
+		}
+
+		if (CritGlowImage && CritGlowImage->GetVisibility() != ESlateVisibility::Collapsed)
+		{
+			if (Elapsed < 0.08f)
+			{
+				const float GP = Elapsed / 0.08f;
+				CritGlowImage->SetRenderOpacity(0.55f * GP);
+				CritGlowImage->SetRenderScale(FVector2D(FMath::Lerp(0.55f, 1.15f, GP), FMath::Lerp(0.65f, 1.0f, GP)));
+			}
+			else if (Elapsed < 0.34f)
+			{
+				const float GP = (Elapsed - 0.08f) / 0.26f;
+				CritGlowImage->SetRenderOpacity(0.55f * FMath::Pow(1.0f - GP, 2.0f));
+				CritGlowImage->SetRenderScale(FVector2D(FMath::Lerp(1.15f, 1.32f, GP), FMath::Lerp(1.0f, 0.80f, GP)));
 			}
 			else
 			{
@@ -526,6 +609,10 @@ void UDamagePopUpSubsystem::RegisterConsoleCommands()
 			{
 				Self->SpawnInternal(Pawn->GetActorLocation() + FVector(0, 0, 70), 14, EDamagePopUpStyle::Blocked);
 			}
+			else if (Mode == TEXT("gold"))
+			{
+				Self->SpawnInternal(BaseLoc, 128, EDamagePopUpStyle::GoldPickup);
+			}
 			else
 			{
 				// all: 依次在前方左右展开预览，方便对比普通与暴击
@@ -594,6 +681,7 @@ int32 UDamagePopUpSubsystem::GetZOrderForStyle(EDamagePopUpStyle Style)
 	switch (Style)
 	{
 	case EDamagePopUpStyle::Critical:       return 10; // 永远压在最前
+	case EDamagePopUpStyle::GoldPickup:     return 8;  // 金币飘字高亮清晰
 	case EDamagePopUpStyle::PlayerHurt:     return 5;
 	case EDamagePopUpStyle::Blocked:        return 2;
 	case EDamagePopUpStyle::Ice:
@@ -666,6 +754,23 @@ UDamagePopUpWidget* UDamagePopUpSubsystem::SpawnDamagePopUp(const UObject* World
 
 	UDamagePopUpSubsystem* Subsystem = World->GetSubsystem<UDamagePopUpSubsystem>();
 	return Subsystem ? Subsystem->SpawnInternal(WorldLocation, Amount, Style) : nullptr;
+}
+
+UDamagePopUpWidget* UDamagePopUpSubsystem::SpawnGoldPopUp(const UObject* WorldContext, const FVector& WorldLocation, int32 GoldAmount)
+{
+	if (!WorldContext || GoldAmount <= 0)
+	{
+		return nullptr;
+	}
+
+	UWorld* World = WorldContext->GetWorld();
+	if (!World || !World->IsGameWorld())
+	{
+		return nullptr;
+	}
+
+	UDamagePopUpSubsystem* Subsystem = World->GetSubsystem<UDamagePopUpSubsystem>();
+	return Subsystem ? Subsystem->SpawnInternal(WorldLocation, GoldAmount, EDamagePopUpStyle::GoldPickup) : nullptr;
 }
 
 UDamagePopUpWidget* UDamagePopUpSubsystem::SpawnInternal(const FVector& WorldLocation, int32 Amount, EDamagePopUpStyle Style)

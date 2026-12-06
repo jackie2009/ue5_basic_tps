@@ -11,7 +11,10 @@
 #include "Inventory/InventoryGridComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Loot/LootGeneratorSubsystem.h"
+#include "Sound/SoundBase.h"
+#include "basic_tps/Core/Loot/ExpOrbActor.h"
 #include "basic_tps/Core/Loot/LootPickupActor.h"
+#include "basic_tps/Core/Loot/LootSettings.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLootWorld, Log, All);
 
@@ -146,7 +149,23 @@ void ULootWorldSubsystem::SpawnTestLootAtPlayer(FName ProfileId, int32 MonsterLe
 	LootSub->RollLoot(Resolved, Ctx, Results);
 
 	const FVector Origin = PlayerPawn->GetActorLocation() + PlayerPawn->GetActorForwardVector() * 140.0f + FVector(0.f, 0.f, 40.f);
-	const int32 Count = Results.Num();
+
+	int32 TotalGold = 0;
+	TArray<FLootDropResult> ItemResults;
+	ItemResults.Reserve(Results.Num());
+	for (const FLootDropResult& R : Results)
+	{
+		if (R.bIsGold)
+		{
+			TotalGold += FMath::Max(0, R.GoldAmount);
+		}
+		else
+		{
+			ItemResults.Add(R);
+		}
+	}
+
+	const int32 Count = ItemResults.Num();
 	const float BaseAngle = FMath::FRandRange(0.f, TWO_PI);
 
 	for (int32 i = 0; i < Count; ++i)
@@ -159,12 +178,368 @@ void ULootWorldSubsystem::SpawnTestLootAtPlayer(FName ProfileId, int32 MonsterLe
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		if (ALootPickupActor* Pickup = World->SpawnActor<ALootPickupActor>(ALootPickupActor::ResolvePickupClass(), Origin, FRotator::ZeroRotator, Params))
 		{
-			Pickup->InitializeLoot(Results[i], Origin, Target, 100.f);
+			Pickup->InitializeLoot(ItemResults[i], Origin, Target, 100.f);
 		}
 	}
 
-	UE_LOG(LogLootWorld, Display, TEXT("[Loot.SpawnHere] Profile=%s -> 生成 %d 件掉落物（走近按 F 或点击拾取）"),
-		*Resolved.ToString(), Results.Num());
+	int32 GoldOrbs = 0;
+	if (TotalGold > 0)
+	{
+		GoldOrbs = SpawnGoldOrbs(Origin + FVector(0.f, 0.f, 15.f), TotalGold, PlayerPawn, PlayerPawn);
+	}
+
+	UE_LOG(LogLootWorld, Display, TEXT("[Loot.SpawnHere] Profile=%s -> 生成 %d 件装备 + %d 枚金币球（共 %d 金币）"),
+		*Resolved.ToString(), ItemResults.Num(), GoldOrbs, TotalGold);
+}
+
+namespace
+{
+	struct FExpOrbSpec
+	{
+		int32 Amount = 0;
+		EExpOrbTier Tier = EExpOrbTier::Small;
+	};
+
+	void SplitExpIntoOrbs(int32 TotalExp, TArray<FExpOrbSpec>& OutSpecs)
+	{
+		OutSpecs.Reset();
+		if (TotalExp <= 0)
+		{
+			return;
+		}
+		if (TotalExp < 3)
+		{
+			OutSpecs.Add({ TotalExp, EExpOrbTier::Small });
+			return;
+		}
+
+		// 按经验量级拆分出高观赏性的“大魂核 + 中灵晶 + 小灵珠”组合，保证每颗经验总和精确等于 TotalExp
+		int32 LargeCount = 0;
+		int32 MediumCount = 0;
+		int32 SmallCount = 0;
+
+		if (TotalExp <= 45)
+		{
+			SmallCount = 3;
+		}
+		else if (TotalExp <= 160)
+		{
+			MediumCount = 1;
+			SmallCount = 3;
+		}
+		else if (TotalExp <= 550)
+		{
+			MediumCount = 2;
+			SmallCount = 4;
+		}
+		else if (TotalExp <= 1600)
+		{
+			LargeCount = 1;
+			MediumCount = 3;
+			SmallCount = 4;
+		}
+		else
+		{
+			LargeCount = 2;
+			MediumCount = 3;
+			SmallCount = 4;
+		}
+
+		// 按权重分配经验：Large=5, Medium=2.5, Small=1
+		const float TotalWeight = LargeCount * 5.0f + MediumCount * 2.5f + SmallCount * 1.0f;
+		int32 Remaining = TotalExp;
+
+		auto AddGroup = [&](int32 Count, EExpOrbTier Tier, float Weight)
+		{
+			for (int32 i = 0; i < Count; ++i)
+			{
+				const int32 Share = FMath::Max(1, FMath::RoundToInt(static_cast<float>(TotalExp) * (Weight / TotalWeight)));
+				OutSpecs.Add({ Share, Tier });
+				Remaining -= Share;
+			}
+		};
+
+		AddGroup(LargeCount, EExpOrbTier::Large, 5.0f);
+		AddGroup(MediumCount, EExpOrbTier::Medium, 2.5f);
+		AddGroup(SmallCount, EExpOrbTier::Small, 1.0f);
+
+		// 把舍入误差精准修正到第一颗（最大档位）球上，确保 1 点不差
+		if (OutSpecs.Num() > 0 && Remaining != 0)
+		{
+			OutSpecs[0].Amount = FMath::Max(1, OutSpecs[0].Amount + Remaining);
+		}
+	}
+}
+
+void ULootWorldSubsystem::EnsureOrbSoundsLoaded()
+{
+	if (bLoadedOrbSounds)
+	{
+		return;
+	}
+	bLoadedOrbSounds = true;
+	if (const ULootSettings* Settings = GetDefault<ULootSettings>())
+	{
+		CachedOrbSpawnSound = Settings->ExpOrbSpawnSound.LoadSynchronous();
+		CachedOrbPickupSound = Settings->ExpOrbPickupSound.LoadSynchronous();
+		CachedGoldSpawnSound = Settings->GoldOrbSpawnSound.LoadSynchronous();
+		CachedGoldPickupSound = Settings->GoldOrbPickupSound.LoadSynchronous();
+	}
+}
+
+int32 ULootWorldSubsystem::SpawnExpOrbs(const FVector& Origin, int32 TotalExp, const AActor* SourceActor, AActor* PreferredCollector)
+{
+	UWorld* World = GetWorld();
+	if (!World || TotalExp <= 0)
+	{
+		return 0;
+	}
+
+	EnsureOrbSoundsLoaded();
+
+	TArray<FExpOrbSpec> Specs;
+	SplitExpIntoOrbs(TotalExp, Specs);
+	if (Specs.Num() == 0)
+	{
+		return 0;
+	}
+
+	UClass* OrbClass = AExpOrbActor::ResolveOrbClass();
+	const int32 Count = Specs.Num();
+	const float BaseAngle = FMath::FRandRange(0.0f, TWO_PI);
+	int32 SpawnedCount = 0;
+
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const FExpOrbSpec& Spec = Specs[i];
+		const float Angle = BaseAngle + (TWO_PI * static_cast<float>(i) / static_cast<float>(Count)) + FMath::FRandRange(-0.28f, 0.28f);
+		const float SpreadRadius = (Spec.Tier == EExpOrbTier::Large)
+			? FMath::FRandRange(75.0f, 130.0f)
+			: FMath::FRandRange(105.0f, 215.0f);
+
+		const FVector GroundLoc = ALootPickupActor::FindGroundPoint(World, Origin, Angle, SpreadRadius, SourceActor, -55.0f);
+		const float ArcHeight = (Spec.Tier == EExpOrbTier::Large)
+			? FMath::FRandRange(120.0f, 155.0f)
+			: FMath::FRandRange(85.0f, 140.0f);
+		const float LaunchDur = FMath::FRandRange(0.42f, 0.58f);
+		// 错峰保护期：既完整展示怪物倒地+爆球抛物，又让连吸呈现“叮-叮-叮-叮”的节奏瀑布感
+		const float GraceSec = 0.56f + static_cast<float>(i) * 0.065f + FMath::FRandRange(0.0f, 0.05f);
+
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AExpOrbActor* Orb = World->SpawnActor<AExpOrbActor>(OrbClass, Origin, FRotator::ZeroRotator, Params))
+		{
+			Orb->InitializeOrb(Spec.Amount, Spec.Tier, Origin, GroundLoc, ArcHeight, LaunchDur, GraceSec, PreferredCollector);
+			++SpawnedCount;
+		}
+	}
+
+	if (SpawnedCount > 0 && CachedOrbSpawnSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(World, CachedOrbSpawnSound, Origin, 0.72f, FMath::FRandRange(0.94f, 1.08f));
+	}
+
+	return SpawnedCount;
+}
+
+int32 ULootWorldSubsystem::SpawnGoldOrbs(const FVector& Origin, int32 TotalGold, const AActor* SourceActor, AActor* PreferredCollector)
+{
+	UWorld* World = GetWorld();
+	if (!World || TotalGold <= 0)
+	{
+		return 0;
+	}
+
+	EnsureOrbSoundsLoaded();
+
+	TArray<FExpOrbSpec> Specs;
+	SplitExpIntoOrbs(TotalGold, Specs);
+	if (Specs.Num() == 0)
+	{
+		return 0;
+	}
+
+	UClass* GoldClass = AExpOrbActor::ResolveGoldOrbClass();
+	const int32 Count = Specs.Num();
+	const float BaseAngle = FMath::FRandRange(0.0f, TWO_PI);
+	int32 SpawnedCount = 0;
+
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const FExpOrbSpec& Spec = Specs[i];
+		const float Angle = BaseAngle + (TWO_PI * static_cast<float>(i) / static_cast<float>(Count)) + FMath::FRandRange(-0.30f, 0.30f);
+		const float SpreadRadius = (Spec.Tier == EExpOrbTier::Large)
+			? FMath::FRandRange(80.0f, 145.0f)
+			: FMath::FRandRange(115.0f, 230.0f);
+
+		const FVector GroundLoc = ALootPickupActor::FindGroundPoint(World, Origin, Angle, SpreadRadius, SourceActor, -55.0f);
+		const float ArcHeight = (Spec.Tier == EExpOrbTier::Large)
+			? FMath::FRandRange(115.0f, 155.0f)
+			: FMath::FRandRange(80.0f, 138.0f);
+		const float LaunchDur = FMath::FRandRange(0.40f, 0.56f);
+		const float GraceSec = 0.52f + static_cast<float>(i) * 0.06f + FMath::FRandRange(0.0f, 0.05f);
+
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AExpOrbActor* Orb = World->SpawnActor<AExpOrbActor>(GoldClass, Origin, FRotator::ZeroRotator, Params))
+		{
+			Orb->PayloadType = EExpOrbPayloadType::Gold;
+			Orb->InitializeOrb(Spec.Amount, Spec.Tier, Origin, GroundLoc, ArcHeight, LaunchDur, GraceSec, PreferredCollector);
+			++SpawnedCount;
+		}
+	}
+
+	if (SpawnedCount > 0 && CachedGoldSpawnSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(World, CachedGoldSpawnSound, Origin, 0.78f, FMath::FRandRange(0.95f, 1.07f));
+	}
+
+	return SpawnedCount;
+}
+
+void ULootWorldSubsystem::NotifyExpOrbAbsorbed(EExpOrbTier Tier, const FVector& Location)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	EnsureOrbSoundsLoaded();
+
+	const double Now = World->GetTimeSeconds();
+	if (Now - LastOrbPickupTime <= 0.90)
+	{
+		OrbPickupStreak = FMath::Min(OrbPickupStreak + 1, 9);
+	}
+	else
+	{
+		OrbPickupStreak = 0;
+	}
+	LastOrbPickupTime = Now;
+
+	if (!CachedOrbPickupSound)
+	{
+		return;
+	}
+	// 极高密度同帧连吸时轻微限频，避免音频爆音
+	if (Now - LastOrbSoundPlayTime < 0.032)
+	{
+		return;
+	}
+	LastOrbSoundPlayTime = Now;
+
+	// 五声音阶连续升调，越吸越爽（大魂核略低沉厚重且音量更饱满）
+	static constexpr float PentatonicPitchTable[10] = {
+		0.96f, 1.078f, 1.210f, 1.438f, 1.615f,
+		1.920f, 2.034f, 2.156f, 2.284f, 2.420f
+	};
+	float Pitch = PentatonicPitchTable[FMath::Clamp(OrbPickupStreak, 0, 9)];
+	float Volume = 0.78f;
+	if (Tier == EExpOrbTier::Large)
+	{
+		Pitch *= 0.84f;
+		Volume = 0.98f;
+	}
+	else if (Tier == EExpOrbTier::Medium)
+	{
+		Pitch *= 0.93f;
+		Volume = 0.86f;
+	}
+
+	UGameplayStatics::PlaySoundAtLocation(World, CachedOrbPickupSound, Location, Volume, Pitch);
+}
+
+void ULootWorldSubsystem::NotifyGoldOrbAbsorbed(EExpOrbTier Tier, const FVector& Location)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	EnsureOrbSoundsLoaded();
+
+	const double Now = World->GetTimeSeconds();
+	if (Now - LastGoldPickupTime <= 0.90)
+	{
+		GoldPickupStreak = FMath::Min(GoldPickupStreak + 1, 9);
+	}
+	else
+	{
+		GoldPickupStreak = 0;
+	}
+	LastGoldPickupTime = Now;
+
+	if (!CachedGoldPickupSound)
+	{
+		return;
+	}
+	if (Now - LastGoldSoundPlayTime < 0.032)
+	{
+		return;
+	}
+	LastGoldSoundPlayTime = Now;
+
+	static constexpr float CoinPitchTable[10] = {
+		0.94f, 1.02f, 1.10f, 1.19f, 1.28f,
+		1.38f, 1.48f, 1.58f, 1.68f, 1.80f
+	};
+	float Pitch = CoinPitchTable[FMath::Clamp(GoldPickupStreak, 0, 9)] * FMath::FRandRange(0.985f, 1.015f);
+	float Volume = 0.80f;
+	if (Tier == EExpOrbTier::Large)
+	{
+		Pitch *= 0.85f;
+		Volume = 1.0f;
+	}
+	else if (Tier == EExpOrbTier::Medium)
+	{
+		Pitch *= 0.93f;
+		Volume = 0.88f;
+	}
+
+	UGameplayStatics::PlaySoundAtLocation(World, CachedGoldPickupSound, Location, Volume, Pitch);
+}
+
+bool ULootWorldSubsystem::GrantGoldToPlayer(APawn* Collector, int32 GoldAmount)
+{
+	if (GoldAmount <= 0)
+	{
+		return false;
+	}
+
+	UInventoryGridComponent* Bag = nullptr;
+	if (Collector)
+	{
+		if (APlayerController* PC = Cast<APlayerController>(Collector->GetController()))
+		{
+			Bag = PC->FindComponentByClass<UInventoryGridComponent>();
+			if (!Bag)
+			{
+				Bag = NewObject<UInventoryGridComponent>(PC, TEXT("ItemSystem_Bag"));
+				if (Bag)
+				{
+					Bag->RegisterComponent();
+					PC->AddInstanceComponent(Bag);
+				}
+			}
+		}
+		if (!Bag)
+		{
+			Bag = Collector->FindComponentByClass<UInventoryGridComponent>();
+		}
+	}
+	if (!Bag)
+	{
+		Bag = FindOrCreatePlayerBag();
+	}
+	if (!Bag)
+	{
+		return false;
+	}
+
+	Bag->AddGold(GoldAmount);
+	return true;
 }
 
 UInventoryGridComponent* ULootWorldSubsystem::FindOrCreatePlayerBag() const
@@ -335,6 +710,40 @@ void ULootWorldSubsystem::RegisterConsoleCommands()
 			const float MF = Args.Num() >= 3 ? FCString::Atof(*Args[2]) : 0.0f;
 			const int32 Gold = Args.Num() >= 4 ? FCString::Atoi(*Args[3]) : 1000;
 			Self->SpawnTestLootAtPlayer(ProfileId, Lvl, MF, Gold);
+		}),
+		ECVF_Default));
+
+	ConsoleCommands.Add(IConsoleManager::Get().RegisterConsoleCommand(
+		TEXT("Loot.SpawnExpOrbs"),
+		TEXT("在玩家前方爆出一簇技能经验球测试材质、呼吸、磁吸与升调音效: Loot.SpawnExpOrbs [TotalExp=600]"),
+		FConsoleCommandWithArgsDelegate::CreateLambda([WeakThis](const TArray<FString>& Args)
+		{
+			ULootWorldSubsystem* Self = WeakThis.Get();
+			if (!Self) return;
+			UWorld* World = Self->GetWorld();
+			APawn* PlayerPawn = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
+			if (!PlayerPawn) return;
+			const int32 Exp = (Args.Num() >= 1 && FCString::IsNumeric(*Args[0])) ? FCString::Atoi(*Args[0]) : 600;
+			const FVector Origin = PlayerPawn->GetActorLocation() + PlayerPawn->GetActorForwardVector() * 240.0f + FVector(0.f, 0.f, 55.f);
+			const int32 Spawned = Self->SpawnExpOrbs(Origin, FMath::Max(1, Exp), nullptr, PlayerPawn);
+			UE_LOG(LogLootWorld, Display, TEXT("[Loot.SpawnExpOrbs] Exp=%d -> 生成 %d 颗经验球"), Exp, Spawned);
+		}),
+		ECVF_Default));
+
+	ConsoleCommands.Add(IConsoleManager::Get().RegisterConsoleCommand(
+		TEXT("Loot.SpawnGoldOrbs"),
+		TEXT("在玩家前方爆出一簇立体旋转金币测试材质、磁吸与金属连响音效: Loot.SpawnGoldOrbs [TotalGold=600]"),
+		FConsoleCommandWithArgsDelegate::CreateLambda([WeakThis](const TArray<FString>& Args)
+		{
+			ULootWorldSubsystem* Self = WeakThis.Get();
+			if (!Self) return;
+			UWorld* World = Self->GetWorld();
+			APawn* PlayerPawn = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
+			if (!PlayerPawn) return;
+			const int32 Gold = (Args.Num() >= 1 && FCString::IsNumeric(*Args[0])) ? FCString::Atoi(*Args[0]) : 600;
+			const FVector Origin = PlayerPawn->GetActorLocation() + PlayerPawn->GetActorForwardVector() * 240.0f + FVector(0.f, 0.f, 55.f);
+			const int32 Spawned = Self->SpawnGoldOrbs(Origin, FMath::Max(1, Gold), nullptr, PlayerPawn);
+			UE_LOG(LogLootWorld, Display, TEXT("[Loot.SpawnGoldOrbs] Gold=%d -> 生成 %d 枚金币"), Gold, Spawned);
 		}),
 		ECVF_Default));
 

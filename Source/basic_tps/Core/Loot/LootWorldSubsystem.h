@@ -4,8 +4,11 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "LootWorldSubsystem.generated.h"
 
+class AExpOrbActor;
 class ALootPickupActor;
 class FLootPickupInputProcessor;
+class USoundBase;
+enum class EExpOrbTier : uint8;
 
 /**
  * 场景掉落物管理子系统：
@@ -42,6 +45,24 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Loot|GM")
 	bool GiveElementWeaponToPlayerBag(int32 Fire, int32 Ice, int32 Lightning, int32 BaseID = 201);
 
+	/** 在指定位置爆出一簇技能经验球（按经验总量智能拆分为小/中/大三档灵珠，总和严格等于 TotalExp） */
+	UFUNCTION(BlueprintCallable, Category = "Loot|ExpOrb")
+	int32 SpawnExpOrbs(const FVector& Origin, int32 TotalExp, const AActor* SourceActor = nullptr, AActor* PreferredCollector = nullptr);
+
+	/** 在指定位置爆出一簇金币（复用经验球磁吸体系，按金币量级拆分小/中/大三档立体旋转金币，总和严格等于 TotalGold） */
+	UFUNCTION(BlueprintCallable, Category = "Loot|GoldOrb")
+	int32 SpawnGoldOrbs(const FVector& Origin, int32 TotalGold, const AActor* SourceActor = nullptr, AActor* PreferredCollector = nullptr);
+
+	/** 经验球吸收时的反馈调度（五声音阶连吸升调音效 + 防音频削波限频） */
+	void NotifyExpOrbAbsorbed(EExpOrbTier Tier, const FVector& Location);
+
+	/** 金币吸收时的反馈调度（清脆金属硬币连吸升调音效） */
+	void NotifyGoldOrbAbsorbed(EExpOrbTier Tier, const FVector& Location);
+
+	/** 将金币直接入账玩家背包（与 ALootPickupActor 共用 PlayerController/Pawn 上的 UInventoryGridComponent） */
+	UFUNCTION(BlueprintCallable, Category = "Loot|GoldOrb")
+	bool GrantGoldToPlayer(APawn* Collector, int32 GoldAmount);
+
 	/** 供输入预处理调用 */
 	bool HandleKeyDown(const FKey& Key, bool bIsRepeat);
 
@@ -56,4 +77,27 @@ private:
 	TArray<TWeakObjectPtr<ALootPickupActor>> ActivePickups;
 	TSharedPtr<FLootPickupInputProcessor> InputProcessor;
 	TArray<IConsoleObject*> ConsoleCommands;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundBase> CachedOrbSpawnSound = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundBase> CachedOrbPickupSound = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundBase> CachedGoldSpawnSound = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundBase> CachedGoldPickupSound = nullptr;
+
+	bool bLoadedOrbSounds = false;
+	double LastOrbPickupTime = -10.0;
+	double LastOrbSoundPlayTime = -10.0;
+	int32 OrbPickupStreak = 0;
+
+	double LastGoldPickupTime = -10.0;
+	double LastGoldSoundPlayTime = -10.0;
+	int32 GoldPickupStreak = 0;
+
+	void EnsureOrbSoundsLoaded();
 };
