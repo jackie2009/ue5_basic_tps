@@ -20,6 +20,12 @@
 #include "Equipment/EquipmentComponent.h"
 #include "basic_tps/Core/World/StageFlow.h"
 #include "GameFramework/Controller.h"
+#include "EnhancedInputComponent.h"
+#include "InputAction.h"
+#include "Kismet/GameplayStatics.h"
+#include "NiagaraFunctionLibrary.h"
+#include "Sound/SoundBase.h"
+#include "basic_tps/Core/Character/MonsterCharacter.h"
 
 
 // Sets default values
@@ -43,6 +49,9 @@ AHeroCharacter::AHeroCharacter()
 void AHeroCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// 每次进关卡（英雄是每关新生成的）药水补满
+	PotionCharges = PotionMaxCharges;
 
 	SyncStaminaZoneConfig();
 	LastBroadcastZone = GetCurrentStaminaZone();
@@ -875,6 +884,7 @@ void AHeroCharacter::OnNormalAttackAccumulateRage()
 void AHeroCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	TickPotion(DeltaTime);
 
 	// 监测运行时或编辑器 Details 面板直接修改 StaminaZoneCapacities 数组
 	bool bZoneConfigChanged = (StaminaZoneCapacities.Num() != HeroStaminaDefaults::ZoneCount);
@@ -994,4 +1004,202 @@ void AHeroCharacter::TryBindEquipment()
 void AHeroCharacter::HandleEquipmentChanged()
 {
 	RefreshEquipmentAttributes();
+}
+
+// ---------------- 瞬间格挡 / 药水 ----------------
+
+void AHeroCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+	// 蓝图没配就按默认路径找（按键映射在 IMC_Default：右键 = IA_Parry，1 = IA_Potion）
+	if (!ParryInputAction)
+	{
+		ParryInputAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/Actions/IA_Parry.IA_Parry"));
+	}
+	if (!PotionInputAction)
+	{
+		PotionInputAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/Actions/IA_Potion.IA_Potion"));
+	}
+	if (UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(PlayerInputComponent))
+	{
+		if (ParryInputAction)
+		{
+			EIC->BindAction(ParryInputAction.Get(), ETriggerEvent::Started, this, &AHeroCharacter::HandleParryInput);
+		}
+		if (PotionInputAction)
+		{
+			EIC->BindAction(PotionInputAction.Get(), ETriggerEvent::Started, this, &AHeroCharacter::HandlePotionInput);
+		}
+	}
+}
+
+bool AHeroCharacter::TryParry()
+{
+	UWorld* World = GetWorld();
+	if (!World || !IsAlive() || bIsDodging || !CharacterDataComp)
+	{
+		return false;
+	}
+	const double Now = World->GetTimeSeconds();
+	// 出招的起手 / 判定段（LockSkill）不能用格挡取消，后摇可以
+	if (Now < NextParryTime || CharacterDataComp->ActionTags.HasTag(FCombatTags::State_LockSkill))
+	{
+		return false;
+	}
+	if (bDrinking && !bSipped)
+	{
+		bDrinking = false;
+	}
+	if (ParryMontage)
+	{
+		if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+		{
+			AnimInst->Montage_Play(ParryMontage);
+		}
+	}
+	ParryStartTime = Now;
+	NextParryTime = Now + ParryCooldown;
+	return true;
+}
+
+bool AHeroCharacter::IsParryActive() const
+{
+	const UWorld* World = GetWorld();
+	return World && IsAlive() && World->GetTimeSeconds() - ParryStartTime <= ParryWindow;
+}
+
+bool AHeroCharacter::TryParryHit(ACombatCharacter* Attacker)
+{
+	if (!IsParryActive() || !IsValid(Attacker) || Attacker == this)
+	{
+		return false;
+	}
+	if (Attacker->CharacterDataComp && Attacker->CharacterDataComp->bIsBoss)
+	{
+		return false;
+	}
+	const FVector ToAttacker = (Attacker->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+	if (FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(), ToAttacker) < FMath::Cos(FMath::DegreesToRadians(ParryAngle * 0.5f)))
+	{
+		return false;
+	}
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	// 挡住了：很快可以再挡（应付两只怪先后出手）
+	NextParryTime = FMath::Min(NextParryTime, Now + 0.15);
+	if (ParryImpactMontage)
+	{
+		if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+		{
+			AnimInst->Montage_Play(ParryImpactMontage);
+		}
+	}
+	const FVector FxLoc = GetActorLocation() + GetActorForwardVector() * 45.0f + FVector(0.0f, 0.0f, 30.0f);
+	if (ParrySound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, ParrySound, FxLoc);
+	}
+	if (ParryEffect)
+	{
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, ParryEffect, FxLoc, GetActorRotation());
+	}
+	if (AMonsterCharacter* Monster = Cast<AMonsterCharacter>(Attacker))
+	{
+		if (FVector::Dist2D(Monster->GetActorLocation(), GetActorLocation()) <= ParryStaggerRange)
+		{
+			Monster->ApplyParried(ParryStaggerSeconds);
+		}
+	}
+	return true;
+}
+
+bool AHeroCharacter::TryDrinkPotion()
+{
+	UWorld* World = GetWorld();
+	if (!World || !IsAlive() || bDrinking || bIsDodging || PotionCharges <= 0 || World->GetTimeSeconds() < PotionReadyTime)
+	{
+		return false;
+	}
+	if (const UCharacterMovementComponent* Move = GetCharacterMovement())
+	{
+		if (Move->IsFalling())
+		{
+			return false;
+		}
+	}
+	UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	// 出招、闪避等动作中不能喝（要先找空档）
+	if (!AnimInst || AnimInst->IsAnyMontagePlaying() || !DrinkMontage)
+	{
+		return false;
+	}
+	if (AnimInst->Montage_Play(DrinkMontage) <= 0.0f)
+	{
+		return false;
+	}
+	bDrinking = true;
+	bSipped = false;
+	return true;
+}
+
+float AHeroCharacter::GetPotionCooldownRemaining() const
+{
+	const UWorld* World = GetWorld();
+	return World ? FMath::Max(0.0f, static_cast<float>(PotionReadyTime - World->GetTimeSeconds())) : 0.0f;
+}
+
+void AHeroCharacter::TickPotion(float DeltaTime)
+{
+	if (bDrinking)
+	{
+		UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+		const bool bPlaying = AnimInst && DrinkMontage && AnimInst->Montage_IsPlaying(DrinkMontage);
+		if (!bPlaying)
+		{
+			bDrinking = false;   // 被打断 / 被别的动作顶掉：没喝到就不扣瓶
+		}
+		else if (!bSipped && AnimInst->Montage_GetPosition(DrinkMontage) >= PotionSipTime)
+		{
+			bSipped = true;
+			PotionCharges = FMath::Max(0, PotionCharges - 1);
+			PotionReadyTime = GetWorld()->GetTimeSeconds() + PotionCooldown;
+			if (CharacterDataComp)
+			{
+				HealRemaining += CharacterDataComp->GetMaxHP() * PotionHealPercent / 100.0f;
+				HealRate = HealRemaining / FMath::Max(0.05f, PotionHealDuration);
+			}
+		}
+	}
+	// 喝下后的持续回血
+	if (HealRemaining > 0.0f && CharacterDataComp && IsAlive())
+	{
+		const float Step = FMath::Min(HealRemaining, HealRate * DeltaTime);
+		HealRemaining -= Step;
+		HealAccum += Step;
+		const int32 Whole = FMath::FloorToInt(HealAccum);
+		if (Whole > 0 || HealRemaining <= 0.0f)
+		{
+			const int32 Amount = HealRemaining <= 0.0f ? FMath::RoundToInt(HealAccum) : Whole;
+			HealAccum -= Amount;
+			if (Amount > 0)
+			{
+				CharacterDataComp->SetCurrentHP(FMath::Min(CharacterDataComp->GetMaxHP(), CharacterDataComp->GetCurrentHP() + Amount));
+			}
+		}
+	}
+}
+
+void AHeroCharacter::SelfOnHurt(float Damage, FVector HitLocation, bool bHitReact)
+{
+	// 喝药还没喝下就挨打：动作打断，不扣瓶
+	if (bDrinking && !bSipped && bHitReact && DrinkMontage)
+	{
+		if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+		{
+			AnimInst->Montage_Stop(0.1f, DrinkMontage);
+		}
+		bDrinking = false;
+	}
+	Super::SelfOnHurt(Damage, HitLocation, bHitReact);
 }

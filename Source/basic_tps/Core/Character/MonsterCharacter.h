@@ -320,6 +320,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Guard", meta = (DisplayName = "格挡音效"))
 	TObjectPtr<USoundBase> GuardSound = nullptr;
 
+	/** 被英雄格挡时的硬直动作（空则用破防动作 / 受击动作，慢放到硬直时长） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Guard", meta = (DisplayName = "被格挡动作"))
+	TObjectPtr<UAnimMontage> ParriedMontage = nullptr;
+
+	/** 出招被英雄格挡：打断，硬直 Seconds 秒（这段时间就是英雄的进攻窗口） */
+	void ApplyParried(float Seconds);
+
 	/** 英雄这一下是否被挡住（CombatCalculator 判定格挡时调用；挡住会记下来，受击反馈改播格挡动作） */
 	bool TryGuardAgainst(const AActor* Attacker);
 

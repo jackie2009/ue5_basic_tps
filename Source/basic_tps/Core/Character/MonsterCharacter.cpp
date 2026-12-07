@@ -708,6 +708,23 @@ void AMonsterCharacter::ClearAttackTarget()
 	}
 }
 
+void AMonsterCharacter::ApplyParried(float Seconds)
+{
+	if (!IsAlive())
+	{
+		return;
+	}
+	InterruptAttack();
+	ClearCounter();
+	HitReactTimes.Reset();
+	UAnimMontage* Montage = ParriedMontage ? ParriedMontage.Get() : (GuardBreakMontage ? GuardBreakMontage.Get() : HitMontage.Get());
+	if (Montage)
+	{
+		const float Len = Montage->GetPlayLength() / FMath::Max(0.01f, Montage->RateScale);
+		PlayTacticMontage(Montage, FMath::Clamp(Len / FMath::Max(0.2f, Seconds), 0.3f, 3.0f));
+	}
+}
+
 bool AMonsterCharacter::TryGuardAgainst(const AActor* Attacker)
 {
 	if (GuardChance <= 0.0f || !IsAlive() || !IsValid(Attacker) || !GetWorld())

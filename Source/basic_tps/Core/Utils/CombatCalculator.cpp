@@ -251,6 +251,15 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
         Result.bIsMiss = true;
         return Result;
     }
+    // 英雄瞬间格挡：窗口内正面的直接攻击完全挡掉（Boss 挡不了），近身的攻击者被打断硬直
+    if (AHeroCharacter* HeroVictim = Cast<AHeroCharacter>(Defencer))
+    {
+        if (Attacker != Defencer && HeroVictim->TryParryHit(Attacker))
+        {
+            Result.bIsMiss = true;
+            return Result;
+        }
+    }
     // 阶段 0 技能合法性检查 不是伤害类技能不走伤害流水线
     int32 SkillEffectType = SkillVo.EffectType;
     bool bIsHarmSkill = SkillEffectType > 0;

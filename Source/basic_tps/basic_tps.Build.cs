@@ -14,7 +14,7 @@ public class basic_tps : ModuleRules
 			Path.Combine(ModuleDirectory, "Core", "ItemSystem", "UI")
 		});
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore","Niagara","GameplayTags","AIModule",
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput","Niagara","GameplayTags","AIModule",
 			"GameplayTasks",
 			"NavigationSystem",
 			"UMG",

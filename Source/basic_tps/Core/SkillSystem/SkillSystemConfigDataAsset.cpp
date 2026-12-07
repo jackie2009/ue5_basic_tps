@@ -9,10 +9,10 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 {
 	SlotCatalogs.Reset();
 
-	// 槽位 0（当前默认展示键位文案：右键）
+	// 槽位 0（键位 R；右键改为瞬间格挡）
 	{
 		FSkillSlotCatalog& Slot = SlotCatalogs.AddDefaulted_GetRef();
-		Slot.KeyCapLabel = FText::FromString(TEXT("右键"));
+		Slot.KeyCapLabel = FText::FromString(TEXT("R"));
 		Slot.SlotTitle = FText::FromString(TEXT("重击 · 战术"));
 
 		{

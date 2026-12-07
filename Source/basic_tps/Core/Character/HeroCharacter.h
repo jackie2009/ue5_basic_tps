@@ -18,6 +18,9 @@ class UHeroDataComponent;
 class UTargetOutlineComponent;
 class USkillLogicBase;
 class UEquipmentComponent;
+class UInputAction;
+class UNiagaraSystem;
+class USoundBase;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHeroStaminaZoneChanged, EStaminaZone, PreviousZone, EStaminaZone, NewZone);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHeroRageChanged, float, NewRage, int32, AvailableCharges);
@@ -346,7 +349,100 @@ public:
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
 
+	// ---------------- 瞬间格挡（右键）：按一下举盾，窗口内正面近战全部挡掉，被挡的怪出招打断、硬直加长 ----------------
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "格挡按键"))
+	TObjectPtr<UInputAction> ParryInputAction = nullptr;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "格挡动作"))
+	TObjectPtr<UAnimMontage> ParryMontage = nullptr;
+
+	/** 挡住时的震手动作（空则不换动作） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "挡住时动作"))
+	TObjectPtr<UAnimMontage> ParryImpactMontage = nullptr;
+
+	/** 按下后这段时间内的攻击都能挡（宽容一点） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "格挡判定窗口（秒）", ClampMin = "0.0"))
+	float ParryWindow = 0.35f;
+
+	/** 两次格挡之间至少隔这么久（没挡到东西时就是破绽）；挡住后可以很快再挡 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "格挡间隔（秒）", ClampMin = "0.0"))
+	float ParryCooldown = 0.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "格挡角度（度）", ClampMin = "0.0", ClampMax = "360.0"))
+	float ParryAngle = 160.0f;
+
+	/** 被挡住的近身敌人出招打断，并硬直这么久（远程攻击只挡不震） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "被挡敌人硬直（秒）", ClampMin = "0.0"))
+	float ParryStaggerSeconds = 1.3f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "震硬直距离", ClampMin = "0.0"))
+	float ParryStaggerRange = 400.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "格挡音效"))
+	TObjectPtr<USoundBase> ParrySound = nullptr;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "格挡特效"))
+	TObjectPtr<UNiagaraSystem> ParryEffect = nullptr;
+
+	UFUNCTION(BlueprintCallable, Category = "Combat|Parry")
+	bool TryParry();
+
+	UFUNCTION(BlueprintPure, Category = "Combat|Parry")
+	bool IsParryActive() const;
+
+	/** 伤害流水线调用：这一下是否被格挡（Boss 的攻击挡不了） */
+	bool TryParryHit(ACombatCharacter* Attacker);
+
+	// ---------------- 药水（1 键）：每次进关卡补满；喝的动作挨打会被打断（没喝到不扣瓶） ----------------
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Potion", meta = (DisplayName = "药水按键"))
+	TObjectPtr<UInputAction> PotionInputAction = nullptr;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Potion", meta = (DisplayName = "喝药动作"))
+	TObjectPtr<UAnimMontage> DrinkMontage = nullptr;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Potion", meta = (DisplayName = "药水数量上限", ClampMin = "0"))
+	int32 PotionMaxCharges = 3;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Potion", meta = (DisplayName = "回复（最大生命%）", ClampMin = "0.0"))
+	float PotionHealPercent = 40.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Potion", meta = (DisplayName = "回复时长（秒）", ClampMin = "0.0"))
+	float PotionHealDuration = 1.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Potion", meta = (DisplayName = "药水冷却（秒）", ClampMin = "0.0"))
+	float PotionCooldown = 12.0f;
+
+	/** 喝药动作播到这个时间才算喝下（扣瓶、开始回血）；之前挨打会被打断 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Potion", meta = (DisplayName = "喝下时间点（秒）", ClampMin = "0.0"))
+	float PotionSipTime = 0.6f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Combat|Potion")
+	int32 PotionCharges = 3;
+
+	UFUNCTION(BlueprintCallable, Category = "Combat|Potion")
+	bool TryDrinkPotion();
+
+	UFUNCTION(BlueprintPure, Category = "Combat|Potion")
+	float GetPotionCooldownRemaining() const;
+
+	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+	virtual void SelfOnHurt(float Damage, FVector HitLocation, bool bHitReact = true) override;
+
 private:
+	void HandleParryInput() { TryParry(); }
+	void HandlePotionInput() { TryDrinkPotion(); }
+	void TickPotion(float DeltaTime);
+	double ParryStartTime = -100.0;
+	double NextParryTime = 0.0;
+	double PotionReadyTime = 0.0;
+	bool bDrinking = false;
+	bool bSipped = false;
+	float HealRemaining = 0.0f;
+	float HealRate = 0.0f;
+	float HealAccum = 0.0f;
+
 	void EnsureStaminaArrayNormalized();
 	void UpdateStaminaRegen(float DeltaTime);
 	void CheckAndBroadcastZoneChange();

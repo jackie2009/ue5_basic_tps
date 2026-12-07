@@ -524,6 +524,7 @@ void UCombatHUDWidget::BuildControlHintsSection(UCanvasPanel* Root)
 	UHorizontalBox* JumpRowPtr = nullptr;
 	UHorizontalBox* SkillMenuRowPtr = nullptr;
 	UHorizontalBox* InventoryRowPtr = nullptr;
+	AddHintRow(TEXT("Parry"), FText::FromString(TEXT("右键")), CombatHUDLayout::HintsWideKeyW, FText::FromString(TEXT("格挡")), nullptr, nullptr);
 	HintDodgeLabelText     = AddHintRow(TEXT("Dodge"),     FText::FromString(TEXT("Shift")), CombatHUDLayout::HintsWideKeyW,  DodgeHintText, nullptr, &DodgeRowPtr);
 	HintJumpLabelText      = AddHintRow(TEXT("Jump"),      JumpKeyText,                      CombatHUDLayout::HintsWideKeyW,  JumpHintText, nullptr, &JumpRowPtr);
 	HintSkillMenuLabelText = AddHintRow(TEXT("SkillMenu"), ToggleSkillKey,                   CombatHUDLayout::HintsSmallKeyW, FText::FromString(TEXT("技能")), nullptr, &SkillMenuRowPtr);
@@ -759,6 +760,75 @@ void UCombatHUDWidget::BuildPlayerStatusSection(UCanvasPanel* Root)
 		SkillSlotReadyFlashes.Add(Flash);
 		SkillSlotLastCd.Add(0.0f);
 		SkillSlotFlashTime.Add(0.0f);
+	}
+
+	// 5b. 技能栏最右：药水格（[1] 药水 ×N，喝完从底部回充冷却）
+	{
+		USizeBox* FrameBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HUD_PotionSlot"));
+		FrameBox->SetHeightOverride(CombatHUDLayout::SkillSlotH);
+		UOverlay* FrameOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("HUD_PotionSlotOverlay"));
+		FrameBox->AddChild(FrameOverlay);
+		auto AddFill = [FrameOverlay](UWidget* Widget, float Inset)
+		{
+			if (UOverlaySlot* OSlot = FrameOverlay->AddChildToOverlay(Widget))
+			{
+				OSlot->SetHorizontalAlignment(HAlign_Fill);
+				OSlot->SetVerticalAlignment(VAlign_Fill);
+				OSlot->SetPadding(FMargin(Inset));
+			}
+		};
+		UBorder* Back = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HUD_PotionSlotBack"));
+		Back->SetBrush(MakeRoundBrush(FLinearColor::White, CombatHUDSkillSlotStyle::Outline, 1.0f));
+		Back->SetBrushColor(CombatHUDSkillSlotStyle::Back);
+		AddFill(Back, 0.0f);
+
+		PotionCdBar = WidgetTree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), TEXT("HUD_PotionSlotCd"));
+		{
+			FProgressBarStyle Style;
+			Style.BackgroundImage.DrawAs = ESlateBrushDrawType::NoDrawType;
+			Style.FillImage = MakeRoundBrush(FLinearColor::White, FLinearColor::Transparent, 0.0f);
+			Style.FillImage.OutlineSettings.CornerRadii = FVector4(3.0f, 3.0f, 3.0f, 3.0f);
+			PotionCdBar->SetWidgetStyle(Style);
+		}
+		PotionCdBar->SetFillColorAndOpacity(CombatHUDSkillSlotStyle::CdFill);
+		PotionCdBar->SetBarFillType(EProgressBarFillType::BottomToTop);
+		PotionCdBar->SetPercent(0.0f);
+		PotionCdBar->SetVisibility(ESlateVisibility::Hidden);
+		AddFill(PotionCdBar, 1.0f);
+
+		UHorizontalBox* TextRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HUD_PotionSlotRow"));
+		if (UOverlaySlot* OSlot = FrameOverlay->AddChildToOverlay(TextRow))
+		{
+			OSlot->SetHorizontalAlignment(HAlign_Fill);
+			OSlot->SetVerticalAlignment(VAlign_Center);
+			OSlot->SetPadding(FMargin(CombatHUDSkillSlotStyle::PadL, 0.0f, CombatHUDSkillSlotStyle::PadR, 0.0f));
+		}
+		PotionKeyText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("HUD_PotionSlotKey"));
+		PotionKeyText->SetFont(SlotKeyFont);
+		PotionKeyText->SetColorAndOpacity(FSlateColor(CombatHUDSkillSlotStyle::KeyUsable));
+		PotionKeyText->SetShadowOffset(FVector2D(1.0f, 1.0f));
+		PotionKeyText->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.9f));
+		PotionKeyText->SetText(FText::FromString(TEXT("[1]")));
+		if (UHorizontalBoxSlot* KSlot = TextRow->AddChildToHorizontalBox(PotionKeyText))
+		{
+			KSlot->SetVerticalAlignment(VAlign_Center);
+			KSlot->SetPadding(FMargin(0.0f, 0.0f, 4.0f, 0.0f));
+		}
+		PotionLabelText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("HUD_PotionSlotLabel"));
+		PotionLabelText->SetFont(HintLabelFont);
+		PotionLabelText->SetColorAndOpacity(FSlateColor(FLinearColor(0.95f, 0.45f, 0.42f, 1.0f)));
+		PotionLabelText->SetShadowOffset(FVector2D(1.5f, 1.5f));
+		PotionLabelText->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.9f));
+		PotionLabelText->SetText(FText::FromString(TEXT("药水 ×3")));
+		if (UHorizontalBoxSlot* LabelSlot = TextRow->AddChildToHorizontalBox(PotionLabelText))
+		{
+			LabelSlot->SetVerticalAlignment(VAlign_Center);
+		}
+		if (UHorizontalBoxSlot* FrameSlot = SkillStripBox->AddChildToHorizontalBox(FrameBox))
+		{
+			FrameSlot->SetPadding(FMargin(CombatHUDSkillSlotStyle::Gap * 0.5f, 0.0f));
+			FrameSlot->SetVerticalAlignment(VAlign_Center);
+		}
 	}
 
 	// 6. 体力条下方：技能经验条
@@ -1780,6 +1850,33 @@ ACombatCharacter* UCombatHUDWidget::GetBlueprintFallbackEnemyCharacter() const
 
 void UCombatHUDWidget::UpdateSkillSlotCooldowns(AHeroCharacter* InHero, float DeltaTime)
 {
+	// 药水格
+	if (IsValid(InHero) && IsValid(PotionLabelText) && IsValid(PotionCdBar))
+	{
+		if (PotionShownCharges != InHero->PotionCharges)
+		{
+			PotionShownCharges = InHero->PotionCharges;
+			PotionLabelText->SetText(FText::FromString(FString::Printf(TEXT("药水 ×%d"), PotionShownCharges)));
+			PotionLabelText->SetColorAndOpacity(FSlateColor(PotionShownCharges > 0
+				? FLinearColor(0.95f, 0.45f, 0.42f, 1.0f) : FLinearColor(0.45f, 0.45f, 0.45f, 1.0f)));
+		}
+		const float Remain = InHero->GetPotionCooldownRemaining();
+		if (Remain > 0.0f && InHero->PotionCooldown > 0.0f)
+		{
+			PotionCdBar->SetPercent(1.0f - Remain / InHero->PotionCooldown);
+			PotionCdBar->SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
+		else
+		{
+			PotionCdBar->SetVisibility(ESlateVisibility::Hidden);
+		}
+		if (IsValid(PotionKeyText))
+		{
+			const bool bUsable = InHero->PotionCharges > 0 && Remain <= 0.0f;
+			PotionKeyText->SetColorAndOpacity(FSlateColor(bUsable ? CombatHUDSkillSlotStyle::KeyUsable : FLinearColor(0.45f, 0.45f, 0.45f, 1.0f)));
+		}
+	}
+
 	for (int32 SlotIdx = 0; SlotIdx < SkillSlotCdBars.Num(); ++SlotIdx)
 	{
 		UProgressBar* CdBar = SkillSlotCdBars[SlotIdx];

@@ -259,7 +259,10 @@ void AMonsterAIController::WatchHeroAttack(AMonsterCharacter* M, AActor* Target,
 	if (Id != LastHeroMontageId)
 	{
 		LastHeroMontageId = Id;
-		if (Id != INDEX_NONE && !Inst->Montage->GetName().Contains(TEXT("Dodge")))
+		const FString MontageName = Inst && Inst->Montage ? Inst->Montage->GetName() : FString();
+		const bool bNotAttack = MontageName.Contains(TEXT("Dodge")) || MontageName.Contains(TEXT("Parry"))
+			|| MontageName.Contains(TEXT("Guard")) || MontageName.Contains(TEXT("Potion"));
+		if (Id != INDEX_NONE && !bNotAttack)
 		{
 			HeroAttackTime = Now;
 			bHeroAttackHandled = false;

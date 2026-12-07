@@ -307,6 +307,15 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UProgressBar>> SkillSlotCdBars;
 
+	/** 药水格（技能栏最右）：[1] 药水 ×N + 冷却回充 */
+	UPROPERTY(Transient)
+	TObjectPtr<UProgressBar> PotionCdBar = nullptr;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> PotionLabelText = nullptr;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> PotionKeyText = nullptr;
+	int32 PotionShownCharges = -1;
+
 	/** 冷却结束时整框亮一下 */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UBorder>> SkillSlotReadyFlashes;
