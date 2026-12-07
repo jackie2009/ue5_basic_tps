@@ -8,6 +8,7 @@ class AActor;
 class APawn;
 class APlayerController;
 class UEquipmentComponent;
+class UWorld;
 
 /**
  * 角色装备外观控制器：
@@ -30,6 +31,10 @@ private:
 	UFUNCTION()
 	void HandlePossessedPawnChanged(APawn* OldPawn, APawn* NewPawn);
 
+	void HandleWorldBeginPlay();
+	void EnsureDeferredBeginPlaySync();
+	void ClearWorldBeginPlayBinding();
+
 	void ApplyMainHandAvatar(int32 MainID);
 	void ApplySubHandAvatar(int32 SubID);
 	bool FindHeroMeleeWeapon(APawn* Hero, UClass* HintWeaponClass, int64& OutWeaponType, AActor*& OutWeapon) const;
@@ -42,6 +47,8 @@ private:
 	TObjectPtr<UEquipmentComponent> Equipment;
 
 	TWeakObjectPtr<APlayerController> PC;
+	TWeakObjectPtr<UWorld> BoundWorld;
+	FDelegateHandle WorldBeginPlayHandle;
 	TWeakObjectPtr<AActor> SpawnedShieldActor;
 	int32 LastAppliedMainHandID = INDEX_NONE;
 	int32 LastAppliedSubHandID = INDEX_NONE;

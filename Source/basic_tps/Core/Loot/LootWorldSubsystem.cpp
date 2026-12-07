@@ -787,6 +787,43 @@ void ULootWorldSubsystem::RegisterConsoleCommands()
 		ECVF_Default));
 
 	ConsoleCommands.Add(IConsoleManager::Get().RegisterConsoleCommand(
+		TEXT("props"),
+		TEXT("GM 批量获取多个道具到背包（空格隔开多个 ID，仅传 ID）: props <BaseID1> [BaseID2] ..."),
+		FConsoleCommandWithArgsDelegate::CreateLambda([WeakThis](const TArray<FString>& Args)
+		{
+			ULootWorldSubsystem* Self = WeakThis.Get();
+			if (!Self) return;
+			if (Args.Num() < 1)
+			{
+				const FString Usage = TEXT("用法: props <BaseID1> [BaseID2] ...（空格隔开多个道具 ID，例: props 11071 12071 11072）");
+				UE_LOG(LogLootWorld, Warning, TEXT("%s"), *Usage);
+				if (GEngine)
+				{
+					GEngine->AddOnScreenDebugMessage(-1, 4.0f, FColor::Yellow, Usage);
+				}
+				return;
+			}
+			for (const FString& RawArg : Args)
+			{
+				const FString Arg = RawArg.TrimStartAndEnd();
+				if (Arg.IsEmpty()) continue;
+				const int32 BaseID = FCString::IsNumeric(*Arg) ? FCString::Atoi(*Arg) : 0;
+				if (BaseID <= 0)
+				{
+					const FString ErrMsg = FString::Printf(TEXT("[props] 忽略无效道具 ID: %s"), *Arg);
+					UE_LOG(LogLootWorld, Warning, TEXT("%s"), *ErrMsg);
+					if (GEngine)
+					{
+						GEngine->AddOnScreenDebugMessage(-1, 3.0f, FColor::Red, ErrMsg);
+					}
+					continue;
+				}
+				Self->GiveItemToPlayerBag(BaseID, -1, 1);
+			}
+		}),
+		ECVF_Default));
+
+	ConsoleCommands.Add(IConsoleManager::Get().RegisterConsoleCommand(
 		TEXT("prop.elem"),
 		TEXT("GM 获取附加元素伤害的武器（武器只带一种元素）: prop.elem <fire|ice|lightning|火|冰|电> [数值=100] [BaseID=201]"),
 		FConsoleCommandWithArgsDelegate::CreateLambda([WeakThis](const TArray<FString>& Args)

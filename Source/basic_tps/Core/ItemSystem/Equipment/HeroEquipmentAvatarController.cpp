@@ -7,6 +7,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "TimerManager.h"
 #include "UObject/UnrealType.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
 
@@ -70,6 +71,7 @@ void UHeroEquipmentAvatarController::Bind(UEquipmentComponent* InEquipment, APla
 		OldPC->OnPossessedPawnChanged.RemoveDynamic(this, &UHeroEquipmentAvatarController::HandlePossessedPawnChanged);
 	}
 
+	ClearWorldBeginPlayBinding();
 	Equipment = InEquipment;
 	PC = InPC;
 	LastAppliedMainHandID = INDEX_NONE;
@@ -87,10 +89,61 @@ void UHeroEquipmentAvatarController::Bind(UEquipmentComponent* InEquipment, APla
 	SyncAllAvatars();
 }
 
+void UHeroEquipmentAvatarController::ClearWorldBeginPlayBinding()
+{
+	if (WorldBeginPlayHandle.IsValid())
+	{
+		if (UWorld* World = BoundWorld.Get())
+		{
+			World->OnWorldBeginPlay.Remove(WorldBeginPlayHandle);
+		}
+		WorldBeginPlayHandle.Reset();
+	}
+	BoundWorld.Reset();
+}
+
+void UHeroEquipmentAvatarController::EnsureDeferredBeginPlaySync()
+{
+	UWorld* World = PC.IsValid() ? PC->GetWorld() : nullptr;
+	if (!World)
+	{
+		return;
+	}
+
+	if (!World->HasBegunPlay())
+	{
+		if (BoundWorld.Get() != World || !WorldBeginPlayHandle.IsValid())
+		{
+			ClearWorldBeginPlayBinding();
+			BoundWorld = World;
+			WorldBeginPlayHandle = World->OnWorldBeginPlay.AddUObject(this, &UHeroEquipmentAvatarController::HandleWorldBeginPlay);
+		}
+		return;
+	}
+
+	// 若世界已 BeginPlay 但新 Pawn 尚未执行 BeginPlay（例如延迟生成），下一帧补同步
+	World->GetTimerManager().SetTimerForNextTick(this, &UHeroEquipmentAvatarController::SyncAllAvatars);
+}
+
+void UHeroEquipmentAvatarController::HandleWorldBeginPlay()
+{
+	ClearWorldBeginPlayBinding();
+	SyncAllAvatars();
+}
+
 void UHeroEquipmentAvatarController::SyncAllAvatars()
 {
-	if (!Equipment || !PC.IsValid() || !PC->GetPawn())
+	APawn* Pawn = PC.IsValid() ? PC->GetPawn() : nullptr;
+	if (!Equipment || !Pawn)
 	{
+		return;
+	}
+
+	// 关卡切换时 Possess 发生在 World::BeginPlay 之前，BP_Hero::ReceiveBeginPlay 还没初始化 EquippedWeapons；
+	// 等 BeginPlay 完成后再统一同步主手/副手，避免被 BP_Hero 默认短剑覆盖。
+	if (!Pawn->HasActorBegunPlay())
+	{
+		EnsureDeferredBeginPlaySync();
 		return;
 	}
 
@@ -271,8 +324,35 @@ bool UHeroEquipmentAvatarController::SwapHeroMeleeWeapon(UClass* NewClass)
 	AActor* OldWeapon = nullptr;
 	if (!FindHeroMeleeWeapon(Hero, NewClass, WeaponType, OldWeapon))
 	{
-		UE_LOG(LogHeroEquipmentAvatar, Warning, TEXT("没找到英雄当前的近战武器，跳过主手武器切换"));
-		return false;
+		if (!Hero->HasActorBegunPlay())
+		{
+			EnsureDeferredBeginPlaySync();
+			return false;
+		}
+
+		// Pawn 已 BeginPlay 但 EquippedWeapons 中没有近战武器时，兜底直接 Equip + DrawWeapon 到默认近战槽位 (0)
+		constexpr int64 DefaultMeleeWeaponType = 0;
+		if (!HeroEquipmentAvatarInternal::CallBP(Hero, TEXT("Equip"), NewClass, DefaultMeleeWeaponType))
+		{
+			UE_LOG(LogHeroEquipmentAvatar, Warning, TEXT("没找到英雄当前的近战武器且没有 Equip 函数，跳过主手武器切换"));
+			return false;
+		}
+
+		FScriptMapHelper Map(MapProp, MapProp->ContainerPtrToValuePtr<void>(Hero));
+		for (FScriptMapHelper::FIterator It(Map); It; ++It)
+		{
+			if (HeroEquipmentAvatarInternal::ReadInt(Map.GetKeyProperty(), Map.GetKeyPtr(It)) == DefaultMeleeWeaponType)
+			{
+				if (AActor* NewWeapon = Cast<AActor>(CastField<FObjectPropertyBase>(Map.GetValueProperty())->GetObjectPropertyValue(Map.GetValuePtr(It))))
+				{
+					NewWeapon->SetActorHiddenInGame(false);
+				}
+			}
+		}
+
+		HeroEquipmentAvatarInternal::CallBP(Hero, TEXT("DrawWeapon"), nullptr, DefaultMeleeWeaponType);
+		UE_LOG(LogHeroEquipmentAvatar, Log, TEXT("英雄近战武器已初始化并装备为 %s"), *NewClass->GetName());
+		return true;
 	}
 
 	if (OldWeapon->GetClass() == NewClass)
