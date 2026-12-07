@@ -266,7 +266,8 @@ FString UItemDatabaseSubsystem::BuildAvatarClassPath(int32 EquipType, const FStr
 	else
 	{
 		FString RootDir;
-		if (EquipType == static_cast<int32>(EEquipSlot::MainHand))
+		if (EquipType == static_cast<int32>(EEquipSlot::MainHand) ||
+			EquipType == static_cast<int32>(EEquipSlot::SubHand))
 		{
 			RootDir = TEXT("/Game/Items/Weapons/RT_Resources");
 		}

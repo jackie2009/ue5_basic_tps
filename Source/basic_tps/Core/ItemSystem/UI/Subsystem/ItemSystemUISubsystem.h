@@ -11,6 +11,7 @@ class AGameModeBase;
 class UInventoryScreenWidget;
 class UInventoryGridComponent;
 class UEquipmentComponent;
+class UHeroEquipmentAvatarController;
 class FItemSystemInputProcessor;
 
 /** 跨关卡携带的背包/装备快照（不进蓝图） */
@@ -75,9 +76,9 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UInventoryScreenWidget> Screen;
 
-	/** [TempRecording] 录像用临时对象，删除时一并去掉 */
+	/** 装备外观控制器：同步主手武器与副手盾牌 Avatar */
 	UPROPERTY(Transient)
-	TObjectPtr<UObject> TempWeaponSwap;
+	TObjectPtr<UHeroEquipmentAvatarController> EquipmentAvatarController;
 
 	TSharedPtr<FItemSystemInputProcessor> InputProcessor;
 	bool bPrevShowCursor = false;

@@ -56,6 +56,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Config")
 	TMap<int32, TObjectPtr<USkillLogicBase>> WeaponVisualCollection;
 
+	/** 当前由装备系统动态穿戴的副手盾牌 Actor（英雄蓝图本身不内置盾牌模型） */
+	UPROPERTY(BlueprintReadOnly, Category = "Equipment")
+	TObjectPtr<AActor> EquippedShieldActor;
+
 	// ==================== 英雄专属：体力（能量）四段区域系统 ====================
 
 	/**

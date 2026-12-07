@@ -4,6 +4,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Equipment/EquipmentComponent.h"
+#include "Equipment/HeroEquipmentAvatarController.h"
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/GameModeBase.h"
@@ -13,7 +14,6 @@
 #include "UnrealClient.h"
 #include "UObject/UObjectGlobals.h"
 #include "Widgets/InventoryScreenWidget.h"
-#include "TempRecording/TempRecordingWeaponSwap.h" // [TempRecording]
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 
 /** Slate 输入预处理：不依赖项目的 Enhanced Input 配置，也不用改角色蓝图 */
@@ -185,12 +185,12 @@ void UItemSystemUISubsystem::EnsureComponents(APlayerController* PC, UInventoryG
 		bCreatedEquipment = true;
 	}
 
-	// 先绑定武器外观切换器，这样无论是跨关还原还是新角色起手装备（甚至改起手武器为斧/锤）都能自动同步手持武器
+	// 先绑定装备外观控制器，这样无论是跨关还原、同关重生还是新角色起手装备都能自动同步武器与盾牌外观
 	if (bCreatedEquipment)
 	{
-		UTempRecordingWeaponSwap* Swap = NewObject<UTempRecordingWeaponSwap>(this);
-		Swap->Bind(OutEquipment, PC);
-		TempWeaponSwap = Swap;
+		UHeroEquipmentAvatarController* AvatarCtrl = NewObject<UHeroEquipmentAvatarController>(this);
+		AvatarCtrl->Bind(OutEquipment, PC);
+		EquipmentAvatarController = AvatarCtrl;
 	}
 
 	const bool bHasCarryOverEquipment = CarryOver.bValid && CarryOver.bHadEquipment;

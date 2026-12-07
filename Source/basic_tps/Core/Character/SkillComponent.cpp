@@ -111,6 +111,7 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Ski
         }
     }
     if (!IsValid(SkillLogicData)) return false;
+    if (SkillLogicData->bRequireShield && !USkillLogicBase::HasEquippedShield(Attacker)) return false;
     if (!SkillLogicData->CanCastSkill(Attacker)) return false;
 
     if (HeroAttacker)
@@ -195,7 +196,9 @@ bool USkillComponent::CanCastSkillNow(int32 SkillID) const
 		return false;
 	}
 	const USkillLogicBase* Logic = FindSkillLogicTemplate((*SkillLevels)[0], 1);
-	return IsValid(Logic) && Logic->CanCastSkill(Attacker);
+	return IsValid(Logic)
+		&& (!Logic->bRequireShield || USkillLogicBase::HasEquippedShield(Attacker))
+		&& Logic->CanCastSkill(Attacker);
 }
 
 USkillLogicBase* USkillComponent::FindSkillLogicTemplate(const FSkillBaseVo* SkillVo, int32 CurrentWeaponType) const

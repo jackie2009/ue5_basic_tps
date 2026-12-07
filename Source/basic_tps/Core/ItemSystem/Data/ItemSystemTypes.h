@@ -185,7 +185,7 @@ struct BASIC_TPS_API FItemBaseRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
 	FString Icon;
 
-	/** 外显 Avatar 资产名或相对路径（如武器填 BP_Sword_01，从 /Game/Items/Weapons/RT_Resources 加载） */
+	/** 外显 Avatar 资产名或相对路径（武器与盾牌均从 /Game/Items/Weapons/RT_Resources 加载，例：BP_Sword_01 / BP_Shield_01） */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
 	FString Avatar;
 
@@ -214,6 +214,7 @@ struct BASIC_TPS_API FItemBaseRow : public FTableRowBase
 
 	FIntPoint GetCellSize() const { return FIntPoint(FMath::Max(1, CellSizeX), FMath::Max(1, CellSizeY)); }
 	bool IsWeapon() const { return EquipType == static_cast<int32>(EEquipSlot::MainHand); }
+	bool IsShield() const { return EquipType == static_cast<int32>(EEquipSlot::SubHand); }
 	bool IsEquipment() const { return EquipType > 0; }
 };
 

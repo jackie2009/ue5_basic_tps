@@ -42,10 +42,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItemSystem")
 	UTexture2D* GetIcon(int32 BaseID);
 
-	/** 根据 EquipType 与配置表 Avatar 字段拼出完整蓝图类路径（武器类从 /Game/Items/Weapons/RT_Resources 加载） */
+	/** 根据 EquipType 与配置表 Avatar 字段拼出完整蓝图类路径（武器与盾牌均从 /Game/Items/Weapons/RT_Resources 加载） */
 	static FString BuildAvatarClassPath(int32 EquipType, const FString& AvatarName);
 
-	/** 按道具 ID 加载对应的 Avatar 蓝图类（如主手武器蓝图）；未配置或加载失败返回 nullptr */
+	/** 按道具 ID 加载对应的 Avatar 蓝图类（如主手武器、副手盾牌蓝图）；未配置或加载失败返回 nullptr */
 	UFUNCTION(BlueprintCallable, Category = "ItemSystem")
 	UClass* ResolveAvatarClass(int32 BaseID) const;
 

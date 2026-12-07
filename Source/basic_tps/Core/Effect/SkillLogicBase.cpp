@@ -9,6 +9,7 @@
 #include "basic_tps/Core/Character/MonsterCharacter.h"
 #include "basic_tps/Core/Character/SkillComponent.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
+#include "basic_tps/Core/ItemSystem/Equipment/EquipmentComponent.h"
 #include "basic_tps/Core/SkillSystem/Notifies/SkillAreaHit.h"
 #include "basic_tps/Core/SkillSystem/SkillSystemSettings.h"
 #include "basic_tps/Core/Utils/CombatCalculator.h"
@@ -76,8 +77,24 @@ UAnimMontage* USkillLogicBase::SelectSkillMontage_Implementation()
 	return SkillMontage.Get();
 }
 
+bool USkillLogicBase::HasEquippedShield(const ACombatCharacter* InOwner)
+{
+	const AHeroCharacter* Hero = Cast<AHeroCharacter>(InOwner);
+	if (!Hero)
+	{
+		return true;
+	}
+	const AController* Controller = Hero->GetController();
+	const UEquipmentComponent* Equipment = Controller ? Controller->FindComponentByClass<UEquipmentComponent>() : nullptr;
+	return Equipment && Equipment->GetItem(EEquipSlot::SubHand).IsValid();
+}
+
 bool USkillLogicBase::CanCastSkill_Implementation(ACombatCharacter* InOwner) const
 {
+	if (bRequireShield && !HasEquippedShield(InOwner))
+	{
+		return false;
+	}
 	return true;
 }
 

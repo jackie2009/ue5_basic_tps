@@ -55,8 +55,16 @@ public:
 	
  
 
+	/** 施放该技能是否必须持有盾牌（英雄副手槽 SubHand 装备盾牌） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cast", meta = (DisplayName = "需要持有盾牌"))
+	bool bRequireShield = false;
+
+	/** 检查目标角色当前是否持有盾牌（英雄检查副手槽 SubHand；非英雄角色默认返回 true） */
+	UFUNCTION(BlueprintPure, Category = "Cast")
+	static bool HasEquippedShield(const ACombatCharacter* InOwner);
+
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Cast",
-		meta = (ToolTip = "施放条件检查（在扣除资源/进入冷却前及 HUD 可用状态刷新时调用），默认返回 true。"))
+		meta = (ToolTip = "施放条件检查（在扣除资源/进入冷却前及 HUD 可用状态刷新时调用），默认检查需要持有盾牌等通用条件。"))
 	bool CanCastSkill(ACombatCharacter* InOwner) const;
 
 	/** 本次施放的技能等级（1 起，UseSkill 按已学等级写入） */
