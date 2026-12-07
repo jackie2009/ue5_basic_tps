@@ -94,7 +94,7 @@ UTextBlock* USkillPickWidget::MakeText(const FString& Str, int32 Size, const FLi
 	return Text;
 }
 
-UBorder* USkillPickWidget::MakeRounded(const FLinearColor& Color, float Radius, const FMargin& Padding) const
+UBorder* USkillPickWidget::MakeRounded(const FLinearColor& Color, float Radius, const FMargin& InPadding) const
 {
 	UBorder* Border = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 	FSlateBrush Brush;
@@ -104,7 +104,7 @@ UBorder* USkillPickWidget::MakeRounded(const FLinearColor& Color, float Radius, 
 	Brush.OutlineSettings.Width = 0.0f;
 	Border->SetBrush(Brush);
 	Border->SetBrushColor(Color);
-	Border->SetPadding(Padding);
+	Border->SetPadding(InPadding);
 	return Border;
 }
 
@@ -502,15 +502,15 @@ void USkillPickWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	}
 
 	const bool bCanHover = (Phase == EPhase::Enter || Phase == EPhase::Idle) && FSlateApplication::IsInitialized();
-	const FVector2D Cursor = FSlateApplication::IsInitialized() ? FSlateApplication::Get().GetCursorPos() : FVector2D::ZeroVector;
-	const int32 Hovered = bCanHover ? FindCardAt(Cursor) : INDEX_NONE;
+	const FVector2D CursorPos = FSlateApplication::IsInitialized() ? FSlateApplication::Get().GetCursorPos() : FVector2D::ZeroVector;
+	const int32 Hovered = bCanHover ? FindCardAt(CursorPos) : INDEX_NONE;
 	for (int32 i = 0; i < Cards.Num(); ++i)
 	{
 		FCard& C = Cards[i];
 		C.Hover = FMath::FInterpTo(C.Hover, i == Hovered ? 1.0f : 0.0f, Dt, 14.0f);
 		if (C.bBranchPick)
 		{
-			const int32 Node = (i == Hovered) ? FindNodeAt(C, Cursor) : INDEX_NONE;
+			const int32 Node = (i == Hovered) ? FindNodeAt(C, CursorPos) : INDEX_NONE;
 			C.HoveredNode = Node;
 			for (int32 b = 0; b < C.Nodes.Num(); ++b)
 			{

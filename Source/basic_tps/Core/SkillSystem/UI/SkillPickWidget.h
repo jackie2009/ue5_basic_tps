@@ -77,7 +77,7 @@ private:
 	void FinishPick();
 	int32 FindCardAt(const FVector2D& ScreenPos) const;
 	UTextBlock* MakeText(const FString& Str, int32 Size, const FLinearColor& Color, bool bBold = false) const;
-	UBorder* MakeRounded(const FLinearColor& Color, float Radius, const FMargin& Padding) const;
+	UBorder* MakeRounded(const FLinearColor& Color, float Radius, const FMargin& InPadding) const;
 
 	UPROPERTY(Transient)
 	TObjectPtr<USkillProgressionSubsystem> Subsystem;
