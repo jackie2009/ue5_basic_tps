@@ -4,11 +4,13 @@
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "GameFramework/Actor.h"
 #include "ImageUtils.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "UObject/SoftObjectPath.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogItemDatabase, Log, All);
 
@@ -99,6 +101,7 @@ void UItemDatabaseSubsystem::LoadCsv(const FString& FilePath)
 	const int32 cW = Col(TEXT("CellSizeX"));
 	const int32 cH = Col(TEXT("CellSizeY"));
 	const int32 cIcon = Col(TEXT("Icon"));
+	const int32 cAvatar = Col(TEXT("Avatar"));
 	const int32 cDesc = Col(TEXT("Desc"));
 	const int32 cQualityMin = Col(TEXT("QualityMin"));
 	const int32 cHiScale = Col(TEXT("HiQualityScale"));
@@ -134,6 +137,7 @@ void UItemDatabaseSubsystem::LoadCsv(const FString& FilePath)
 		Row.CellSizeX = Int(cW, 1);
 		Row.CellSizeY = Int(cH, 1);
 		Row.Icon = Str(cIcon);
+		Row.Avatar = cAvatar >= 0 ? Str(cAvatar) : FString();
 		Row.Desc = Str(cDesc);
 		Row.QualityMin = cQualityMin >= 0 ? Int(cQualityMin, 0) : 0;
 		Row.HiQualityScale = cHiScale >= 0 ? Int(cHiScale, 100) : 100;
@@ -244,6 +248,90 @@ UTexture2D* UItemDatabaseSubsystem::GetIcon(int32 BaseID)
 	}
 	IconCache.Add(BaseID, Tex);
 	return Tex;
+}
+
+FString UItemDatabaseSubsystem::BuildAvatarClassPath(int32 EquipType, const FString& AvatarName)
+{
+	const FString Trimmed = AvatarName.TrimStartAndEnd();
+	if (Trimmed.IsEmpty())
+	{
+		return FString();
+	}
+
+	FString FullPackagePath;
+	if (Trimmed.StartsWith(TEXT("/Game/")))
+	{
+		FullPackagePath = Trimmed;
+	}
+	else
+	{
+		FString RootDir;
+		if (EquipType == static_cast<int32>(EEquipSlot::MainHand))
+		{
+			RootDir = TEXT("/Game/Items/Weapons/RT_Resources");
+		}
+		if (RootDir.IsEmpty())
+		{
+			return FString();
+		}
+		FullPackagePath = RootDir / Trimmed;
+	}
+
+	if (FullPackagePath.Contains(TEXT(".")))
+	{
+		return FullPackagePath;
+	}
+
+	const FString AssetName = FPaths::GetBaseFilename(FullPackagePath);
+	return FString::Printf(TEXT("%s.%s_C"), *FullPackagePath, *AssetName);
+}
+
+UClass* UItemDatabaseSubsystem::ResolveAvatarClass(int32 BaseID) const
+{
+	const FItemBaseRow* Row = Find(BaseID);
+	if (!Row || Row->Avatar.IsEmpty())
+	{
+		return nullptr;
+	}
+
+	const FString AssetPath = BuildAvatarClassPath(Row->EquipType, Row->Avatar);
+	if (AssetPath.IsEmpty())
+	{
+		UE_LOG(LogItemDatabase, Warning, TEXT("道具 ID=%d (EquipType=%d) 无法解析 Avatar 路径：%s"), BaseID, Row->EquipType, *Row->Avatar);
+		return nullptr;
+	}
+
+	UClass* LoadedClass = LoadClass<AActor>(nullptr, *AssetPath);
+	if (!LoadedClass || LoadedClass->HasAnyClassFlags(CLASS_Abstract | CLASS_Deprecated | CLASS_NewerVersionExists))
+	{
+		UE_LOG(LogItemDatabase, Warning, TEXT("加载道具 ID=%d 的 Avatar 蓝图失败：%s"), BaseID, *AssetPath);
+		return nullptr;
+	}
+	return LoadedClass;
+}
+
+bool UItemDatabaseSubsystem::IsRegisteredWeaponAvatarActor(const UObject* Obj) const
+{
+	if (!Obj)
+	{
+		return false;
+	}
+
+	const FSoftObjectPath ObjClassPath(Obj->GetClass());
+	for (const TPair<int32, FItemBaseRow>& Pair : Rows)
+	{
+		const FItemBaseRow& Row = Pair.Value;
+		if (!Row.IsWeapon() || Row.Avatar.IsEmpty())
+		{
+			continue;
+		}
+		const FString ExpectedPath = BuildAvatarClassPath(Row.EquipType, Row.Avatar);
+		if (!ExpectedPath.IsEmpty() && FSoftObjectPath(ExpectedPath) == ObjClassPath)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 UTexture2D* UItemDatabaseSubsystem::GetUITexture(const FString& RelativePath)

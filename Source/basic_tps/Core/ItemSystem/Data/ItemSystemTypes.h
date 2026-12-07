@@ -181,9 +181,13 @@ struct BASIC_TPS_API FItemBaseRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
 	int32 CellSizeY = 1;
 
-	/** 图标路径（相对插件 Content 目录的 PNG）。以后改为导入的贴图资源时，换成 TSoftObjectPtr<UTexture2D>。 */
+	/** 图标路径（相对 ItemSystem Content 目录的 PNG）。以后改为导入的贴图资源时，换成 TSoftObjectPtr<UTexture2D>。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
 	FString Icon;
+
+	/** 外显 Avatar 资产名或相对路径（如武器填 BP_Sword_01，从 /Game/Items/Weapons/RT_Resources 加载） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
+	FString Avatar;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
 	FString Desc;

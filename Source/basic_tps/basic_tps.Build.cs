@@ -26,7 +26,17 @@ public class basic_tps : ModuleRules
 
 		if (Target.bBuildEditor)
 		{
-			PrivateDependencyModuleNames.AddRange(new string[] { "UnrealEd", "BlueprintGraph", "Kismet", "UMGEditor", "AssetTools" });
+			PrivateDependencyModuleNames.AddRange(new string[] {
+				"UnrealEd",
+				"BlueprintGraph",
+				"Kismet",
+				"UMGEditor",
+				"AssetTools",
+				"ToolMenus",
+				"ContentBrowser",
+				"ContentBrowserData",
+				"AssetRegistry"
+			});
 		}
 
 		// ItemSystem 纯文本配置与 PNG 图标运行时直读，打包时随 NonUFS 一起分发

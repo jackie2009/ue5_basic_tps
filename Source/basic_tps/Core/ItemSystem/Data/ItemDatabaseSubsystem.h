@@ -42,6 +42,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItemSystem")
 	UTexture2D* GetIcon(int32 BaseID);
 
+	/** 根据 EquipType 与配置表 Avatar 字段拼出完整蓝图类路径（武器类从 /Game/Items/Weapons/RT_Resources 加载） */
+	static FString BuildAvatarClassPath(int32 EquipType, const FString& AvatarName);
+
+	/** 按道具 ID 加载对应的 Avatar 蓝图类（如主手武器蓝图）；未配置或加载失败返回 nullptr */
+	UFUNCTION(BlueprintCallable, Category = "ItemSystem")
+	UClass* ResolveAvatarClass(int32 BaseID) const;
+
+	/** 检查目标对象是否为 ItemBase.csv 中已登记的任意武器 Avatar 蓝图实例（不触发额外加载） */
+	UFUNCTION(BlueprintPure, Category = "ItemSystem")
+	bool IsRegisteredWeaponAvatarActor(const UObject* Obj) const;
+
 	/** 读取插件 Content 下的界面贴图（例如 "UI/UI_Panel.png"），带缓存；找不到返回 nullptr */
 	UFUNCTION(BlueprintCallable, Category = "ItemSystem")
 	UTexture2D* GetUITexture(const FString& RelativePath);

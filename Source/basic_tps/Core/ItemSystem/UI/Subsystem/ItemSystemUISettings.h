@@ -6,7 +6,6 @@
 #include "ItemSystemUISettings.generated.h"
 
 class UInventoryScreenWidget;
-class UItemVisualDataAsset;
 
 /** Project Settings > Game > Item System UI */
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Item System UI"))
@@ -21,11 +20,6 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "UI", meta = (DisplayName = "背包主界面蓝图 (WBP_InventoryScreen)"))
 	TSoftClassPtr<UInventoryScreenWidget> ScreenWidgetClass =
 		TSoftClassPtr<UInventoryScreenWidget>(FSoftObjectPath(TEXT("/Game/UI/Inventory/WBP_InventoryScreen.WBP_InventoryScreen_C")));
-
-	/** 武器/装备视觉映射表 DataAsset（ItemID -> 武器蓝图软引用），替代 C++ 硬编码路径 */
-	UPROPERTY(Config, EditAnywhere, Category = "Visuals", meta = (DisplayName = "武器视觉映射表 (DA_WeaponVisuals)"))
-	TSoftObjectPtr<UItemVisualDataAsset> WeaponVisualsAsset =
-		TSoftObjectPtr<UItemVisualDataAsset>(FSoftObjectPath(TEXT("/Game/Items/Weapons/_Common/DA_WeaponVisuals.DA_WeaponVisuals")));
 
 	/** 打开/关闭背包的按键 */
 	UPROPERTY(Config, EditAnywhere, Category = "UI")
