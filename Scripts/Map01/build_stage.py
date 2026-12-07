@@ -157,18 +157,24 @@ def capsule_half_height(actor):
         return 96.0
 
 
+# 小怪按怪物 ID 末位（槽位 1/2/3 = A/B/C）用 SkeletonArmy 新小怪（Scripts/MonsterAI/build_skeleton_army_mobs.py 生成）
+SLOT_BP = {1: "/Game/Enemies/SkeletonArmy/BP_SkelBlade", 2: "/Game/Enemies/SkeletonArmy/BP_SkelGuard",
+           3: "/Game/Enemies/SkeletonArmy/BP_SkelFrostMage"}
+
+
 def spawn_monsters(data):
     normal_cls = eal.load_blueprint_class(SKELETON_BP)
+    slot_cls = {k: eal.load_blueprint_class(v) for k, v in SLOT_BP.items() if eal.does_asset_exist(v)}
     boss_cls = eal.load_blueprint_class(BOSS_BP) if eal.does_asset_exist(BOSS_BP) else None
     if boss_cls is None:
         unreal.log_warning("[Map01] 没找到 BP_SkeletonKing，Boss 先用 BP_SkeletonLight 代替")
     n = 0
     for m in data["monsters"]:
-        cls = boss_cls if (m["boss"] and boss_cls) else normal_cls
+        cls = boss_cls if (m["boss"] and boss_cls) else slot_cls.get(m["base_id"] % 10, normal_cls)
         rot = unreal.Rotator(0.0, 0.0, m["yaw"])
         actor = actor_ss.spawn_actor_from_class(cls, unreal.Vector(m["x"], m["y"], 200.0), rot)
         sc = m.get("scale", 1.0)
-        if abs(sc - 1.0) > 1e-3:
+        if abs(sc - 1.0) > 1e-3 and cls == normal_cls:  # 新小怪模型各不相同，不再靠体型区分
             actor.set_actor_scale3d(unreal.Vector(sc, sc, sc))
         set_base_id(actor, m["base_id"])
         z = capsule_half_height(actor) + 2.0

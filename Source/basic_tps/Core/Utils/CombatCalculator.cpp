@@ -412,11 +412,19 @@ void UCombatCalculator::PreDamageProcess(FCombatResult& Result)
     {
         Result.bIsCritical = (FMath::FRand() * 100.f) < GetAttr(Result.Attacker, AttributeEnum::Critical);
     }
-    // 格挡只对英雄受击生效：怪物不随机格挡英雄的攻击
+    // 格挡：英雄按格挡属性随机；怪物只有举盾的怪能挡（见下）
     Result.bIsBlock = false;
     if (Result.Victim && IsHero(Result.Victim))
     {
         Result.bIsBlock = (FMath::FRand() * 100.f) < GetAttr(Result.Victim, AttributeEnum::Block);
+    }
+    // 怪物的格挡不是随机属性：举盾的怪（GuardChance > 0）只挡英雄从正面来的直接攻击，挡住后改播格挡动作
+    else if (AMonsterCharacter* MonsterVictim = Cast<AMonsterCharacter>(Result.Victim))
+    {
+        if (Cast<AHeroCharacter>(Result.Attacker) && !Result.Calc.bIsExtraDamage)
+        {
+            Result.bIsBlock = MonsterVictim->TryGuardAgainst(Result.Attacker);
+        }
     }
 }
 
@@ -494,7 +502,7 @@ void UCombatCalculator::AdjustFinalDamage(FCombatResult& Result)
     }
     Multiplier *= Output;
 
-    // 3. 格挡（只有英雄受击时会触发）：伤害降为 25%
+    // 3. 格挡（英雄按属性随机；举盾怪物正面格挡）：伤害降为 25%
     if (Result.bIsBlock) 
     {
         Multiplier *= 0.25f;

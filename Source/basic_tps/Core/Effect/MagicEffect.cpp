@@ -1,4 +1,5 @@
 #include "MagicEffect.h"
+#include "basic_tps/Core/Data/CharacterDataComponent.h"
 
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
@@ -265,6 +266,16 @@ void   AMagicEffect::ProcessImpact(AActor* OtherActor, UPrimitiveComponent* Othe
 	 
 	if (OtherActor==MyContext.Instigator)return;
 	if (MyContext.IgnoreTargetSet.Contains(OtherActor))return;
+	// 同阵营不互相伤害（怪物出招打到挡在前面的同伴、冰矢穿过友军）：直接忽略，不算命中
+	if (const ACombatCharacter* OtherCombat = Cast<ACombatCharacter>(OtherActor))
+	{
+		const UCharacterDataComponent* MyData = MyContext.Instigator->CharacterDataComp;
+		const UCharacterDataComponent* OtherData = OtherCombat->CharacterDataComp;
+		if (MyData && OtherData && MyData->Faction != ECombatFaction::Neutral && MyData->Faction == OtherData->Faction)
+		{
+			return;
+		}
+	}
 	if (EffectConfig.HitFirstTarget== EHitFirstTargetHandle::Disable||EffectConfig.HitFirstTarget== EHitFirstTargetHandle::Destroy)
 	{
 		

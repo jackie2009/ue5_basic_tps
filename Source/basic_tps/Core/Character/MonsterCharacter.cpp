@@ -8,6 +8,7 @@
 #include "BehaviorTree/BlackboardComponent.h"
 #include "Blueprint/AIBlueprintHelperLibrary.h"
 #include "BrainComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/World.h"
@@ -19,6 +20,7 @@
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/Data/MonsterDataComponent.h"
 #include "basic_tps/Core/Loot/LootDropComponent.h"
+#include "basic_tps/Core/NotifyState/CombatGameplayTags.h"
 #include "basic_tps/Core/TableData/MonsterBaseVo.h"
 #include "basic_tps/Core/World/StageFlow.h"
 
@@ -71,6 +73,11 @@ void AMonsterCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		World->GetTimerManager().ClearTimer(RagdollTimerHandle);
 	}
+	if (bInvulnerableTagged && CharacterDataComp)
+	{
+		CharacterDataComp->ActionTags.RemoveTag(FCombatTags::State_Invulnerable);
+		bInvulnerableTagged = false;
+	}
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -97,6 +104,7 @@ void AMonsterCharacter::PostInitializeComponents()
 void AMonsterCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	TickTactics(DeltaTime);
 	UpdateFacingAndPendingAttack(DeltaTime);
 }
 
@@ -154,7 +162,7 @@ void AMonsterCharacter::InterruptAttack()
 	TArray<UAnimMontage*> ToStop;
 	for (const FAnimMontageInstance* Inst : AnimInst->MontageInstances)
 	{
-		if (Inst && Inst->IsActive() && Inst->Montage && Inst->Montage != HitMontage && Inst->Montage != DeathMontage)
+		if (Inst && Inst->IsActive() && Inst->Montage && Inst->Montage != HitMontage && Inst->Montage != HitMontageBack && Inst->Montage != DeathMontage)
 		{
 			ToStop.AddUnique(Inst->Montage);
 		}
@@ -184,8 +192,27 @@ void AMonsterCharacter::UpdateFacingAndPendingAttack(float DeltaTime)
 	const bool bLocked = IsFacingLocked();
 
 	// 1. 转身：有目标朝目标转，没目标朝移动方向转；出招、受击期间锁定
+	//    例外：招式表里的招，出招开头的“追踪时间”内还能按追踪转速转向目标
+	float Rate = TurnRateDegPerSec;
+	bool bCanTurn = !bLocked;
+	bool bTracking = false;
+	if (bLocked && AttackMoves.IsValidIndex(ActiveMoveIndex))
+	{
+		const float Pos = GetMontagePosition(ActiveMoveMontage.Get());
+		const FMonsterAttackMove& Move = AttackMoves[ActiveMoveIndex];
+		if (Pos >= 0.0f && Pos < Move.TrackTime)
+		{
+			bCanTurn = true;
+			bTracking = true;
+			Rate = Move.TrackRate;
+			if (AActor* MoveTarget = ActiveMoveTarget.Get())
+			{
+				Target = MoveTarget;
+			}
+		}
+	}
 	FVector Dir = FVector::ZeroVector;
-	if (!bLocked && TurnRateDegPerSec > 0.0f)
+	if (bCanTurn && Rate > 0.0f)
 	{
 		if (Target)
 		{
@@ -206,9 +233,9 @@ void AMonsterCharacter::UpdateFacingAndPendingAttack(float DeltaTime)
 		// 带惯性：角速度按加速度变化，快对准时按“刚好停住”的速度提前减速，不会瞬间转身也不会来回摆
 		const FRotator Current = GetActorRotation();
 		const float Delta = FMath::FindDeltaAngleDegrees(Current.Yaw, Dir.Rotation().Yaw);
-		const float Accel = TurnAcceleration > 0.0f ? TurnAcceleration : UE_BIG_NUMBER;
+		const float Accel = (TurnAcceleration > 0.0f && !bTracking) ? TurnAcceleration : UE_BIG_NUMBER;
 		const float StopSpeed = FMath::Sqrt(2.0f * Accel * FMath::Abs(Delta));
-		const float Desired = FMath::Sign(Delta) * FMath::Min(TurnRateDegPerSec, StopSpeed);
+		const float Desired = FMath::Sign(Delta) * FMath::Min(Rate, StopSpeed);
 		TurnSpeed = FMath::FInterpConstantTo(TurnSpeed, Desired, DeltaTime, Accel);
 		float Step = TurnSpeed * DeltaTime;
 		if (FMath::Abs(Step) >= FMath::Abs(Delta) && Step * Delta >= 0.0f)
@@ -310,16 +337,54 @@ void AMonsterCharacter::PlayMonsterHurtFeedback(bool bHitReact)
 		return;
 	}
 
-	if (bEnableAggroOnHurt)
+	APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (bEnableAggroOnHurt && PlayerPawn)
 	{
-		if (APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0))
-		{
-			SetAttackTarget(PlayerPawn);
-		}
+		SetAttackTarget(PlayerPawn);
 	}
 
 	if (!bHitReact)
 	{
+		return;
+	}
+
+	USkeletalMeshComponent* SkelMesh = GetMesh();
+	UAnimInstance* AnimInst = SkelMesh ? SkelMesh->GetAnimInstance() : nullptr;
+	const double Now = GetWorld()->GetTimeSeconds();
+
+	// 1. 这一下被盾挡住：播格挡动作；连挡几下就反击；3 秒内挡太多下破防
+	if (GuardedFrame == GFrameCounter)
+	{
+		GuardedFrame = 0;
+		if (USoundBase* Sound = GuardSound ? GuardSound.Get() : HitSound.Get())
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation());
+		}
+		GuardHitTimes.RemoveAll([Now](double T) { return Now - T > 3.0; });
+		GuardHitTimes.Add(Now);
+		if (GuardHitTimes.Num() >= GuardBreakHits)
+		{
+			GuardHitTimes.Reset();
+			GuardsSinceCounter = 0;
+			GuardDisabledUntil = Now + GuardBreakCooldown;
+			ClearCounter();
+			if (GuardBreakMontage)
+			{
+				PlayTacticMontage(GuardBreakMontage);
+			}
+			else if (HitMontage)
+			{
+				PlayTacticMontage(HitMontage, 0.7f);
+			}
+			return;
+		}
+		PlayTacticMontage(GuardMontage);
+		if (++GuardsSinceCounter >= GuardCounterHits)
+		{
+			GuardsSinceCounter = 0;
+			CounterUntil = Now + 1.5;
+			bCounterSuperArmor = false;
+		}
 		return;
 	}
 
@@ -328,15 +393,52 @@ void AMonsterCharacter::PlayMonsterHurtFeedback(bool bHitReact)
 		UGameplayStatics::PlaySoundAtLocation(this, HitSound, GetActorLocation());
 	}
 
-	if (HitMontage)
+	// 2. 出招霸体：只响音效
+	if (AttackMoves.IsValidIndex(ActiveMoveIndex) && bActiveMoveSuperArmor)
 	{
-		if (USkeletalMeshComponent* SkelMesh = GetMesh())
+		return;
+	}
+
+	// 3. 韧性：短时间被连打太多下，这一下不硬直，改为后跳脱身或霸体反击
+	if (PoiseHits > 0)
+	{
+		HitReactTimes.RemoveAll([Now](double T) { return Now - T > 2.5; });
+		HitReactTimes.Add(Now);
+		if (HitReactTimes.Num() > PoiseHits)
 		{
-			if (UAnimInstance* AnimInst = SkelMesh->GetAnimInstance())
+			HitReactTimes.Reset();
+			if (DodgeBackMontage && FMath::FRand() < 0.6f && StartDodge(EMonsterDodgeDir::Back, PlayerPawn, true))
 			{
-				AnimInst->Montage_Play(HitMontage);
+				CounterUntil = Now + 1.5;
+				bCounterSuperArmor = false;
+				return;
 			}
+			if (AnimInst)
+			{
+				if (HitMontage) AnimInst->Montage_Stop(0.1f, HitMontage);
+				if (HitMontageBack) AnimInst->Montage_Stop(0.1f, HitMontageBack);
+			}
+			CounterUntil = Now + 1.2;
+			bCounterSuperArmor = true;
+			return;
 		}
+	}
+
+	// 4. 受击动作：背后挨打播背后受击
+	UAnimMontage* HitAnim = HitMontage;
+	if (HitMontageBack && PlayerPawn && IsAttackFromBehind(PlayerPawn))
+	{
+		HitAnim = HitMontageBack;
+	}
+	if (HitAnim && AnimInst)
+	{
+		AnimInst->Montage_Play(HitAnim, HitMontagePlayRate);
+	}
+	// 招式表驱动的小怪挨打后想还手
+	if (IsTacticsDriven())
+	{
+		CounterUntil = Now + 2.0;
+		bCounterSuperArmor = false;
 	}
 }
 
@@ -412,6 +514,337 @@ void AMonsterCharacter::TriggerDeathRagdoll()
 	if (bDropWeaponsOnDeath)
 	{
 		DropWeaponsOnDeath(150.0f, TEXT("DropOnDeath"));
+	}
+}
+
+// ---------------- 小怪战斗 AI 的动作接口 ----------------
+
+bool AMonsterCharacter::IsBusy() const
+{
+	return IsFacingLocked();
+}
+
+float AMonsterCharacter::GetMontagePosition(const UAnimMontage* Montage) const
+{
+	const USkeletalMeshComponent* MeshComp = GetMesh();
+	const UAnimInstance* AnimInst = MeshComp ? MeshComp->GetAnimInstance() : nullptr;
+	if (!Montage || !AnimInst || !AnimInst->Montage_IsPlaying(Montage))
+	{
+		return -1.0f;
+	}
+	return AnimInst->Montage_GetPosition(Montage);
+}
+
+int32 AMonsterCharacter::PickAttackMove(float Distance, bool bCounter, bool bRangedOnly, bool bMeleeOnly) const
+{
+	if (!SkillComp || !GetWorld())
+	{
+		return -1;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	TArray<int32, TInlineAllocator<8>> All;
+	TArray<int32, TInlineAllocator<8>> Counters;
+	for (int32 i = 0; i < AttackMoves.Num(); ++i)
+	{
+		const FMonsterAttackMove& M = AttackMoves[i];
+		if (M.SkillID <= 0 || M.bComboOnly || M.Weight <= 0.0f) continue;
+		if (bRangedOnly && !M.bRanged) continue;
+		if (bMeleeOnly && M.bRanged) continue;
+		if (MoveReadyTime.IsValidIndex(i) && Now < MoveReadyTime[i]) continue;
+		if (Distance < M.MinRange || Distance > M.MaxRange) continue;
+		if (!SkillComp->IsSkillReady(M.SkillID)) continue;
+		All.Add(i);
+		if (M.bCounter) Counters.Add(i);
+	}
+	const auto& Pool = (bCounter && Counters.Num() > 0) ? Counters : All;
+	float Total = 0.0f;
+	for (int32 i : Pool) Total += AttackMoves[i].Weight;
+	if (Total <= 0.0f)
+	{
+		return -1;
+	}
+	float Roll = FMath::FRand() * Total;
+	for (int32 i : Pool)
+	{
+		Roll -= AttackMoves[i].Weight;
+		if (Roll <= 0.0f) return i;
+	}
+	return Pool.Last();
+}
+
+float AMonsterCharacter::GetDesiredAttackRange(bool bRangedOnly) const
+{
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	float BestReady = -1.0f;
+	float Shortest = -1.0f;
+	for (int32 i = 0; i < AttackMoves.Num(); ++i)
+	{
+		const FMonsterAttackMove& M = AttackMoves[i];
+		if (M.SkillID <= 0 || M.bComboOnly || bRangedOnly != M.bRanged) continue;
+		Shortest = Shortest < 0.0f ? M.MaxRange : FMath::Min(Shortest, M.MaxRange);
+		const bool bReady = !(MoveReadyTime.IsValidIndex(i) && Now < MoveReadyTime[i]);
+		if (bReady)
+		{
+			BestReady = FMath::Max(BestReady, M.MaxRange);
+		}
+	}
+	const float Range = BestReady > 0.0f ? BestReady : Shortest;
+	return Range > 0.0f ? Range * 0.85f : 150.0f;
+}
+
+bool AMonsterCharacter::StartAttackMove(int32 MoveIndex, AActor* Target)
+{
+	if (!AttackMoves.IsValidIndex(MoveIndex) || !SkillComp || !IsAlive())
+	{
+		return false;
+	}
+	const FMonsterAttackMove& Move = AttackMoves[MoveIndex];
+	if (!SkillComp->UseSkill(Move.SkillID, 1, 1, Cast<ACombatCharacter>(Target)))
+	{
+		return false;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	MoveReadyTime.SetNum(AttackMoves.Num());
+	MoveReadyTime[MoveIndex] = Now + Move.Cooldown;
+
+	USkeletalMeshComponent* MeshComp = GetMesh();
+	UAnimInstance* AnimInst = MeshComp ? MeshComp->GetAnimInstance() : nullptr;
+	ActiveMoveIndex = MoveIndex;
+	ActiveMoveMontage = AnimInst ? AnimInst->GetCurrentActiveMontage() : nullptr;
+	ActiveMoveTarget = Target;
+	bComboRolled = false;
+	LungeDone = 0.0f;
+	bInAttackRound = true;
+	bAttackRoundFinished = false;
+	bActiveMoveSuperArmor = Move.bSuperArmor || (WantsCounter() && bCounterSuperArmor);
+	ClearCounter();
+	CancelPendingAttack();
+	return true;
+}
+
+bool AMonsterCharacter::ConsumeAttackRoundFinished()
+{
+	const bool b = bAttackRoundFinished;
+	bAttackRoundFinished = false;
+	return b;
+}
+
+bool AMonsterCharacter::CanDodge() const
+{
+	return IsAlive() && (DodgeBackMontage || DodgeLeftMontage || DodgeRightMontage)
+		&& GetWorld() && GetWorld()->GetTimeSeconds() >= DodgeReadyTime && !IsBusy();
+}
+
+bool AMonsterCharacter::StartDodge(EMonsterDodgeDir Dir, AActor* From, bool bForce)
+{
+	if (!IsAlive() || (!bForce && !CanDodge()))
+	{
+		return false;
+	}
+	UAnimMontage* Montage = Dir == EMonsterDodgeDir::Left ? DodgeLeftMontage.Get()
+		: Dir == EMonsterDodgeDir::Right ? DodgeRightMontage.Get() : DodgeBackMontage.Get();
+	if (!Montage)
+	{
+		Dir = EMonsterDodgeDir::Back;
+		Montage = DodgeBackMontage ? DodgeBackMontage.Get() : (DodgeLeftMontage ? DodgeLeftMontage.Get() : DodgeRightMontage.Get());
+	}
+	if (!Montage || !PlayTacticMontage(Montage))
+	{
+		return false;
+	}
+
+	FVector Away = -GetActorForwardVector();
+	if (IsValid(From))
+	{
+		const FVector D = (GetActorLocation() - From->GetActorLocation()).GetSafeNormal2D();
+		if (!D.IsNearlyZero()) Away = D;
+	}
+	Away.Z = 0.0f;
+	const FVector Right = GetActorRightVector().GetSafeNormal2D();
+	switch (Dir)
+	{
+	case EMonsterDodgeDir::Left:  DodgeDir = (-Right + Away * 0.45f).GetSafeNormal2D(); break;
+	case EMonsterDodgeDir::Right: DodgeDir = (Right + Away * 0.45f).GetSafeNormal2D(); break;
+	default:                      DodgeDir = Away.GetSafeNormal2D(); break;
+	}
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	DodgeMontagePlaying = Montage;
+	DodgeDone = 0.0f;
+	DodgeReadyTime = Now + DodgeCooldown;
+	if (DodgeInvulnerableTime > 0.0f && CharacterDataComp)
+	{
+		CharacterDataComp->ActionTags.AddTag(FCombatTags::State_Invulnerable);
+		bInvulnerableTagged = true;
+		InvulnerableUntil = Now + DodgeInvulnerableTime;
+	}
+	ActiveMoveIndex = -1;
+	if (bInAttackRound)
+	{
+		bInAttackRound = false;
+		bAttackRoundFinished = true;
+	}
+	CancelPendingAttack();
+	return true;
+}
+
+bool AMonsterCharacter::PlayTacticMontage(UAnimMontage* Montage, float PlayRate)
+{
+	USkeletalMeshComponent* MeshComp = GetMesh();
+	UAnimInstance* AnimInst = MeshComp ? MeshComp->GetAnimInstance() : nullptr;
+	return Montage && AnimInst && AnimInst->Montage_Play(Montage, PlayRate) > 0.0f;
+}
+
+bool AMonsterCharacter::WantsCounter() const
+{
+	return GetWorld() && GetWorld()->GetTimeSeconds() < CounterUntil;
+}
+
+void AMonsterCharacter::ClearAttackTarget()
+{
+	if (UBlackboardComponent* BB = UAIBlueprintHelperLibrary::GetBlackboard(this))
+	{
+		BB->ClearValue(TEXT("attackTarget"));
+	}
+}
+
+bool AMonsterCharacter::TryGuardAgainst(const AActor* Attacker)
+{
+	if (GuardChance <= 0.0f || !IsAlive() || !IsValid(Attacker) || !GetWorld())
+	{
+		return false;
+	}
+	if (GetWorld()->GetTimeSeconds() < GuardDisabledUntil || ActiveMoveIndex >= 0 || DodgeMontagePlaying.IsValid())
+	{
+		return false;
+	}
+	// 受击、吼叫等动作中不能挡；正在播格挡动作可以继续挡
+	if (IsBusy())
+	{
+		const USkeletalMeshComponent* MeshComp = GetMesh();
+		const UAnimInstance* AnimInst = MeshComp ? MeshComp->GetAnimInstance() : nullptr;
+		if (!GuardMontage || !AnimInst || !AnimInst->Montage_IsPlaying(GuardMontage))
+		{
+			return false;
+		}
+	}
+	const FVector ToAttacker = (Attacker->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+	const float CosLimit = FMath::Cos(FMath::DegreesToRadians(GuardAngle * 0.5f));
+	if (FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(), ToAttacker) < CosLimit)
+	{
+		return false;
+	}
+	if (FMath::FRand() >= GuardChance)
+	{
+		return false;
+	}
+	GuardedFrame = GFrameCounter;
+	return true;
+}
+
+void AMonsterCharacter::TickTactics(float DeltaTime)
+{
+	if (!GetWorld())
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+
+	if (bInvulnerableTagged && Now >= InvulnerableUntil)
+	{
+		if (CharacterDataComp) CharacterDataComp->ActionTags.RemoveTag(FCombatTags::State_Invulnerable);
+		bInvulnerableTagged = false;
+	}
+	if (!IsAlive())
+	{
+		ActiveMoveIndex = -1;
+		DodgeMontagePlaying.Reset();
+		return;
+	}
+
+	// 闪避位移：先快后慢
+	if (UAnimMontage* DM = DodgeMontagePlaying.Get())
+	{
+		const float Pos = GetMontagePosition(DM);
+		if (Pos < 0.0f)
+		{
+			DodgeMontagePlaying.Reset();
+		}
+		else
+		{
+			const float Alpha = FMath::Clamp((Pos - DodgeMoveStart) / FMath::Max(0.01f, DodgeMoveEnd - DodgeMoveStart), 0.0f, 1.0f);
+			const float Want = (1.0f - FMath::Square(1.0f - Alpha)) * DodgeDistance;
+			const float Step = Want - DodgeDone;
+			if (Step > 0.0f)
+			{
+				AddActorWorldOffset(DodgeDir * Step, true);
+				DodgeDone = Want;
+			}
+		}
+	}
+
+	if (ActiveMoveIndex < 0)
+	{
+		return;
+	}
+	UAnimMontage* MM = ActiveMoveMontage.Get();
+	const float Pos = GetMontagePosition(MM);
+	if (Pos < 0.0f || !AttackMoves.IsValidIndex(ActiveMoveIndex))
+	{
+		// 招式动作结束（或被打断）：这一轮进攻结束
+		ActiveMoveIndex = -1;
+		bActiveMoveSuperArmor = false;
+		if (bInAttackRound)
+		{
+			bInAttackRound = false;
+			bAttackRoundFinished = true;
+		}
+		return;
+	}
+	const FMonsterAttackMove& Move = AttackMoves[ActiveMoveIndex];
+	AActor* Target = ActiveMoveTarget.Get();
+
+	// 前冲：原地动作在出招时段里向前推进，贴到目标身前停下
+	if (Move.LungeDistance > 0.0f && Pos >= Move.LungeStart && LungeDone < Move.LungeDistance)
+	{
+		const float Alpha = FMath::Clamp((Pos - Move.LungeStart) / FMath::Max(0.01f, Move.LungeEnd - Move.LungeStart), 0.0f, 1.0f);
+		const float Want = Alpha * Move.LungeDistance;
+		float Step = Want - LungeDone;
+		LungeDone = Want;
+		if (Step > 0.0f && Target)
+		{
+			float TargetRadius = 40.0f;
+			if (const ACharacter* TC = Cast<ACharacter>(Target))
+			{
+				TargetRadius = TC->GetCapsuleComponent()->GetScaledCapsuleRadius();
+			}
+			const float StopDist = GetCapsuleComponent()->GetScaledCapsuleRadius() + TargetRadius + 70.0f;
+			const float Gap = FVector::Dist2D(Target->GetActorLocation(), GetActorLocation()) - StopDist;
+			Step = FMath::Clamp(Gap, 0.0f, Step);
+		}
+		if (Step > 0.0f)
+		{
+			AddActorWorldOffset(GetActorForwardVector().GetSafeNormal2D() * Step, true);
+		}
+	}
+
+	// 连招：到接续时间掷一次骰子，目标还在下一招范围内就接上
+	if (!bComboRolled && AttackMoves.IsValidIndex(Move.ComboNext) && MM)
+	{
+		const float ChainAt = Move.ComboTime > 0.0f ? Move.ComboTime : FMath::Max(0.0f, MM->GetPlayLength() - 0.3f);
+		if (Pos >= ChainAt)
+		{
+			bComboRolled = true;
+			const FMonsterAttackMove& Next = AttackMoves[Move.ComboNext];
+			const ACombatCharacter* CombatTarget = Cast<ACombatCharacter>(Target);
+			const bool bTargetOk = Target && (!CombatTarget || CombatTarget->IsAlive());
+			if (bTargetOk && FMath::FRand() < Move.ComboChance
+				&& FVector::Dist2D(Target->GetActorLocation(), GetActorLocation()) <= Next.MaxRange + 60.0f)
+			{
+				const int32 NextIndex = Move.ComboNext;
+				StartAttackMove(NextIndex, Target);
+			}
+		}
 	}
 }
 
@@ -748,5 +1181,29 @@ int32 AMonsterCharacter::RebindBTTaskToMonsterBase(UBlueprint* BTTaskBP)
 	return ReboundCount;
 #else
 	return 0;
+#endif
+}
+
+bool AMonsterCharacter::SetBlueprintComponentSocket(UBlueprint* BP, FName ComponentName, FName SocketName)
+{
+#if WITH_EDITOR
+	if (!IsValid(BP) || !BP->SimpleConstructionScript)
+	{
+		return false;
+	}
+	for (USCS_Node* Node : BP->SimpleConstructionScript->GetAllNodes())
+	{
+		if (Node && Node->GetVariableName() == ComponentName)
+		{
+			BP->Modify();
+			Node->Modify();
+			Node->AttachToName = SocketName;
+			FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+			return true;
+		}
+	}
+	return false;
+#else
+	return false;
 #endif
 }
