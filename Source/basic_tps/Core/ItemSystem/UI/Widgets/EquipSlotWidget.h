@@ -68,6 +68,9 @@ protected:
 	UFUNCTION()
 	void HandleEquipmentChanged();
 
+	/** 把图标放进等比缩放盒，避免槽位宽高比和贴图不一致时被拉变形。 */
+	void EnsureIconKeepsAspect();
+
 	UPROPERTY(Transient)
 	TObjectPtr<UEquipmentComponent> Equipment;
 
@@ -75,4 +78,5 @@ protected:
 	TObjectPtr<UInventoryInteraction> Interaction;
 
 	bool bMouseOver = false;
+	bool bIconAspectLocked = false;
 };

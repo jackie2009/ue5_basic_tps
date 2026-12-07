@@ -4,6 +4,7 @@
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/Image.h"
 #include "Components/SizeBox.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Inventory/InventoryGridComponent.h"
@@ -60,16 +61,50 @@ void UInventoryGridWidget::Rebuild()
 		GridSizeBox->SetHeightOverride(H * CellSize);
 	}
 
-	// 格子背景（按数据生成，WBP 化以后也保持代码生成）
+	// Slate 平铺按贴图像素重复，UI_Cell 是 64px，格子是 CellSize，整张底图会和道具格错位。
+	// 改成每格画一张，坐标和道具图标同一套。
+	FSlateBrush CellArt;
+	bool bHasCellArt = false;
+	if (UImage* CellBg = Cast<UImage>(GetWidgetFromName(TEXT("CellBackground"))))
+	{
+		CellArt = CellBg->GetBrush();
+		if (CellArt.GetResourceObject())
+		{
+			CellArt.DrawAs = ESlateBrushDrawType::Image;
+			CellArt.Tiling = ESlateBrushTileType::NoTile;
+			CellArt.ImageSize = FVector2D(CellSize, CellSize);
+			bHasCellArt = true;
+		}
+		CellBg->SetVisibility(ESlateVisibility::Collapsed);
+	}
+
+	const float Inset = bHasCellArt ? 0.f : 1.f;
 	for (int32 i = 0; i < W * H; ++i)
 	{
+		const FVector2D Pos((i % W) * CellSize + Inset, (i / W) * CellSize + Inset);
+		const FVector2D Size(CellSize - Inset * 2.f, CellSize - Inset * 2.f);
+
+		if (bHasCellArt)
+		{
+			UImage* Art = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+			Art->SetBrush(CellArt);
+			Art->SetVisibility(ESlateVisibility::HitTestInvisible);
+			if (UCanvasPanelSlot* CS = GridCanvas->AddChildToCanvas(Art))
+			{
+				CS->SetPosition(Pos);
+				CS->SetSize(Size);
+				CS->SetZOrder(0);
+			}
+		}
+
 		UBorder* Cell = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 		Cell->SetBrushColor(CellColor);
 		Cell->SetVisibility(ESlateVisibility::HitTestInvisible);
 		if (UCanvasPanelSlot* CS = GridCanvas->AddChildToCanvas(Cell))
 		{
-			CS->SetPosition(FVector2D((i % W) * CellSize + 1.f, (i / W) * CellSize + 1.f));
-			CS->SetSize(FVector2D(CellSize - 2.f, CellSize - 2.f));
+			CS->SetPosition(Pos);
+			CS->SetSize(Size);
+			CS->SetZOrder(1);
 		}
 		CellWidgets.Add(Cell);
 	}

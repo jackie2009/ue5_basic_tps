@@ -1,7 +1,12 @@
 #include "Widgets/EquipSlotWidget.h"
 
+#include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Image.h"
+#include "Components/OverlaySlot.h"
+#include "Components/PanelWidget.h"
+#include "Components/ScaleBox.h"
+#include "Components/ScaleBoxSlot.h"
 #include "Components/TextBlock.h"
 #include "Data/ItemDatabaseSubsystem.h"
 #include "Engine/Texture2D.h"
@@ -67,14 +72,58 @@ void UEquipSlotWidget::HandleEquipmentChanged()
 	Refresh();
 }
 
+void UEquipSlotWidget::EnsureIconKeepsAspect()
+{
+	if (!Icon || bIconAspectLocked || !WidgetTree) return;
+
+	if (UScaleBox* Existing = Cast<UScaleBox>(Icon->GetParent()))
+	{
+		Existing->SetStretch(EStretch::ScaleToFit);
+		Existing->SetStretchDirection(EStretchDirection::Both);
+		bIconAspectLocked = true;
+		return;
+	}
+
+	UPanelWidget* Parent = Icon->GetParent();
+	if (!Parent) return;
+
+	FMargin Pad(0.f);
+	if (const UOverlaySlot* OldSlot = Cast<UOverlaySlot>(Icon->Slot))
+	{
+		Pad = OldSlot->GetPadding();
+	}
+
+	UScaleBox* Scale = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("IconScale"));
+	Scale->SetStretch(EStretch::ScaleToFit);
+	Scale->SetStretchDirection(EStretchDirection::Both);
+	Scale->SetVisibility(ESlateVisibility::HitTestInvisible);
+
+	Parent->RemoveChild(Icon);
+	Scale->SetContent(Icon);
+	if (UScaleBoxSlot* ContentSlot = Cast<UScaleBoxSlot>(Icon->Slot))
+	{
+		ContentSlot->SetHorizontalAlignment(HAlign_Center);
+		ContentSlot->SetVerticalAlignment(VAlign_Center);
+	}
+	if (UOverlaySlot* NewSlot = Cast<UOverlaySlot>(Parent->AddChild(Scale)))
+	{
+		NewSlot->SetHorizontalAlignment(HAlign_Fill);
+		NewSlot->SetVerticalAlignment(VAlign_Fill);
+		NewSlot->SetPadding(Pad);
+	}
+	bIconAspectLocked = true;
+}
+
 void UEquipSlotWidget::Refresh()
 {
 	const FItemInstance Item = Equipment ? Equipment->GetItem(EquipSlot) : FItemInstance();
+	EnsureIconKeepsAspect();
 	if (Icon)
 	{
 		UItemDatabaseSubsystem* DB = UItemDatabaseSubsystem::Get(this);
 		UTexture2D* Tex = (DB && Item.IsValid()) ? DB->GetIcon(Item.BaseID) : nullptr;
-		Icon->SetBrushFromTexture(Tex, false);
+		// bMatchSize：按贴图原始宽高作为期望尺寸，交给 ScaleBox 等比塞进槽位
+		Icon->SetBrushFromTexture(Tex, true);
 		Icon->SetRenderOpacity(Tex ? 1.f : 0.f);
 	}
 	if (Placeholder)

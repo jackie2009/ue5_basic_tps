@@ -345,12 +345,13 @@ bool UItemSystemWBPBuilder::BuildAllInventoryWidgetBlueprints()
 		UOverlay* Layers = Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("GridLayers"));
 		GridSizeBox->SetContent(Layers);
 
+		// 只提供贴图。运行时按格子逐张铺，不能在这里平铺：Slate 平铺按贴图像素，和 CellSize 对不齐。
 		FSlateBrush CellBrush;
-		if (MakeImageBrush(TexMap.FindRef(TEXT("UI_Cell")), FVector2D(48.f, 48.f), CellBrush, ESlateBrushTileType::Both))
+		if (MakeImageBrush(TexMap.FindRef(TEXT("UI_Cell")), FVector2D(48.f, 48.f), CellBrush, ESlateBrushTileType::NoTile))
 		{
 			UImage* CellBg = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("CellBackground"));
 			CellBg->SetBrush(CellBrush);
-			CellBg->SetVisibility(ESlateVisibility::HitTestInvisible);
+			CellBg->SetVisibility(ESlateVisibility::Collapsed);
 			if (UOverlaySlot* OS = Layers->AddChildToOverlay(CellBg))
 			{
 				OS->SetHorizontalAlignment(HAlign_Fill);
@@ -452,10 +453,15 @@ bool UItemSystemWBPBuilder::BuildAllInventoryWidgetBlueprints()
 			OS->SetVerticalAlignment(VAlign_Center);
 		}
 
+		UScaleBox* IconScale = Tree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("IconScale"));
+		IconScale->SetStretch(EStretch::ScaleToFit);
+		IconScale->SetStretchDirection(EStretchDirection::Both);
+		IconScale->SetVisibility(ESlateVisibility::HitTestInvisible);
 		UImage* Icon = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Icon"));
 		Icon->bIsVariable = true;
 		Icon->SetVisibility(ESlateVisibility::HitTestInvisible);
-		if (UOverlaySlot* OS = Overlay->AddChildToOverlay(Icon))
+		IconScale->SetContent(Icon);
+		if (UOverlaySlot* OS = Overlay->AddChildToOverlay(IconScale))
 		{
 			OS->SetHorizontalAlignment(HAlign_Fill);
 			OS->SetVerticalAlignment(VAlign_Fill);

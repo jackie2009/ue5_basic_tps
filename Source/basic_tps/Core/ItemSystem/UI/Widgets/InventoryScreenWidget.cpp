@@ -1,8 +1,10 @@
 #include "Widgets/InventoryScreenWidget.h"
 
 #include "Components/CanvasPanelSlot.h"
+#include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Data/ItemDatabaseSubsystem.h"
+#include "Engine/Texture2D.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Inventory/InventoryGridComponent.h"
 #include "Logic/InventoryInteraction.h"
@@ -30,7 +32,55 @@ void UInventoryScreenWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 	SetVisibility(ESlateVisibility::Visible); // 遮住游戏画面的点击，避免误触发攻击
+	ApplyCenterClearVignette();
 	Apply();
+}
+
+void UInventoryScreenWidget::ApplyCenterClearVignette()
+{
+	UImage* Vignette = Cast<UImage>(GetWidgetFromName(TEXT("Vignette")));
+	if (!Vignette) return;
+
+	constexpr int32 N = 256;
+	// 屏幕中心约 70% 宽高完全透明，只在四边淡入暗角。左右面板自己有底，不受影响。
+	constexpr float ClearUntil = 0.70f;
+	constexpr float FadeEnd = 1.05f;
+	constexpr float EdgeAlpha = 200.f;
+
+	TArray<FColor> Pixels;
+	Pixels.SetNumUninitialized(N * N);
+	for (int32 Y = 0; Y < N; ++Y)
+	{
+		const float Ny = (static_cast<float>(Y) + 0.5f) / static_cast<float>(N) * 2.f - 1.f;
+		for (int32 X = 0; X < N; ++X)
+		{
+			const float Nx = (static_cast<float>(X) + 0.5f) / static_cast<float>(N) * 2.f - 1.f;
+			const float D = FMath::Max(FMath::Abs(Nx), FMath::Abs(Ny));
+			const float T = FMath::SmoothStep(ClearUntil, FadeEnd, D);
+			const uint8 A = static_cast<uint8>(FMath::RoundToInt(T * EdgeAlpha));
+			Pixels[Y * N + X] = FColor(0, 0, 0, A);
+		}
+	}
+
+	const TConstArrayView64<uint8> Bytes(
+		reinterpret_cast<const uint8*>(Pixels.GetData()),
+		static_cast<int64>(Pixels.Num()) * sizeof(FColor));
+	CenterClearVignette = UTexture2D::CreateTransient(N, N, PF_B8G8R8A8, TEXT("InventoryCenterClearVignette"), Bytes);
+	if (!CenterClearVignette) return;
+
+	CenterClearVignette->SRGB = true;
+	CenterClearVignette->Filter = TF_Bilinear;
+	CenterClearVignette->AddressX = TA_Clamp;
+	CenterClearVignette->AddressY = TA_Clamp;
+	CenterClearVignette->NeverStream = true;
+
+	FSlateBrush Brush = Vignette->GetBrush();
+	Brush.SetResourceObject(CenterClearVignette);
+	Brush.DrawAs = ESlateBrushDrawType::Image;
+	Brush.Tiling = ESlateBrushTileType::NoTile;
+	Brush.ImageSize = FVector2D(N, N);
+	Vignette->SetBrush(Brush);
+	Vignette->SetColorAndOpacity(FLinearColor::White);
 }
 
 void UInventoryScreenWidget::NativeDestruct()

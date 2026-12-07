@@ -52,6 +52,7 @@ protected:
 	void Apply();
 	void HandleCarryChanged();
 	void HandleHoveredChanged(const FItemInstance& Item);
+	void ApplyCenterClearVignette();
 	float GetCellSize() const;
 
 	UPROPERTY(Transient)
@@ -62,4 +63,8 @@ protected:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInventoryInteraction> Interaction;
+
+	/** 打开背包时盖在画面上的暗角。中心大面积透明，方便看清换装。 */
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> CenterClearVignette;
 };
