@@ -349,15 +349,12 @@ public:
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
 
-	// ---------------- 持续举盾（按住 Ctrl）：需装备盾牌，挡住正面远程与直线攻击，纯减免伤害无额外格挡奖励 ----------------
+	// ---------------- 持续举盾（按住 Ctrl）：需装备盾牌，全身举盾姿态由动画蓝图驱动，纯减免伤害无额外格挡奖励 ----------------
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "举盾按键"))
 	TObjectPtr<UInputAction> ParryInputAction = nullptr;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "持续举盾动作（UpperBody）"))
-	TObjectPtr<UAnimMontage> ParryMontage = nullptr;
-
-	/** 举盾挡住攻击时的上半身震盾动作（播完自动回到持续举盾姿态） */
+	/** 举盾挡住攻击时的短促上半身震盾动作（不打断下半身举盾移动） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "挡住时震盾动作（UpperBody）"))
 	TObjectPtr<UAnimMontage> ParryImpactMontage = nullptr;
 
@@ -371,10 +368,6 @@ public:
 	/** 举盾移动时的移速倍率（由蓝图 Move 乘算） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "举盾移速倍率", ClampMin = "0.1", ClampMax = "1.0"))
 	float GuardMoveSpeedScale = 0.65f;
-
-	/** 震盾结束后无缝回到举盾循环段的起始时间（秒，跳过举盾抬手段） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "举盾循环段起始时间（秒）", ClampMin = "0.0"))
-	float GuardLoopStartTime = 0.14f;
 
 	/** 距离小于等于此值按近战/直线突进扣体力，大于此值按远程投射物扣体力 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "近战判定距离", ClampMin = "0.0"))

@@ -190,8 +190,7 @@ try:
     for m in imc.get_editor_property("default_key_mappings").get_editor_property("mappings"):
         w("  键位", m.action.get_name() if m.action else None, "<-", m.key.get_editor_property("key_name"))
 
-    # 2. 蒙太奇
-    am_parry, loop_start = build_guard_montage()
+    # 2. 蒙太奇（持续举盾本身由 ABP_Equip_Base_Template 全身状态机驱动，此处只需震盾与破盾蒙太奇）
     am_impact = build_guard_impact_montage()
     am_break = build_guard_break_montage()
     am_drink = montage("AM_Hero_Potion", SSH + "Potion/SSH_Potion_01_Seq", 1.6, lock_move=True)
@@ -200,8 +199,8 @@ try:
 
     # 3. 英雄蓝图默认值
     props = dict(parry_input_action=ia_parry, potion_input_action=ia_potion,
-                 parry_montage=am_parry, parry_impact_montage=am_impact,
-                 guard_break_montage=am_break, guard_loop_start_time=loop_start,
+                 parry_impact_montage=am_impact,
+                 guard_break_montage=am_break,
                  parry_angle=150.0, guard_move_speed_scale=0.65,
                  guard_melee_range=350.0, guard_melee_stamina_cost=14,
                  guard_ranged_stamina_cost=6, guard_break_recovery_seconds=1.0,

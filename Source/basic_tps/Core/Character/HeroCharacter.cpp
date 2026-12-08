@@ -595,7 +595,7 @@ bool AHeroCharacter::IsDodgeMontage(const UAnimMontage* Montage) const
 
 void AHeroCharacter::HandleMontageStarted(UAnimMontage* Montage)
 {
-	if (bIsGuarding && Montage && Montage != ParryMontage && Montage != ParryImpactMontage)
+	if (bIsGuarding && Montage && Montage != ParryImpactMontage)
 	{
 		StopGuard(false);
 	}
@@ -1106,17 +1106,13 @@ bool AHeroCharacter::StartGuard()
 	bIsGuarding = true;
 	if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
 	{
-		// 若正处于普攻/技能后摇（已离开 LockSkill），立刻淡出后摇动作以迅速举盾
+		// 若正处于普攻/技能后摇（已离开 LockSkill），立刻淡出后摇动作以切入全身举盾状态机
 		if (UAnimMontage* Active = AnimInst->GetCurrentActiveMontage())
 		{
-			if (Active != ParryMontage && Active != ParryImpactMontage)
+			if (Active != ParryImpactMontage)
 			{
 				AnimInst->Montage_Stop(0.10f, Active);
 			}
-		}
-		if (ParryMontage)
-		{
-			AnimInst->Montage_Play(ParryMontage);
 		}
 	}
 	return true;
@@ -1132,11 +1128,7 @@ void AHeroCharacter::StopGuard(bool bPlayBlendOut)
 
 	if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
 	{
-		const float BlendOut = bPlayBlendOut ? 0.14f : 0.06f;
-		if (ParryMontage && AnimInst->Montage_IsPlaying(ParryMontage))
-		{
-			AnimInst->Montage_Stop(BlendOut, ParryMontage);
-		}
+		const float BlendOut = bPlayBlendOut ? 0.12f : 0.06f;
 		if (ParryImpactMontage && AnimInst->Montage_IsPlaying(ParryImpactMontage))
 		{
 			AnimInst->Montage_Stop(BlendOut, ParryImpactMontage);
@@ -1162,20 +1154,6 @@ void AHeroCharacter::TickGuard(float DeltaTime)
 		{
 			StopGuard(false);
 			return;
-		}
-
-		// 震盾动作播完后，若仍按住 Ctrl 则无缝回到持续举盾循环段
-		if (ParryMontage)
-		{
-			if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
-			{
-				const bool bPlayingGuard = AnimInst->Montage_IsPlaying(ParryMontage);
-				const bool bPlayingImpact = ParryImpactMontage && AnimInst->Montage_IsPlaying(ParryImpactMontage);
-				if (!bPlayingGuard && !bPlayingImpact)
-				{
-					AnimInst->Montage_Play(ParryMontage, 1.0f, EMontagePlayReturnType::MontageLength, GuardLoopStartTime);
-				}
-			}
 		}
 	}
 	else if (bGuardInputHeld && CanGuard())
@@ -1260,10 +1238,10 @@ bool AHeroCharacter::TryDrinkPotion()
 	{
 		StopGuard(false);
 	}
-	// 出招、闪避等非举盾动作中不能喝（要先找空档）
+	// 出招、闪避等非举盾震盾动作中不能喝（要先找空档）
 	if (const UAnimMontage* CurMontage = AnimInst->GetCurrentActiveMontage())
 	{
-		if (CurMontage != ParryMontage && CurMontage != ParryImpactMontage)
+		if (CurMontage != ParryImpactMontage)
 		{
 			return false;
 		}
