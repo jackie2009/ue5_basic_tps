@@ -50,8 +50,16 @@ void AHeroCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// 每次进关卡（英雄是每关新生成的）药水补满
+	// 血瓶数量跨场景不自动恢复，仅在离开营地切关（或首次进入）时补满
 	PotionCharges = PotionMaxCharges;
+	if (UStageFlowSubsystem* Flow = UStageFlowSubsystem::Get(this))
+	{
+		int32 CarriedPotions = 0;
+		if (Flow->TakePotionCharges(CarriedPotions))
+		{
+			PotionCharges = FMath::Clamp(CarriedPotions, 0, PotionMaxCharges);
+		}
+	}
 
 	SyncStaminaZoneConfig();
 	LastBroadcastZone = GetCurrentStaminaZone();

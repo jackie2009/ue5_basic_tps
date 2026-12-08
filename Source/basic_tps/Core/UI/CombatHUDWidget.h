@@ -2,7 +2,6 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "Fonts/SlateFontInfo.h"
 #include "basic_tps/Core/Data/HeroStaminaTypes.h"
 #include "CombatHUDWidget.generated.h"
 
@@ -10,90 +9,34 @@ class ACombatCharacter;
 class AHeroCharacter;
 class UBorder;
 class UCanvasPanel;
+class UCombatHUDRagePipWidget;
+class UCombatHUDSkillSlotWidget;
 class UHorizontalBox;
 class UHorizontalBoxSlot;
 class UImage;
-class UMaterialInterface;
 class UOverlay;
 class UProgressBar;
+class USizeBox;
 class UTextBlock;
-class UTexture2D;
 
 /**
- * 战斗主 HUD 控件基类（对应 WBP_CombatCharater）：
- * - 顶部居中：敌人血条与名称（支持锁定目标与受击目标）
- * - 右上角：操作键位提示图
- * - 底部居中：玩家血条 + 金色分割线 + 怒气火焰 + 4段动态比例体力条 + 体力条下方技能经验条（满了弹三选一）
+ * 战斗主 HUD 控件基类（对应 /Game/UI/WBP_CombatCharater）：
+ * - 全部静态界面布局与样式在 WBP_CombatCharater（及子控件 WBP_HUD_RagePip / WBP_HUD_SkillSlot）内制作；
+ * - C++ 仅通过 BindWidgetOptional 绑定控件并驱动运行期数据刷新与动效。
  */
-UCLASS(Blueprintable)
+UCLASS(Abstract, Blueprintable)
 class BASIC_TPS_API UCombatHUDWidget : public UUserWidget
 {
 	GENERATED_BODY()
 
 public:
-	UCombatHUDWidget(const FObjectInitializer& ObjectInitializer);
+	/** 动态怒气火焰格子蓝图类（在 WBP_CombatCharater 指定 WBP_HUD_RagePip） */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD")
+	TSubclassOf<UCombatHUDRagePipWidget> RagePipWidgetClass;
 
-	// ==================== HUD 贴图与材质资源（默认指向 /Game/UI/HUD/*） ====================
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD|Assets")
-	TObjectPtr<UTexture2D> EnemyHealthFrameTexture = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD|Assets")
-	TObjectPtr<UMaterialInterface> EnemyHealthFillMaterial = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD|Assets")
-	TObjectPtr<UTexture2D> ControlHintsBgTexture = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD|Assets")
-	TObjectPtr<UTexture2D> ControlHintsOrnamentTexture = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD|Assets")
-	TObjectPtr<UTexture2D> ControlHintsKeycapTexture = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD|Assets")
-	TObjectPtr<UTexture2D> PlayerHealthFrameTexture = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD|Assets")
-	TObjectPtr<UMaterialInterface> PlayerHealthFillMaterial = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD|Assets")
-	TObjectPtr<UTexture2D> RageDividerTexture = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD|Assets")
-	TObjectPtr<UTexture2D> RageOnTexture = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD|Assets")
-	TObjectPtr<UTexture2D> RageOffTexture = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD|Assets")
-	TObjectPtr<UTexture2D> RageGlowTexture = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD|Assets")
-	TObjectPtr<UTexture2D> PlayerStaminaFrameTexture = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD|Assets")
-	TObjectPtr<UTexture2D> StaminaExhaustedTexture = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD|Assets")
-	TObjectPtr<UTexture2D> StaminaFatiguedTexture = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD|Assets")
-	TObjectPtr<UTexture2D> StaminaNormalTexture = nullptr;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD|Assets")
-	TObjectPtr<UTexture2D> StaminaVigorousTexture = nullptr;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Style")
-	FSlateFontInfo EnemyNameFont;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Style")
-	FSlateFontInfo HintKeyFont;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Style")
-	FSlateFontInfo HintLabelFont;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Style")
-	FSlateFontInfo StaminaStatusFont;
+	/** 动态技能槽位条蓝图类（在 WBP_CombatCharater 指定 WBP_HUD_SkillSlot） */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD")
+	TSubclassOf<UCombatHUDSkillSlotWidget> SkillSlotWidgetClass;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
 	FText DodgeHintText = NSLOCTEXT("CombatHUD", "DodgeHint", "闪避");
@@ -120,7 +63,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "HUD|Stamina")
 	float GetAppliedStaminaZonePercent(EStaminaZone Zone) const;
 
-	/** 读取右上角动态按键提示文本（按技能槽位数组下标 0, 1, 2, ... 查询） */
+	/** 读取底部技能槽显示文本（按技能槽位数组下标 0, 1, 2, ... 查询） */
 	UFUNCTION(BlueprintPure, Category = "HUD|Hints")
 	FString GetHintSkillSlotText(int32 SlotIndex) const;
 
@@ -151,138 +94,155 @@ public:
 	float GetDisplayedExpPercent() const { return ExpShownPercent; }
 
 protected:
-	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativePreConstruct() override;
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
+	// ==================== 绑定自 WBP_CombatCharater 的控件 ====================
+
+	// 顶部敌人血条
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCanvasPanel> EnemyBarContainer = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> EnemyHealthFillBar = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> EnemyNameText = nullptr;
+
+	// 右上操作提示
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UHorizontalBox> HintDodgeRow = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> HintDodgeLabelText = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UHorizontalBox> HintJumpRow = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> HintJumpKeyText = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> HintJumpLabelText = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UHorizontalBox> HintSkillMenuRow = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> HintSkillMenuKeyText = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> HintSkillMenuLabelText = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UHorizontalBox> HintInventoryRow = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<USizeBox> HintInventoryKeySize = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> HintInventoryKeyText = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> HintInventoryLabelText = nullptr;
+
+	// 底部玩家状态：血条 / 怒气 / 体力
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> PlayerHealthFillBar = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UHorizontalBox> RageFlamesBox = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> StaminaStatusText = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UHorizontalBox> StaminaZonesBox = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UOverlay> StaminaZoneOverlay_0 = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UOverlay> StaminaZoneOverlay_1 = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UOverlay> StaminaZoneOverlay_2 = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UOverlay> StaminaZoneOverlay_3 = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> StaminaZoneBar_0 = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> StaminaZoneBar_1 = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> StaminaZoneBar_2 = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> StaminaZoneBar_3 = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UBorder> StaminaZoneDivider_0 = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UBorder> StaminaZoneDivider_1 = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UBorder> StaminaZoneDivider_2 = nullptr;
+
+	// 底部技能栏容器与技能经验条
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UHorizontalBox> SkillStripBox = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCanvasPanel> ExpBarContainer = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> ExpLeadBar = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> ExpFillBar = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> ExpGlowBar = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UBorder> ExpFullFlash = nullptr;
+
+	// 药水格（在 WBP_CombatCharater 中自由摆放与编辑样式）
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<USizeBox> PotionSlot = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> PotionCooldownFill = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> PotionIcon = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> PotionCountText = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> PotionHotkeyText = nullptr;
+
 private:
-	void EnsureHudLayoutBuilt();
-	void BuildEnemyHealthSection(UCanvasPanel* Root);
-	void BuildControlHintsSection(UCanvasPanel* Root);
-	void BuildPlayerStatusSection(UCanvasPanel* Root);
-	void BuildExpBar(UCanvasPanel* Parent);
-	void UpdateExpBar(float DeltaTime);
+	void InitializeBoundWidgets();
+	void SyncHintKeyLabels();
+	void RebuildSkillStripWidgets();
 	void RebuildRageFlameWidgets(int32 MaxCount);
 	void UpdateRageFlameDisplay(float CurrentRageValue, int32 MaxCount);
 	void UpdateRageActivationFlash(float DeltaTime);
+	void UpdateExpBar(float DeltaTime);
+	void UpdatePotionSlot(AHeroCharacter* InHero);
+	void UpdateSkillSlotCooldowns(AHeroCharacter* InHero, float DeltaTime);
 	void ApplyDesignTimePreview();
 
 	AHeroCharacter* ResolveHeroCharacter() const;
 	ACombatCharacter* ResolveEnemyTarget(AHeroCharacter* Hero) const;
 	ACombatCharacter* GetBlueprintFallbackEnemyCharacter() const;
-
-	// 动态构建的控件引用（带 UPROPERTY 避免 GC）
-	UPROPERTY(Transient)
-	TObjectPtr<UCanvasPanel> HudRootCanvas = nullptr;
-
-	// 顶部敌人血条
-	UPROPERTY(Transient)
-	TObjectPtr<UCanvasPanel> EnemyBarContainer = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UImage> EnemyHealthFrameImage = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UProgressBar> EnemyHealthFillBar = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> EnemyNameText = nullptr;
-
-	// 右上动态键位提示（元素图 + 动态文字）
-	UPROPERTY(Transient)
-	TObjectPtr<UOverlay> ControlHintsContainer = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UImage> ControlHintsBgImage = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UImage> ControlHintsOrnamentImage = nullptr;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UTextBlock>> HintSkillSlotKeyTexts;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UTextBlock>> HintSkillSlotLabelTexts;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UHorizontalBox>> HintSkillSlotRows;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> HintDodgeLabelText = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> HintJumpLabelText = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> HintSkillMenuLabelText = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> HintInventoryLabelText = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UHorizontalBox> HintDodgeRow = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UHorizontalBox> HintJumpRow = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UHorizontalBox> HintSkillMenuRow = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UHorizontalBox> HintInventoryRow = nullptr;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UHorizontalBox>> ControlHintRows;
-
-	// 底部玩家状态容器
-	UPROPERTY(Transient)
-	TObjectPtr<UCanvasPanel> PlayerStatusContainer = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UImage> PlayerHealthFrameImage = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UProgressBar> PlayerHealthFillBar = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UImage> RageDividerImage = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UHorizontalBox> RageFlamesBox = nullptr;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UImage>> RageFlameImages;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UImage>> RageGlowImages;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UProgressBar>> RageChargingFillBars;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UProgressBar>> RageMiniGaugeBars;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UOverlay>> RageFlameOverlays;
-
-	TArray<float> RageActivationFlashTimers;
-
-	// 底部四段动态比例体力条
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> StaminaStatusText = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UCanvasPanel> StaminaBarContainer = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UImage> StaminaFrameImage = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UBorder> StaminaTroughBackdrop = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UHorizontalBox> StaminaZonesBox = nullptr;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UOverlay>> StaminaZoneOverlays;
@@ -296,53 +256,15 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UBorder>> StaminaZoneDividers;
 
-	// 底部体力条下方：已装备技能名称横排条
 	UPROPERTY(Transient)
-	TObjectPtr<UHorizontalBox> SkillStripBox = nullptr;
-
-	/** 每个技能槽一个半透明黑底框：[快捷键]技能名，冷却用框内自下而上的填充表现（不显示时间数字） */
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UWidget>> SkillSlotFrames;
+	TArray<TObjectPtr<UCombatHUDRagePipWidget>> RagePipWidgets;
 
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<UProgressBar>> SkillSlotCdBars;
+	TArray<TObjectPtr<UCombatHUDSkillSlotWidget>> SkillSlotWidgets;
 
-	/** 药水格（技能栏最右）：[1] 药水 ×N + 冷却回充 */
-	UPROPERTY(Transient)
-	TObjectPtr<UProgressBar> PotionCdBar = nullptr;
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> PotionLabelText = nullptr;
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> PotionKeyText = nullptr;
+	TArray<float> RageActivationFlashTimers;
+
 	int32 PotionShownCharges = -1;
-
-	/** 冷却结束时整框亮一下 */
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UBorder>> SkillSlotReadyFlashes;
-
-	TArray<float> SkillSlotLastCd;
-	TArray<float> SkillSlotFlashTime;
-	void UpdateSkillSlotCooldowns(AHeroCharacter* InHero, float DeltaTime);
-
-	// 体力条下方：技能经验条（经验满 = 弹出三选一）
-	UPROPERTY(Transient)
-	TObjectPtr<UCanvasPanel> ExpBarContainer = nullptr;
-
-	/** 先行段：经验到账时立刻跳到目标值，主条随后追上 */
-	UPROPERTY(Transient)
-	TObjectPtr<UProgressBar> ExpLeadBar = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UProgressBar> ExpFillBar = nullptr;
-
-	/** 叠在主条上的亮光：快满时呼吸、到账时闪一下 */
-	UPROPERTY(Transient)
-	TObjectPtr<UProgressBar> ExpGlowBar = nullptr;
-
-	/** 满了的整条闪白 */
-	UPROPERTY(Transient)
-	TObjectPtr<UBorder> ExpFullFlash = nullptr;
-
 	float ExpShownPercent = 0.0f;
 	float ExpLeadPercent = 0.0f;
 	float ExpCatchupDelay = 0.0f;
@@ -358,4 +280,5 @@ private:
 	int32 LastAppliedFullRage = -1;
 	float LastAppliedChargingProgress = -1.0f;
 	int32 PreviousActivatedRageForFlash = -1;
+	bool bInitializedDynamicContainers = false;
 };

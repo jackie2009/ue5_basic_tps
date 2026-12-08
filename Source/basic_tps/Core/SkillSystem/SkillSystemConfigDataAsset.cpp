@@ -97,10 +97,10 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 		}
 	}
 
-	// 槽位 3（当前默认展示键位文案：C）
+	// 槽位 3（当前默认展示键位文案：T）
 	{
 		FSkillSlotCatalog& Slot = SlotCatalogs.AddDefaulted_GetRef();
-		Slot.KeyCapLabel = FText::FromString(TEXT("C"));
+		Slot.KeyCapLabel = FText::FromString(TEXT("T"));
 		Slot.SlotTitle = FText::FromString(TEXT("防护 · 秘术"));
 
 		{

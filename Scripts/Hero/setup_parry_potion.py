@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""英雄瞬间格挡（右键）+ 药水（1 键）：输入动作、键位、蒙太奇、英雄蓝图默认值、技能槽键位文案。可重复执行。
+"""英雄瞬间格挡（右键）+ 药水（C 键）：输入动作、键位、蒙太奇、英雄蓝图默认值、技能槽键位文案。可重复执行。
 结果 Saved/ParryPotionSetup.txt"""
 import os, traceback
 import unreal
@@ -80,12 +80,14 @@ try:
     imc.unmap_key(sk1, key("RightMouseButton"))
     imc.unmap_key(sk1, key("R"))
     imc.unmap_key(sk4, key("R"))
+    imc.unmap_key(sk4, key("T"))
     imc.unmap_key(eq, key("One"))
     imc.unmap_all_keys_from_action(ia_parry)
     imc.unmap_all_keys_from_action(ia_potion)
     imc.map_key(sk1, key("R"))
+    imc.map_key(sk4, key("T"))
     imc.map_key(ia_parry, key("RightMouseButton"))
-    imc.map_key(ia_potion, key("One"))
+    imc.map_key(ia_potion, key("C"))
     EAL.save_loaded_asset(imc, False)
     for m in imc.get_editor_property("default_key_mappings").get_editor_property("mappings"):
         w("  键位", m.action.get_name() if m.action else None, "<-", m.key.get_editor_property("key_name"))
@@ -119,15 +121,15 @@ try:
         EAL.save_loaded_asset(bp, False)
         w("英雄蓝图", bp_path, "喝下时间点", sip)
 
-    # 4. 技能槽 0 键位文案：右键 → R
+    # 4. 同步技能槽 1 和 4 的键位显示
     da = unreal.load_asset("/Game/Data/Skill/DA_SkillSystemConfig")
     if da:
         cats = list(da.get_editor_property("slot_catalogs"))
-        if cats:
-            cats[0].set_editor_property("key_cap_label", unreal.Text("R"))
-            da.set_editor_property("slot_catalogs", cats)
-            EAL.save_loaded_asset(da, False)
-            w("技能槽 0 键位文案 -> R")
+        for index, label in ((0, "R"), (3, "T")):
+            if index < len(cats):
+                cats[index].set_editor_property("key_cap_label", unreal.Text(label))
+        da.set_editor_property("slot_catalogs", cats)
+        EAL.save_loaded_asset(da, False)
     w("完成")
 except Exception:
     w("FATAL", traceback.format_exc())

@@ -88,6 +88,7 @@ struct FHeroVitalsCarry
 /**
  * 战斗关卡之间（Boss 传送门 1-1 → 1-2 → 1-3）英雄的生命、体力、怒气原样带过去，不补满。
  * 传送门 Travel 时 Stash，新关卡英雄 BeginPlay 时 Take。回营地不带（营地重新满状态）。
+ * 血瓶数量同样跨关卡保留，仅从营地离开切关时才恢复满瓶。
  */
 UCLASS()
 class BASIC_TPS_API UStageFlowSubsystem : public UGameInstanceSubsystem
@@ -95,11 +96,20 @@ class BASIC_TPS_API UStageFlowSubsystem : public UGameInstanceSubsystem
 	GENERATED_BODY()
 
 public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
 	static UStageFlowSubsystem* Get(const UObject* WorldContext);
 
 	void StashHeroVitals(AHeroCharacter* Hero);
 	bool TakeHeroVitals(FHeroVitalsCarry& Out);
+	bool TakePotionCharges(int32& OutCharges);
 
 private:
+	void HandlePreLoadMap(const FString& MapName);
+
 	FHeroVitalsCarry Pending;
+	bool bHasCarriedPotionCharges = false;
+	int32 CarriedPotionCharges = 0;
+	FDelegateHandle PreLoadMapHandle;
 };
