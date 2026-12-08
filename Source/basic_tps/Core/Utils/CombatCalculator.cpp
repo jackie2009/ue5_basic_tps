@@ -251,10 +251,11 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
         Result.bIsMiss = true;
         return Result;
     }
-    // 英雄持续举盾：正面挡住远程与直线攻击（免伤并扣少量体力，不做弹反硬直或反击增伤）
+    // 英雄持续举盾：正面挡住远程与直线攻击（免伤并扣少量体力，不做弹反硬直或反击增伤）；不可举盾格挡的技能穿透举盾
     if (AHeroCharacter* HeroVictim = Cast<AHeroCharacter>(Defencer))
     {
-        if (Attacker != Defencer && HeroVictim->TryGuardHit(Attacker))
+        const USkillLogicBase* GuardCheckLogic = IsValid(EffectContext.SkillLogic) ? EffectContext.SkillLogic.Get() : nullptr;
+        if (Attacker != Defencer && !(GuardCheckLogic && GuardCheckLogic->bUnblockable) && HeroVictim->TryGuardHit(Attacker))
         {
             Result.bIsMiss = true;
             return Result;

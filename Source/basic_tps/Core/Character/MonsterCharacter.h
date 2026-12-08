@@ -343,6 +343,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Feedback", meta = (DisplayName = "韧性（连续受击次数）", ClampMin = "0"))
 	int32 PoiseHits = 0;
 
+	/** 攻击不可被打断（出招期间免疫受击硬直、背击打断、眩晕打断与格挡打断；适合 Boss） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Feedback", meta = (DisplayName = "攻击不可被打断"))
+	bool bUninterruptibleAttack = false;
+
 	// ---- AI 调用的动作接口 ----
 
 	/** 正在播任何动作（出招、受击、闪避、格挡、吼叫） */

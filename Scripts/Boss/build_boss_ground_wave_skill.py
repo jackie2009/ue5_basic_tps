@@ -13,13 +13,13 @@
      - 0.05s 触发 SpawnChargeEffect（战吼 + 预警圈），0.911s（实时 ~1.17s）触发 SpawnExecuteEffect（砸地爆炸 + 扩散地面冲击环）
      - 附带 State.Busy.LockSkill / State.Busy.LockMove
   3. 技能逻辑蓝图（/Game/TableDataExtra/Skills/Enemy/BP_SKLG_GroundShockwave）：
-     - DamagePercent = 135，BaseHarm = 0，bUseGearElements = true
-     - 暴露全部可调参数：StartRadius=90, MaxRadius=1150, ExpandSpeed=760, RingHalfThickness=60, MaxHitFootHeight=45
+     - DamagePercent = 135，BaseHarm = 0，bUseGearElements = true，bUnblockable = true
+     - 暴露全部可调参数：StartRadius=90, MaxRadius=1150, ExpandSpeed=760, RingHalfThickness=15, MaxHitFootHeight=32
   4. 预警特效（MGEF_GroundWaveTelegraph）：
      - 贴地红圈蓄力扩张 + 战吼音效；若 Boss 被打断或死亡自动销毁
   5. 冲击波本体（MGEF_GroundShockwave）：
-     - 贴地低空 3D 扩散环（视觉高度 ~31cm，匹配 45cm 跳跃净空线）
-     - 环形水平判定 + 脚底高度判定（FootZ - WaveGroundZ <= 45cm）：站地与向后闪避必吃，跳跃（最高 122cm、>45cm 滞空 0.65s）干净越过
+     - 360° 全周贴地低空 3D 扩散环（T_Gra_V_03 全周均匀光带 + 双面材质；视觉高度 34.2cm，匹配 32cm 跳跃净空线）
+     - 环形水平扫掠判定 [PrevRadius*0.84 - 15, CurrentRadius + 15] 与视觉环 [0.83R, 1.00R] 1:1 对齐 + 脚底高度判定（FootZ - WaveGroundZ <= 32cm）：站地与向后闪避必吃，跳跃干净越过
      - 同一波次每名目标至多命中一次，走标准 CombatComp->TryHurtTarget 伤害流水线
   6. 技能表（/Game/TableData/SkillBaseVo）：写入行 BossGroundShockwave（ID 200011，CD 9000ms，距离 850）
 """
@@ -50,9 +50,10 @@ VFX_DIR = "/Game/CombatActors/MagicEffect/BossGroundWave"
 SKILL_DIR = "/Game/TableDataExtra/Skills/Enemy"
 
 PARENT_RING_MAT = "/Game/VFX/Niagara_FX_01/Materials/M_2Corlor_Blend_01"
+TEX_RING_BAND = "/Game/VFX/Niagara_FX_01/Textures/T_Gra_V_03"       # 全周 U 均匀 255、V 两端柔边（避免 T_Glow_01 导致只有局部圆弧发光）
 MESH_RING_3D = "/Game/VFX/Niagara_FX_01/Meshes/SM_Ring_02"          # local X thickness 36.2, YZ radius 32.6 -> Pitch 90 => horizontal ring
-MESH_RING_FLAT = "/Game/VFX/Niagara_FX_01/Meshes/SM_Ring_Thin_01"   # local XY radius 36.6
-SRC_ATTACK_MONTAGE = "/Game/Enemies/SkeletonLight/AM_SkeletonLight_Attack"
+MESH_RING_FLAT = "/Game/VFX/Niagara_FX_01/Meshes/SM_Ring_Thin_01"   # local XY radius 36.6, local normal -Z -> Roll 180 => faces +Z up
+SRC_WARLORD_SLAM_ANIM = "/Game/SkeletonArmy/Animations/Warlord/2H_skeleton_sword_swing_high_straight_down"
 EMITTER_CLASS_PATH = "/Game/CombatActors/MagicEffectEmitter/MGEFET_SkillAnimEvent.MGEFET_SkillAnimEvent_C"
 AN_SKILL_ANIM_PATH = "/Game/AnimNotifies/AN_SkillAnim.AN_SkillAnim_C"
 
@@ -77,13 +78,21 @@ def make_ring_mi(name, dark_rgba, light_rgba, emissive):
     else:
         mi = AT.create_asset(name, VFX_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     parent = unreal.load_asset(PARENT_RING_MAT)
+    ring_tex = unreal.load_asset(TEX_RING_BAND)
     MEL.set_material_instance_parent(mi, parent)
     MEL.set_material_instance_vector_parameter_value(mi, "Color_Dark", unreal.LinearColor(*dark_rgba))
     MEL.set_material_instance_vector_parameter_value(mi, "Color_Light", unreal.LinearColor(*light_rgba))
     MEL.set_material_instance_scalar_parameter_value(mi, "EmissivePower", float(emissive))
+    if ring_tex:
+        MEL.set_material_instance_texture_parameter_value(mi, "Texture", ring_tex)
+    # 强制双面渲染：避免 SM_Ring_02 内壁与 SM_Ring_Thin_01 平面因背面剔除而消失
+    bpo = mi.get_editor_property("base_property_overrides")
+    bpo.set_editor_property("override_two_sided", True)
+    bpo.set_editor_property("two_sided", True)
+    mi.set_editor_property("base_property_overrides", bpo)
     MEL.update_material_instance(mi)
     EAL.save_loaded_asset(mi, False)
-    w("MI ready:", full)
+    w("MI ready (two_sided=True, tex=T_Gra_V_03):", full)
     return mi
 
 
@@ -275,34 +284,59 @@ def build_materials():
     mi_telegraph = make_ring_mi(
         "MI_BossGroundWave_Telegraph",
         dark_rgba=(0.9, 0.08, 0.02, 1.0),
-        light_rgba=(18.0, 2.2, 0.3, 1.0),
-        emissive=5.0,
+        light_rgba=(14.0, 2.0, 0.25, 1.0),
+        emissive=3.2,
     )
     mi_ring = make_ring_mi(
         "MI_BossGroundWave_Ring",
         dark_rgba=(1.0, 0.12, 0.02, 1.0),
-        light_rgba=(32.0, 5.5, 0.6, 1.0),
-        emissive=7.5,
+        light_rgba=(24.0, 4.5, 0.5, 1.0),
+        emissive=4.5,
     )
     mi_glow = make_ring_mi(
         "MI_BossGroundWave_Glow",
-        dark_rgba=(0.8, 0.25, 0.02, 1.0),
-        light_rgba=(22.0, 9.0, 1.2, 1.0),
-        emissive=5.5,
+        dark_rgba=(0.8, 0.22, 0.02, 1.0),
+        light_rgba=(16.0, 6.5, 0.9, 1.0),
+        emissive=3.0,
     )
     return mi_telegraph, mi_ring, mi_glow
 
 
-# ------------------------------------------------------------------ 2. Montage
+# ------------------------------------------------------------------ 2. Montage (Warlord 2H Overhead Ground Slam)
 def build_montage():
     dst = f"{SKILL_DIR}/AM_SkeletonKing_GroundWave"
-    if not EAL.does_asset_exist(dst):
-        if not EAL.duplicate_asset(SRC_ATTACK_MONTAGE, dst):
-            raise RuntimeError(f"Failed to duplicate {SRC_ATTACK_MONTAGE} -> {dst}")
-    am = unreal.load_asset(dst)
+    seq = unreal.load_asset(SRC_WARLORD_SLAM_ANIM)
+    if not seq:
+        raise RuntimeError(f"Cannot load Warlord slam anim: {SRC_WARLORD_SLAM_ANIM}")
+
+    # 若旧蒙太奇骨架仍是 SkeletonLight，重建为 Warlord 骨架版本
+    am = unreal.load_asset(dst) if EAL.does_asset_exist(dst) else None
+    need_create = am is None
+    if am is not None:
+        cur_skel = am.get_editor_property("skeleton")
+        want_skel = seq.get_editor_property("skeleton")
+        if cur_skel != want_skel:
+            w("Replacing old-skeleton GroundWave montage with Warlord skeleton...")
+            sklg_p = f"{SKILL_DIR}/BP_SKLG_GroundShockwave"
+            if EAL.does_asset_exist(sklg_p):
+                sbp = unreal.load_asset(sklg_p)
+                if sbp and sbp.generated_class():
+                    unreal.get_default_object(sbp.generated_class()).set_editor_property("skill_montage", None)
+                    BEL.compile_blueprint(sbp)
+            EAL.delete_asset(dst)
+            need_create = True
+    if need_create:
+        f = unreal.AnimMontageFactory()
+        f.set_editor_property("source_animation", seq)
+        f.set_editor_property("target_skeleton", seq.get_editor_property("skeleton"))
+        am = AT.create_asset("AM_SkeletonKing_GroundWave", SKILL_DIR, unreal.AnimMontage, f)
+    if not am:
+        raise RuntimeError(f"Failed to create montage {dst}")
+
     am.modify()
-    # 0.78x rate scale: slow weighty ~1.17s wind-up telegraph -> heavy slam -> ~0.97s punish recovery (total ~2.14s)
-    am.set_editor_property("rate_scale", 0.78)
+    # 2H_skeleton_sword_swing_high_straight_down: len 1.167s, strike peak ~0.50s
+    # RateScale = 0.50 => ~1.00s heavy telegraph wind-up -> ground slam -> ~1.33s recovery (total ~2.33s)
+    am.set_editor_property("rate_scale", 0.50)
 
     # Rebuild notify tracks cleanly
     AL = unreal.AnimationLibrary
@@ -311,26 +345,26 @@ def build_montage():
     AL.add_animation_notify_track(am, unreal.Name("ActionLocks"), unreal.LinearColor(0.9, 0.2, 0.2, 1.0))
 
     an_cls = unreal.load_class(None, AN_SKILL_ANIM_PATH)
-    # Charge notify right at wind-up start (0.05s anim time ~= 0.06s real time)
-    n_charge = AL.add_animation_notify_event(am, unreal.Name("SkillEvents"), 0.05, an_cls)
+    # Charge notify right at wind-up start (0.03s anim time ~= 0.06s real time)
+    n_charge = AL.add_animation_notify_event(am, unreal.Name("SkillEvents"), 0.03, an_cls)
     t_charge = unreal.GameplayTag()
     t_charge.import_text('(TagName="SkillAnimEvent.SpawnChargeEffect")')
     n_charge.set_editor_property("EventTag", t_charge)
 
-    # Execute notify at exact sword-slam impact frame (0.911s anim time ~= 1.17s real time)
-    n_exec = AL.add_animation_notify_event(am, unreal.Name("SkillEvents"), 0.911, an_cls)
+    # Execute notify at exact overhead slam impact frame (0.50s anim time ~= 1.00s real time)
+    n_exec = AL.add_animation_notify_event(am, unreal.Name("SkillEvents"), 0.50, an_cls)
     t_exec = unreal.GameplayTag()
     t_exec.import_text('(TagName="SkillAnimEvent.SpawnExecuteEffect")')
     n_exec.set_editor_property("EventTag", t_exec)
 
     # LockSkill + LockMove during entire cast so Boss never slides or double-casts
     lock_cls = unreal.load_class(None, "/Script/basic_tps.ANS_CombatActionLock")
-    ls = AL.add_animation_notify_state_event(am, unreal.Name("ActionLocks"), 0.02, 1.60, lock_cls)
+    ls = AL.add_animation_notify_state_event(am, unreal.Name("ActionLocks"), 0.02, 1.10, lock_cls)
     t_ls = unreal.GameplayTag()
     t_ls.import_text('(TagName="State.Busy.LockSkill")')
     ls.set_editor_property("lock_tag", t_ls)
 
-    lm = AL.add_animation_notify_state_event(am, unreal.Name("ActionLocks"), 0.02, 1.60, lock_cls)
+    lm = AL.add_animation_notify_state_event(am, unreal.Name("ActionLocks"), 0.02, 1.10, lock_cls)
     t_lm = unreal.GameplayTag()
     t_lm.import_text('(TagName="State.Busy.LockMove")')
     lm.set_editor_property("lock_tag", t_lm)
@@ -371,13 +405,14 @@ def create_sklg_shell(montage):
         "damage_percent": 135,
         "base_harm": 0,
         "use_gear_elements": True,
+        "unblockable": True,
         "skill_montage": montage,
         "magic_effect_emitter_class": unreal.load_class(None, EMITTER_CLASS_PATH),
         "StartRadius": 90.0,
         "MaxRadius": 1150.0,
         "ExpandSpeed": 760.0,
-        "RingHalfThickness": 60.0,
-        "MaxHitFootHeight": 45.0,
+        "RingHalfThickness": 15.0,
+        "MaxHitFootHeight": 32.0,
     })
     EAL.save_loaded_asset(bp, False)
     w("SKLG shell created:", path)
@@ -390,8 +425,8 @@ def build_telegraph_mgef(mi_telegraph, mi_glow):
     parent = unreal.load_class(None, "/Script/basic_tps.MagicEffect")
     bp = recreate_blueprint(path, parent)
 
-    # Visual meshes (NoCollision, flat ground warning ring + shrinking inner charge ring)
-    add_scs_static_mesh(bp, "TelegraphRing", MESH_RING_FLAT, mi_telegraph, loc=(0, 0, 6), rot=(0, 0, 0), scale=(4.5, 4.5, 1.0))
+    # Visual meshes (NoCollision, flat ground warning ring with Roll=180 so normal faces +Z up + shrinking inner charge ring)
+    add_scs_static_mesh(bp, "TelegraphRing", MESH_RING_FLAT, mi_telegraph, loc=(0, 0, 6), rot=(180, 0, 0), scale=(4.5, 4.5, 1.0))
     add_scs_static_mesh(bp, "TelegraphInner", MESH_RING_3D, mi_glow, loc=(0, 0, 14), rot=(0, 90, 0), scale=(0.45, 7.5, 7.5))
 
     # Variables
@@ -568,9 +603,9 @@ def build_telegraph_mgef(mi_telegraph, mi_glow):
     cfg.set_editor_property("init_rotation_with_space_actor", True)
     cfg.set_editor_property("always_rotation_with_space_actor", False)
     cfg.set_editor_property("hurt_target_when_hit", False)
-    cfg.set_editor_property("life_span", 1.15)
+    cfg.set_editor_property("life_span", 0.98)
     cdo.set_editor_property("effect_config", cfg)
-    cdo.set_editor_property("ChargeDuration", 1.10)
+    cdo.set_editor_property("ChargeDuration", 0.94)
 
     verify_and_save_bp(bp, path)
     return bp, path
@@ -582,9 +617,9 @@ def build_shockwave_mgef(mi_ring, mi_glow, sklg_path):
     parent = unreal.load_class(None, "/Script/basic_tps.MagicEffect")
     bp = recreate_blueprint(path, parent)
 
-    # Visual components: low-altitude 3D energy wall (~31cm high) + flat ground trail ring
-    add_scs_static_mesh(bp, "WaveRingMesh", MESH_RING_3D, mi_ring, loc=(0, 0, 16), rot=(0, 90, 0), scale=(0.85, 2.8, 2.8))
-    add_scs_static_mesh(bp, "WaveGroundMesh", MESH_RING_FLAT, mi_glow, loc=(0, 0, 5), rot=(0, 0, 0), scale=(2.5, 2.5, 1.0))
+    # Visual components: low-altitude 3D energy wall (~34cm high, top at Z=34.2cm matching MaxHitFootHeight=32cm) + flat ground trail ring (Roll=180 => normal +Z)
+    add_scs_static_mesh(bp, "WaveRingMesh", MESH_RING_3D, mi_ring, loc=(0, 0, 17), rot=(0, 90, 0), scale=(0.95, 2.76, 2.76))
+    add_scs_static_mesh(bp, "WaveGroundMesh", MESH_RING_FLAT, mi_glow, loc=(0, 0, 5), rot=(180, 0, 0), scale=(2.46, 2.46, 1.0))
 
     float_t = make_double_type()
     actor_arr_t = BEL.get_array_type(BEL.get_object_reference_type(unreal.Actor))
@@ -597,6 +632,7 @@ def build_shockwave_mgef(mi_ring, mi_glow, sklg_path):
     add_var(bp, "RingHalfThickness", float_t, category="Shockwave", editable=True)
     add_var(bp, "MaxHitFootHeight", float_t, category="Shockwave", editable=True)
     add_var(bp, "CurrentRadius", float_t, category="Shockwave|Runtime", editable=False)
+    add_var(bp, "PrevRadius", float_t, category="Shockwave|Runtime", editable=False)
     add_var(bp, "WaveGroundZ", float_t, category="Shockwave|Runtime", editable=False)
     add_var(bp, "HitActors", actor_arr_t, category="Shockwave|Runtime", editable=False)
     add_var(bp, "OverlapObjectTypes", obj_type_arr_t, category="Shockwave|Runtime", editable=False)
@@ -670,7 +706,9 @@ def build_shockwave_mgef(mi_ring, mi_glow, sklg_path):
     link(cast_cc, "then", br_valid_t, "execute")
     link(and_c2, "ReturnValue", br_valid_t, "Condition")
 
-    # Check 2 (Ring Radial Band): Abs(DistXY - CurrentRadius) <= RingHalfThickness + TargetCapsuleRadius
+    # Check 2 (1:1 Visual-Matched Swept Ring Band — SM_Ring_02 actual vertices span [0.8315 * R, 1.00 * R]):
+    #   PrevRadius * 0.84 - RingHalfThickness <= DistXY <= CurrentRadius + RingHalfThickness
+    #   (RingHalfThickness=15cm accounts for player foot width without hitting 1m ahead of the visible ring!)
     t_loc = pos(ge_h.add_call_function_node("/Script/Engine.Actor:K2_GetActorLocation"), 2260, 620)
     link(cast_cc, cc_pin, t_loc, "self")
     delta_v = pos(ge_h.add_call_function_node("/Script/Engine.KismetMathLibrary:Subtract_VectorVector"), 2480, 620)
@@ -679,26 +717,32 @@ def build_shockwave_mgef(mi_ring, mi_glow, sklg_path):
     dist_xy = pos(ge_h.add_call_function_node("/Script/Engine.KismetMathLibrary:VSizeXY"), 2660, 620)
     link(delta_v, "ReturnValue", dist_xy, "A")
 
-    diff_r = pos(ge_h.add_call_function_node("/Script/Engine.KismetMathLibrary:Subtract_DoubleDouble"), 2840, 620)
-    link(dist_xy, "ReturnValue", diff_r, "A")
-    link(get_cr, "CurrentRadius", diff_r, "B")
-    abs_r = pos(ge_h.add_call_function_node("/Script/Engine.KismetMathLibrary:Abs"), 3000, 620)
-    link(diff_r, "ReturnValue", abs_r, "A")
-
     t_cap = pos(ge_h.add_get_member_variable_node(unreal.Name("CapsuleComponent"), "/Script/Engine.Character"), 2260, 780)
     link(cast_cc, cc_pin, t_cap, "self")
-    t_rad = pos(ge_h.add_call_function_node("/Script/Engine.CapsuleComponent:GetScaledCapsuleRadius"), 2520, 740)
-    link(t_cap, "CapsuleComponent", t_rad, "self")
     t_hh = pos(ge_h.add_call_function_node("/Script/Engine.CapsuleComponent:GetScaledCapsuleHalfHeight"), 2520, 860)
     link(t_cap, "CapsuleComponent", t_hh, "self")
 
-    band_w = pos(ge_h.add_call_function_node("/Script/Engine.KismetMathLibrary:Add_DoubleDouble"), 2840, 740)
-    link(get_ht, "RingHalfThickness", band_w, "A")
-    link(t_rad, "ReturnValue", band_w, "B")
+    get_pr = pos(ge_h.add_get_member_variable_node(unreal.Name("PrevRadius")), 2660, 500)
+    inner_r = pos(ge_h.add_call_function_node("/Script/Engine.KismetMathLibrary:Multiply_DoubleDouble"), 2860, 500)
+    link(get_pr, "PrevRadius", inner_r, "A")
+    set_val(inner_r, "B", "0.84")
+    min_r = pos(ge_h.add_call_function_node("/Script/Engine.KismetMathLibrary:Subtract_DoubleDouble"), 3040, 540)
+    link(inner_r, "ReturnValue", min_r, "A")
+    link(get_ht, "RingHalfThickness", min_r, "B")
+    ge_minr = pos(ge_h.add_call_function_node("/Script/Engine.KismetMathLibrary:GreaterEqual_DoubleDouble"), 3220, 560)
+    link(dist_xy, "ReturnValue", ge_minr, "A")
+    link(min_r, "ReturnValue", ge_minr, "B")
 
-    in_ring = pos(ge_h.add_call_function_node("/Script/Engine.KismetMathLibrary:LessEqual_DoubleDouble"), 3160, 660)
-    link(abs_r, "ReturnValue", in_ring, "A")
-    link(band_w, "ReturnValue", in_ring, "B")
+    max_r = pos(ge_h.add_call_function_node("/Script/Engine.KismetMathLibrary:Add_DoubleDouble"), 3040, 680)
+    link(get_cr, "CurrentRadius", max_r, "A")
+    link(get_ht, "RingHalfThickness", max_r, "B")
+    le_maxr = pos(ge_h.add_call_function_node("/Script/Engine.KismetMathLibrary:LessEqual_DoubleDouble"), 3220, 680)
+    link(dist_xy, "ReturnValue", le_maxr, "A")
+    link(max_r, "ReturnValue", le_maxr, "B")
+
+    in_ring = pos(ge_h.add_call_function_node("/Script/Engine.KismetMathLibrary:BooleanAND"), 3400, 620)
+    link(ge_minr, "ReturnValue", in_ring, "A")
+    link(le_maxr, "ReturnValue", in_ring, "B")
 
     # Check 3 (Vertical Jump Clearance): TargetFootZ = TargetLoc.Z - TargetCapsuleHalfHeight
     # HeightAboveWave = TargetFootZ - WaveGroundZ
@@ -767,12 +811,12 @@ def build_shockwave_mgef(mi_ring, mi_glow, sklg_path):
     pos(entry_v, 0, 0)
 
     get_cr_v = pos(ge_v.add_get_member_variable_node(unreal.Name("CurrentRadius")), 0, 180)
-    # 3D ring: SM_Ring_02 radius = 32.6, rotated Pitch 90 -> X is height (~0.85 => 31cm), Y/Z are horizontal radius
+    # 3D ring: SM_Ring_02 outer radius = 32.58, rotated Pitch 90 -> X is height (0.95 => 34.4cm), Y/Z are horizontal radius
     div_3d = pos(ge_v.add_call_function_node("/Script/Engine.KismetMathLibrary:Divide_DoubleDouble"), 220, 140)
     link(get_cr_v, "CurrentRadius", div_3d, "A")
-    set_val(div_3d, "B", "32.6")
+    set_val(div_3d, "B", "32.58")
     mk_sc3d = pos(ge_v.add_call_function_node("/Script/Engine.KismetMathLibrary:MakeVector"), 400, 140)
-    set_val(mk_sc3d, "X", "0.85")
+    set_val(mk_sc3d, "X", "0.95")
     link(div_3d, "ReturnValue", mk_sc3d, "Y")
     link(div_3d, "ReturnValue", mk_sc3d, "Z")
     get_m3d = pos(ge_v.add_get_member_variable_node(unreal.Name("WaveRingMesh")), 400, 260)
@@ -816,7 +860,14 @@ def build_shockwave_mgef(mi_ring, mi_glow, sklg_path):
     brk_ctx_b = create_node_matching(ge, "BreakEffectContext", 180, 200)
     link(get_ctx_b, "MyContext", brk_ctx_b, "EffectContext")
 
-    cast_sklg = create_node_matching(ge, "CastToBP_SKLG_GroundShockwave", 360, 0)
+    ar = unreal.AssetRegistryHelpers.get_asset_registry()
+    ar.search_all_assets(True)
+    ar.scan_paths_synchronous([SKILL_DIR], True)
+    sklg_out_pin = find_pin(brk_ctx_b, "SkillLogic", unreal.EdGraphPinDirection.EGPD_OUTPUT)
+    try:
+        cast_sklg = create_node_matching(ge, "CastToBP_SKLG_GroundShockwave", 360, 0, context_pins=[sklg_out_pin])
+    except Exception:
+        cast_sklg = create_node_matching(ge, "CastToBP_SKLG_GroundShockwave", 360, 0)
     sklg_pin = find_cast_out_pin_name(cast_sklg)
     link(ev_begin, "then", cast_sklg, "execute")
     link(brk_ctx_b, "SkillLogic", cast_sklg, "Object")
@@ -835,12 +886,17 @@ def build_shockwave_mgef(mi_ring, mi_glow, sklg_path):
         prev_n, prev_pin = s_p, "then"
         px += 220
 
-    # Merge both Cast succeeded & Cast failed into InitAfterParams via Sequence / Set CurrentRadius
+    # Merge both Cast succeeded & Cast failed into InitAfterParams via Set PrevRadius -> Set CurrentRadius
     get_sr = pos(ge.add_get_member_variable_node(unreal.Name("StartRadius")), px, 200)
-    set_cr0 = pos(ge.add_set_member_variable_node(unreal.Name("CurrentRadius")), px, 0)
-    link(prev_n, prev_pin, set_cr0, "execute")
-    link(cast_sklg, "CastFailed", set_cr0, "execute")
+    set_pr0 = pos(ge.add_set_member_variable_node(unreal.Name("PrevRadius")), px, 0)
+    link(prev_n, prev_pin, set_pr0, "execute")
+    link(cast_sklg, "CastFailed", set_pr0, "execute")
+    link(get_sr, "StartRadius", set_pr0, "PrevRadius")
+
+    set_cr0 = pos(ge.add_set_member_variable_node(unreal.Name("CurrentRadius")), px + 200, 0)
+    link(set_pr0, "then", set_cr0, "execute")
     link(get_sr, "StartRadius", set_cr0, "CurrentRadius")
+    px += 200
 
     # Compute Boss ground Z if Instigator valid; fallback to ActorLocation.Z
     isv_ib = pos(ge.add_call_function_node("/Script/Engine.KismetSystemLibrary:IsValid"), px + 200, 260)
@@ -909,36 +965,41 @@ def build_shockwave_mgef(mi_ring, mi_glow, sklg_path):
     link(call_vis0, "then", call_hit0, "execute")
 
     # Tick:
+    #   PrevRadius = CurrentRadius
     #   CurrentRadius += ExpandSpeed * DeltaSeconds
-    #   if CurrentRadius >= MaxRadius -> DestroyActor
+    #   if PrevRadius >= MaxRadius -> DestroyActor
     #   else -> UpdateVisualScales -> CheckAndHitTargets
-    get_spd = pos(ge.add_get_member_variable_node(unreal.Name("ExpandSpeed")), 0, 820)
-    mul_dr = pos(ge.add_call_function_node("/Script/Engine.KismetMathLibrary:Multiply_DoubleDouble"), 200, 800)
+    get_cr_t = pos(ge.add_get_member_variable_node(unreal.Name("CurrentRadius")), 0, 820)
+    set_pr_t = pos(ge.add_set_member_variable_node(unreal.Name("PrevRadius")), 200, 680)
+    link(ev_tick, "then", set_pr_t, "execute")
+    link(get_cr_t, "CurrentRadius", set_pr_t, "PrevRadius")
+
+    get_spd = pos(ge.add_get_member_variable_node(unreal.Name("ExpandSpeed")), 200, 840)
+    mul_dr = pos(ge.add_call_function_node("/Script/Engine.KismetMathLibrary:Multiply_DoubleDouble"), 400, 820)
     link(get_spd, "ExpandSpeed", mul_dr, "A")
     link(ev_tick, "DeltaSeconds", mul_dr, "B")
-    get_cr_t = pos(ge.add_get_member_variable_node(unreal.Name("CurrentRadius")), 200, 920)
-    add_cr = pos(ge.add_call_function_node("/Script/Engine.KismetMathLibrary:Add_DoubleDouble"), 400, 820)
-    link(get_cr_t, "CurrentRadius", add_cr, "A")
+    add_cr = pos(ge.add_call_function_node("/Script/Engine.KismetMathLibrary:Add_DoubleDouble"), 580, 820)
+    link(set_pr_t, "Output_Get", add_cr, "A")
     link(mul_dr, "ReturnValue", add_cr, "B")
-    set_cr_t = pos(ge.add_set_member_variable_node(unreal.Name("CurrentRadius")), 600, 680)
-    link(ev_tick, "then", set_cr_t, "execute")
+    set_cr_t = pos(ge.add_set_member_variable_node(unreal.Name("CurrentRadius")), 760, 680)
+    link(set_pr_t, "then", set_cr_t, "execute")
     link(add_cr, "ReturnValue", set_cr_t, "CurrentRadius")
 
-    get_maxr = pos(ge.add_get_member_variable_node(unreal.Name("MaxRadius")), 620, 840)
-    ge_maxr = pos(ge.add_call_function_node("/Script/Engine.KismetMathLibrary:GreaterEqual_DoubleDouble"), 820, 820)
-    link(set_cr_t, "Output_Get", ge_maxr, "A")
+    get_maxr = pos(ge.add_get_member_variable_node(unreal.Name("MaxRadius")), 780, 840)
+    ge_maxr = pos(ge.add_call_function_node("/Script/Engine.KismetMathLibrary:GreaterEqual_DoubleDouble"), 980, 820)
+    link(set_pr_t, "Output_Get", ge_maxr, "A")
     link(get_maxr, "MaxRadius", ge_maxr, "B")
 
-    br_done = pos(ge.add_branch_node(), 1020, 680)
+    br_done = pos(ge.add_branch_node(), 1180, 680)
     link(set_cr_t, "then", br_done, "execute")
     link(ge_maxr, "ReturnValue", br_done, "Condition")
 
-    destroy_end = pos(ge.add_call_function_node("/Script/Engine.Actor:K2_DestroyActor"), 1260, 680)
+    destroy_end = pos(ge.add_call_function_node("/Script/Engine.Actor:K2_DestroyActor"), 1420, 680)
     link(br_done, "then", destroy_end, "execute")
 
-    call_vis_t = pos(ge.add_call_function_node(f"{path}.MGEF_GroundShockwave_C:UpdateVisualScales"), 1260, 820)
+    call_vis_t = pos(ge.add_call_function_node(f"{path}.MGEF_GroundShockwave_C:UpdateVisualScales"), 1420, 820)
     link(br_done, "else", call_vis_t, "execute")
-    call_hit_t = pos(ge.add_call_function_node(f"{path}.MGEF_GroundShockwave_C:CheckAndHitTargets"), 1540, 820)
+    call_hit_t = pos(ge.add_call_function_node(f"{path}.MGEF_GroundShockwave_C:CheckAndHitTargets"), 1700, 820)
     link(call_vis_t, "then", call_hit_t, "execute")
 
     # Configure defaults on CDO
@@ -954,8 +1015,8 @@ def build_shockwave_mgef(mi_ring, mi_glow, sklg_path):
     cdo.set_editor_property("StartRadius", 90.0)
     cdo.set_editor_property("MaxRadius", 1150.0)
     cdo.set_editor_property("ExpandSpeed", 760.0)
-    cdo.set_editor_property("RingHalfThickness", 60.0)
-    cdo.set_editor_property("MaxHitFootHeight", 45.0)
+    cdo.set_editor_property("RingHalfThickness", 15.0)
+    cdo.set_editor_property("MaxHitFootHeight", 32.0)
     cdo.set_editor_property("OverlapObjectTypes", [unreal.ObjectTypeQuery.OBJECT_TYPE_QUERY3])  # Pawn
 
     verify_and_save_bp(bp, path)
@@ -996,11 +1057,11 @@ def update_skill_table():
         "Spell": "0",
         "needLevel": "0",
         "needExp": "0",
-        "distanceTarget": "850",
-        "CD": "9000",
+        "distanceTarget": "950",
+        "CD": "9500",
         "MaxCharges": "1",
         "icon": "",
-        "desc": "重击地面并向外释放高速低空环形冲击波，无法向后闪避脱离，必须跳跃越过。",
+        "desc": "重击地面并向外释放高速低空环形冲击波，不可举盾格挡，必须跳跃越过。",
         "extraValues": "",
     }
     for k, v in vals.items():

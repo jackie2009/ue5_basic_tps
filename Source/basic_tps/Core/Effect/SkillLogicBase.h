@@ -174,6 +174,10 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damage", meta = (DisplayName = "计算装备元素伤害"))
 	bool bUseGearElements = true;
+
+	/** 是否不可被英雄持续举盾格挡（如贴地冲击波等需要跳跃躲避的技能） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damage", meta = (DisplayName = "不可举盾格挡"))
+	bool bUnblockable = false;
 	void Init(ACombatCharacter* InOwner, USkillComponent* InSkillComp,FEffectContext InInitEffectContext);
  
 

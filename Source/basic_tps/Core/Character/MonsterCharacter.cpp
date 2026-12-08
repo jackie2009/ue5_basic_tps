@@ -152,6 +152,10 @@ bool AMonsterCharacter::IsFacingLocked() const
 
 void AMonsterCharacter::InterruptAttack()
 {
+	if (bUninterruptibleAttack)
+	{
+		return;
+	}
 	CancelPendingAttack();
 	USkeletalMeshComponent* MeshComp = GetMesh();
 	UAnimInstance* AnimInst = MeshComp ? MeshComp->GetAnimInstance() : nullptr;
@@ -393,8 +397,9 @@ void AMonsterCharacter::PlayMonsterHurtFeedback(bool bHitReact)
 		UGameplayStatics::PlaySoundAtLocation(this, HitSound, GetActorLocation());
 	}
 
-	// 2. 出招霸体：只响音效
-	if (AttackMoves.IsValidIndex(ActiveMoveIndex) && bActiveMoveSuperArmor)
+	// 2. 出招霸体 / 攻击不可被打断：只响音效，不播受击动作打断当前出招
+	if ((AttackMoves.IsValidIndex(ActiveMoveIndex) && bActiveMoveSuperArmor)
+		|| (bUninterruptibleAttack && IsBusy()))
 	{
 		return;
 	}
@@ -711,7 +716,7 @@ void AMonsterCharacter::ClearAttackTarget()
 
 void AMonsterCharacter::ApplyParried(float Seconds)
 {
-	if (!IsAlive())
+	if (!IsAlive() || bUninterruptibleAttack)
 	{
 		return;
 	}
