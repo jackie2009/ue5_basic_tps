@@ -23,9 +23,9 @@
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
 #include "Kismet/GameplayStatics.h"
-#include "NiagaraFunctionLibrary.h"
 #include "Sound/SoundBase.h"
 #include "basic_tps/Core/Character/MonsterCharacter.h"
+#include "basic_tps/Core/Effect/SkillLogicBase.h"
 
 
 // Sets default values
@@ -494,7 +494,7 @@ bool AHeroCharacter::IsStaminaRegenBlocked() const
 	{
 		return true;
 	}
-	if (bIsDodging)
+	if (bIsDodging || bIsGuarding)
 	{
 		return true;
 	}
@@ -595,6 +595,11 @@ bool AHeroCharacter::IsDodgeMontage(const UAnimMontage* Montage) const
 
 void AHeroCharacter::HandleMontageStarted(UAnimMontage* Montage)
 {
+	if (bIsGuarding && Montage && Montage != ParryMontage && Montage != ParryImpactMontage)
+	{
+		StopGuard(false);
+	}
+
 	if (!IsDodgeMontage(Montage))
 	{
 		return;
@@ -892,6 +897,7 @@ void AHeroCharacter::OnNormalAttackAccumulateRage()
 void AHeroCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	TickGuard(DeltaTime);
 	TickPotion(DeltaTime);
 
 	// 监测运行时或编辑器 Details 面板直接修改 StaminaZoneCapacities 数组
@@ -1014,13 +1020,13 @@ void AHeroCharacter::HandleEquipmentChanged()
 	RefreshEquipmentAttributes();
 }
 
-// ---------------- 瞬间格挡 / 药水 ----------------
+// ---------------- 持续举盾 / 药水 ----------------
 
 void AHeroCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 
-	// 蓝图没配就按默认路径找（按键映射在 IMC_Default：右键 = IA_Parry，1 = IA_Potion）
+	// 蓝图没配就按默认路径找（按键映射在 IMC_Default：Ctrl = IA_Parry，C = IA_Potion）
 	if (!ParryInputAction)
 	{
 		ParryInputAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/Actions/IA_Parry.IA_Parry"));
@@ -1033,7 +1039,9 @@ void AHeroCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompo
 	{
 		if (ParryInputAction)
 		{
-			EIC->BindAction(ParryInputAction.Get(), ETriggerEvent::Started, this, &AHeroCharacter::HandleParryInput);
+			EIC->BindAction(ParryInputAction.Get(), ETriggerEvent::Started, this, &AHeroCharacter::HandleGuardPressed);
+			EIC->BindAction(ParryInputAction.Get(), ETriggerEvent::Completed, this, &AHeroCharacter::HandleGuardReleased);
+			EIC->BindAction(ParryInputAction.Get(), ETriggerEvent::Canceled, this, &AHeroCharacter::HandleGuardReleased);
 		}
 		if (PotionInputAction)
 		{
@@ -1042,48 +1050,143 @@ void AHeroCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompo
 	}
 }
 
-bool AHeroCharacter::TryParry()
+void AHeroCharacter::HandleGuardPressed()
 {
-	UWorld* World = GetWorld();
-	if (!World || !IsAlive() || bIsDodging || !CharacterDataComp)
+	bGuardInputHeld = true;
+	StartGuard();
+}
+
+void AHeroCharacter::HandleGuardReleased()
+{
+	bGuardInputHeld = false;
+	StopGuard(true);
+}
+
+bool AHeroCharacter::CanGuard() const
+{
+	const UWorld* World = GetWorld();
+	if (!World || !IsAlive() || bIsDodging || bDrinking || !CharacterDataComp)
 	{
 		return false;
 	}
-	const double Now = World->GetTimeSeconds();
-	// 出招的起手 / 判定段（LockSkill）不能用格挡取消，后摇可以
-	if (Now < NextParryTime || CharacterDataComp->ActionTags.HasTag(FCombatTags::State_LockSkill))
+	if (!USkillLogicBase::HasEquippedShield(this))
 	{
 		return false;
 	}
-	if (bDrinking && !bSipped)
+	if (CharacterDataComp->GetCurrentMP() <= 0 || World->GetTimeSeconds() < GuardBreakRecoveryTime)
 	{
-		bDrinking = false;
+		return false;
 	}
-	if (ParryMontage)
+	// 出招起手 / 判定段（LockSkill）不能用举盾取消，后摇可以
+	if (CharacterDataComp->ActionTags.HasTag(FCombatTags::State_LockSkill))
 	{
-		if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+		return false;
+	}
+	if (const UCharacterMovementComponent* Move = GetCharacterMovement())
+	{
+		if (Move->IsFalling())
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+bool AHeroCharacter::StartGuard()
+{
+	if (bIsGuarding)
+	{
+		return true;
+	}
+	if (!CanGuard())
+	{
+		return false;
+	}
+
+	bIsGuarding = true;
+	if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+	{
+		// 若正处于普攻/技能后摇（已离开 LockSkill），立刻淡出后摇动作以迅速举盾
+		if (UAnimMontage* Active = AnimInst->GetCurrentActiveMontage())
+		{
+			if (Active != ParryMontage && Active != ParryImpactMontage)
+			{
+				AnimInst->Montage_Stop(0.10f, Active);
+			}
+		}
+		if (ParryMontage)
 		{
 			AnimInst->Montage_Play(ParryMontage);
 		}
 	}
-	ParryStartTime = Now;
-	NextParryTime = Now + ParryCooldown;
 	return true;
 }
 
-bool AHeroCharacter::IsParryActive() const
+void AHeroCharacter::StopGuard(bool bPlayBlendOut)
 {
-	const UWorld* World = GetWorld();
-	return World && IsAlive() && World->GetTimeSeconds() - ParryStartTime <= ParryWindow;
+	if (!bIsGuarding)
+	{
+		return;
+	}
+	bIsGuarding = false;
+
+	if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+	{
+		const float BlendOut = bPlayBlendOut ? 0.14f : 0.06f;
+		if (ParryMontage && AnimInst->Montage_IsPlaying(ParryMontage))
+		{
+			AnimInst->Montage_Stop(BlendOut, ParryMontage);
+		}
+		if (ParryImpactMontage && AnimInst->Montage_IsPlaying(ParryImpactMontage))
+		{
+			AnimInst->Montage_Stop(BlendOut, ParryImpactMontage);
+		}
+	}
 }
 
-bool AHeroCharacter::TryParryHit(ACombatCharacter* Attacker)
+bool AHeroCharacter::IsGuarding() const
 {
-	if (!IsParryActive() || !IsValid(Attacker) || Attacker == this)
+	return bIsGuarding && IsAlive();
+}
+
+void AHeroCharacter::TickGuard(float DeltaTime)
+{
+	if (bIsGuarding)
 	{
-		return false;
+		if (!bGuardInputHeld)
+		{
+			StopGuard(true);
+			return;
+		}
+		if (!CanGuard())
+		{
+			StopGuard(false);
+			return;
+		}
+
+		// 震盾动作播完后，若仍按住 Ctrl 则无缝回到持续举盾循环段
+		if (ParryMontage)
+		{
+			if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+			{
+				const bool bPlayingGuard = AnimInst->Montage_IsPlaying(ParryMontage);
+				const bool bPlayingImpact = ParryImpactMontage && AnimInst->Montage_IsPlaying(ParryImpactMontage);
+				if (!bPlayingGuard && !bPlayingImpact)
+				{
+					AnimInst->Montage_Play(ParryMontage, 1.0f, EMontagePlayReturnType::MontageLength, GuardLoopStartTime);
+				}
+			}
+		}
 	}
-	if (Attacker->CharacterDataComp && Attacker->CharacterDataComp->bIsBoss)
+	else if (bGuardInputHeld && CanGuard())
+	{
+		StartGuard();
+	}
+}
+
+bool AHeroCharacter::TryGuardHit(ACombatCharacter* Attacker)
+{
+	if (!IsGuarding() || !IsValid(Attacker) || Attacker == this)
 	{
 		return false;
 	}
@@ -1093,30 +1196,42 @@ bool AHeroCharacter::TryParryHit(ACombatCharacter* Attacker)
 		return false;
 	}
 
-	const double Now = GetWorld()->GetTimeSeconds();
-	// 挡住了：很快可以再挡（应付两只怪先后出手）
-	NextParryTime = FMath::Min(NextParryTime, Now + 0.15);
-	if (ParryImpactMontage)
+	const bool bIsRanged = FVector::Dist2D(Attacker->GetActorLocation(), GetActorLocation()) > GuardMeleeRange;
+	const int32 StaminaCost = bIsRanged ? GuardRangedStaminaCost : GuardMeleeStaminaCost;
+	if (StaminaCost > 0)
 	{
-		if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
-		{
-			AnimInst->Montage_Play(ParryImpactMontage);
-		}
+		ConsumeStamina(StaminaCost, true);
 	}
+
 	const FVector FxLoc = GetActorLocation() + GetActorForwardVector() * 45.0f + FVector(0.0f, 0.0f, 30.0f);
 	if (ParrySound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, ParrySound, FxLoc);
 	}
-	if (ParryEffect)
+
+	if (CharacterDataComp && CharacterDataComp->GetCurrentMP() <= 0)
 	{
-		UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, ParryEffect, FxLoc, GetActorRotation());
-	}
-	if (AMonsterCharacter* Monster = Cast<AMonsterCharacter>(Attacker))
-	{
-		if (FVector::Dist2D(Monster->GetActorLocation(), GetActorLocation()) <= ParryStaggerRange)
+		// 体力耗尽触发破盾（本次仍挡住伤害，但强制收盾并短暂硬直）
+		StopGuard(false);
+		if (const UWorld* World = GetWorld())
 		{
-			Monster->ApplyParried(ParryStaggerSeconds);
+			GuardBreakRecoveryTime = World->GetTimeSeconds() + GuardBreakRecoverySeconds;
+		}
+		if (GuardBreakMontage)
+		{
+			if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+			{
+				AnimInst->Montage_Play(GuardBreakMontage);
+			}
+		}
+		return true;
+	}
+
+	if (ParryImpactMontage)
+	{
+		if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+		{
+			AnimInst->Montage_Play(ParryImpactMontage);
 		}
 	}
 	return true;
@@ -1137,10 +1252,21 @@ bool AHeroCharacter::TryDrinkPotion()
 		}
 	}
 	UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
-	// 出招、闪避等动作中不能喝（要先找空档）
-	if (!AnimInst || AnimInst->IsAnyMontagePlaying() || !DrinkMontage)
+	if (!AnimInst || !DrinkMontage)
 	{
 		return false;
+	}
+	if (bIsGuarding)
+	{
+		StopGuard(false);
+	}
+	// 出招、闪避等非举盾动作中不能喝（要先找空档）
+	if (const UAnimMontage* CurMontage = AnimInst->GetCurrentActiveMontage())
+	{
+		if (CurMontage != ParryMontage && CurMontage != ParryImpactMontage)
+		{
+			return false;
+		}
 	}
 	if (AnimInst->Montage_Play(DrinkMontage) <= 0.0f)
 	{
@@ -1200,6 +1326,10 @@ void AHeroCharacter::TickPotion(float DeltaTime)
 
 void AHeroCharacter::SelfOnHurt(float Damage, FVector HitLocation, bool bHitReact)
 {
+	if (bIsGuarding && bHitReact)
+	{
+		StopGuard(false);
+	}
 	// 喝药还没喝下就挨打：动作打断，不扣瓶
 	if (bDrinking && !bSipped && bHitReact && DrinkMontage)
 	{

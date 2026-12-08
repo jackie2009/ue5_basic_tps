@@ -251,10 +251,10 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
         Result.bIsMiss = true;
         return Result;
     }
-    // 英雄瞬间格挡：窗口内正面的直接攻击完全挡掉（Boss 挡不了），近身的攻击者被打断硬直
+    // 英雄持续举盾：正面挡住远程与直线攻击（免伤并扣少量体力，不做弹反硬直或反击增伤）
     if (AHeroCharacter* HeroVictim = Cast<AHeroCharacter>(Defencer))
     {
-        if (Attacker != Defencer && HeroVictim->TryParryHit(Attacker))
+        if (Attacker != Defencer && HeroVictim->TryGuardHit(Attacker))
         {
             Result.bIsMiss = true;
             return Result;

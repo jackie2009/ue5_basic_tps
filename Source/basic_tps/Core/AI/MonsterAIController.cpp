@@ -40,8 +40,9 @@ void AMonsterAIController::OnPossess(APawn* InPawn)
 		if (UCharacterMovementComponent* Move = M->GetCharacterMovement())
 		{
 			Move->MaxWalkSpeed = M->PatrolSpeed;
-			Move->MaxAcceleration = FMath::Max(Move->MaxAcceleration, 1600.0f);
-			Move->BrakingDecelerationWalking = FMath::Max(Move->BrakingDecelerationWalking, 1600.0f);
+			// 保持干脆起步但略低于原版 1600，避免僵硬慢放也不至于像拳击手乱窜
+			Move->MaxAcceleration = 1200.0f;
+			Move->BrakingDecelerationWalking = 1250.0f;
 			Move->AvoidanceConsiderationRadius = 260.0f;
 			Move->SetAvoidanceEnabled(true);
 		}
@@ -138,7 +139,7 @@ void AMonsterAIController::Tick(float DeltaSeconds)
 			const FVector Away = (M->GetActorLocation() - Target->GetActorLocation()).GetSafeNormal2D();
 			const FVector Side = FVector::CrossProduct(FVector::UpVector, Away) * (FMath::RandBool() ? 0.4f : -0.4f);
 			RecoverPoint = Target->GetActorLocation() + (Away + Side).GetSafeNormal2D() * FMath::FRandRange(M->HoldRangeMin, M->HoldRangeMax);
-			RecoverUntil = Now + FMath::FRandRange(0.8f, 1.4f);
+			RecoverUntil = Now + FMath::FRandRange(0.9f, 1.3f);
 		}
 		NextThinkTime = Now + FMath::FRandRange(0.15f, 0.45f);
 	}
@@ -266,7 +267,7 @@ void AMonsterAIController::WatchHeroAttack(AMonsterCharacter* M, AActor* Target,
 		{
 			HeroAttackTime = Now;
 			bHeroAttackHandled = false;
-			HeroReactDelay = FMath::FRandRange(0.04f, 0.16f);
+			HeroReactDelay = FMath::FRandRange(0.10f, 0.22f);
 		}
 	}
 	if (bHeroAttackHandled || Now < HeroAttackTime + HeroReactDelay)
@@ -289,7 +290,7 @@ void AMonsterAIController::WatchHeroAttack(AMonsterCharacter* M, AActor* Target,
 	{
 		return;
 	}
-	const EMonsterDodgeDir Dir = (Dist < 180.0f || FMath::FRand() < 0.5f)
+	const EMonsterDodgeDir Dir = (Dist < 200.0f || FMath::FRand() < 0.65f)
 		? EMonsterDodgeDir::Back
 		: (FMath::RandBool() ? EMonsterDodgeDir::Left : EMonsterDodgeDir::Right);
 	HaltMove();
@@ -335,9 +336,9 @@ void AMonsterAIController::ThinkMelee(AMonsterCharacter* M, AActor* Target, floa
 	{
 		return;
 	}
-	// 走到出手距离：远了跑，近了快步逼近
+	// 走到出手距离：远了跑，近了稳步逼近
 	const float Want = M->GetDesiredAttackRange(false);
-	SetSpeed(M, Dist > M->EngageRange ? M->RunSpeed : M->CombatWalkSpeed * 1.25f);
+	SetSpeed(M, Dist > M->EngageRange ? M->RunSpeed : M->CombatWalkSpeed * 1.15f);
 	const EPathFollowingRequestResult::Type R = MoveToActor(Target, FMath::Max(10.0f, Want - 80.0f), true, true, true, {}, true);
 	bMoving = R != EPathFollowingRequestResult::Failed;
 }
@@ -359,7 +360,7 @@ void AMonsterAIController::ThinkRanged(AMonsterCharacter* M, AActor* Target, flo
 		{
 			return;
 		}
-		if (M->CanDodge() && FMath::FRand() < 0.25f && M->StartDodge(EMonsterDodgeDir::Back, Target))
+		if (M->DodgeChance > 0.0f && M->CanDodge() && FMath::FRand() < 0.10f && M->StartDodge(EMonsterDodgeDir::Back, Target))
 		{
 			HaltMove();
 			return;
@@ -392,8 +393,8 @@ void AMonsterAIController::HoldAround(AMonsterCharacter* M, AActor* Target, floa
 	if (Now >= HoldReplanTime || HoldRadius <= 0.0f)
 	{
 		HoldRadius = FMath::FRandRange(RMin, RMax);
-		HoldReplanTime = Now + FMath::FRandRange(1.8f, 3.5f);
-		if (FMath::FRand() < 0.35f)
+		HoldReplanTime = Now + FMath::FRandRange(2.2f, 3.8f);
+		if (FMath::FRand() < 0.25f)
 		{
 			StrafeSign = -StrafeSign;
 		}
@@ -465,7 +466,7 @@ bool AMonsterAIController::TryAttack(AMonsterCharacter* M, AActor* Target, float
 	}
 	if (AttackAt < 0.0)
 	{
-		const float Scale = M->WantsCounter() ? 0.3f : 1.0f;
+		const float Scale = M->WantsCounter() ? 0.42f : 1.0f;
 		AttackAt = Now + FMath::FRandRange(M->AttackDelayMin, FMath::Max(M->AttackDelayMin, M->AttackDelayMax)) * Scale;
 	}
 	if (Now < AttackAt)

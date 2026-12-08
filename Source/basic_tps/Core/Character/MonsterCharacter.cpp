@@ -407,7 +407,8 @@ void AMonsterCharacter::PlayMonsterHurtFeedback(bool bHitReact)
 		if (HitReactTimes.Num() > PoiseHits)
 		{
 			HitReactTimes.Reset();
-			if (DodgeBackMontage && FMath::FRand() < 0.6f && StartDodge(EMonsterDodgeDir::Back, PlayerPawn, true))
+			// 只有本身允许闪避的怪才偶尔后撤一步；重型/持盾怪（DodgeChance==0）直接原地霸体反击，不再突兀后跳
+			if (DodgeChance > 0.0f && DodgeBackMontage && FMath::FRand() < 0.25f && StartDodge(EMonsterDodgeDir::Back, PlayerPawn, true))
 			{
 				CounterUntil = Now + 1.5;
 				bCounterSuperArmor = false;

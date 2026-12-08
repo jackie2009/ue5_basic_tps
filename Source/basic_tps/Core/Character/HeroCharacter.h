@@ -349,50 +349,63 @@ public:
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
 
-	// ---------------- 瞬间格挡（右键）：按一下举盾，窗口内正面近战全部挡掉，被挡的怪出招打断、硬直加长 ----------------
+	// ---------------- 持续举盾（按住 Ctrl）：需装备盾牌，挡住正面远程与直线攻击，纯减免伤害无额外格挡奖励 ----------------
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "格挡按键"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "举盾按键"))
 	TObjectPtr<UInputAction> ParryInputAction = nullptr;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "格挡动作"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "持续举盾动作（UpperBody）"))
 	TObjectPtr<UAnimMontage> ParryMontage = nullptr;
 
-	/** 挡住时的震手动作（空则不换动作） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "挡住时动作"))
+	/** 举盾挡住攻击时的上半身震盾动作（播完自动回到持续举盾姿态） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "挡住时震盾动作（UpperBody）"))
 	TObjectPtr<UAnimMontage> ParryImpactMontage = nullptr;
 
-	/** 按下后这段时间内的攻击都能挡（宽容一点） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "格挡判定窗口（秒）", ClampMin = "0.0"))
-	float ParryWindow = 0.35f;
+	/** 体力打空触发破盾时的短暂硬直动作 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "破盾硬直动作"))
+	TObjectPtr<UAnimMontage> GuardBreakMontage = nullptr;
 
-	/** 两次格挡之间至少隔这么久（没挡到东西时就是破绽）；挡住后可以很快再挡 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "格挡间隔（秒）", ClampMin = "0.0"))
-	float ParryCooldown = 0.6f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "举盾防护角度（度）", ClampMin = "0.0", ClampMax = "360.0"))
+	float ParryAngle = 150.0f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "格挡角度（度）", ClampMin = "0.0", ClampMax = "360.0"))
-	float ParryAngle = 160.0f;
+	/** 举盾移动时的移速倍率（由蓝图 Move 乘算） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "举盾移速倍率", ClampMin = "0.1", ClampMax = "1.0"))
+	float GuardMoveSpeedScale = 0.65f;
 
-	/** 被挡住的近身敌人出招打断，并硬直这么久（远程攻击只挡不震） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "被挡敌人硬直（秒）", ClampMin = "0.0"))
-	float ParryStaggerSeconds = 1.3f;
+	/** 震盾结束后无缝回到举盾循环段的起始时间（秒，跳过举盾抬手段） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "举盾循环段起始时间（秒）", ClampMin = "0.0"))
+	float GuardLoopStartTime = 0.14f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "震硬直距离", ClampMin = "0.0"))
-	float ParryStaggerRange = 400.0f;
+	/** 距离小于等于此值按近战/直线突进扣体力，大于此值按远程投射物扣体力 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "近战判定距离", ClampMin = "0.0"))
+	float GuardMeleeRange = 350.0f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "格挡音效"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "格挡近战消耗体力", ClampMin = "0"))
+	int32 GuardMeleeStaminaCost = 14;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "格挡远程消耗体力", ClampMin = "0"))
+	int32 GuardRangedStaminaCost = 6;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "破盾后不可举盾时长（秒）", ClampMin = "0.0"))
+	float GuardBreakRecoverySeconds = 1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "格挡音效"))
 	TObjectPtr<USoundBase> ParrySound = nullptr;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Parry", meta = (DisplayName = "格挡特效"))
-	TObjectPtr<UNiagaraSystem> ParryEffect = nullptr;
+	UFUNCTION(BlueprintCallable, Category = "Combat|Guard")
+	bool StartGuard();
 
-	UFUNCTION(BlueprintCallable, Category = "Combat|Parry")
-	bool TryParry();
+	UFUNCTION(BlueprintCallable, Category = "Combat|Guard")
+	void StopGuard(bool bPlayBlendOut = true);
 
-	UFUNCTION(BlueprintPure, Category = "Combat|Parry")
-	bool IsParryActive() const;
+	UFUNCTION(BlueprintPure, Category = "Combat|Guard")
+	bool IsGuarding() const;
 
-	/** 伤害流水线调用：这一下是否被格挡（Boss 的攻击挡不了） */
-	bool TryParryHit(ACombatCharacter* Attacker);
+	UFUNCTION(BlueprintPure, Category = "Combat|Guard")
+	float GetGuardMoveSpeedScale() const { return IsGuarding() ? GuardMoveSpeedScale : 1.0f; }
+
+	/** 伤害流水线调用：正面举盾挡住攻击（免伤并扣少量体力，不做弹反硬直或伤害加成） */
+	bool TryGuardHit(ACombatCharacter* Attacker);
 
 	// ---------------- 药水（1 键）：每次进关卡补满；喝的动作挨打会被打断（没喝到不扣瓶） ----------------
 
@@ -431,11 +444,15 @@ public:
 	virtual void SelfOnHurt(float Damage, FVector HitLocation, bool bHitReact = true) override;
 
 private:
-	void HandleParryInput() { TryParry(); }
+	void HandleGuardPressed();
+	void HandleGuardReleased();
 	void HandlePotionInput() { TryDrinkPotion(); }
+	bool CanGuard() const;
+	void TickGuard(float DeltaTime);
 	void TickPotion(float DeltaTime);
-	double ParryStartTime = -100.0;
-	double NextParryTime = 0.0;
+	bool bGuardInputHeld = false;
+	bool bIsGuarding = false;
+	double GuardBreakRecoveryTime = 0.0;
 	double PotionReadyTime = 0.0;
 	bool bDrinking = false;
 	bool bSipped = false;
