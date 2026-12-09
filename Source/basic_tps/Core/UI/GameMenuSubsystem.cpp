@@ -1,0 +1,244 @@
+#include "GameMenuSubsystem.h"
+
+#include "GameMenuTabBarWidget.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "Framework/Application/IInputProcessor.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/PlayerController.h"
+#include "UnrealClient.h"
+#include "basic_tps/Core/ItemSystem/UI/Subsystem/ItemSystemUISubsystem.h"
+#include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
+
+namespace GameMenuStyle
+{
+	constexpr int32 TabBarZOrder = 58;   // 在背包（50）、技能面板（55）之上，三选一（60）之下
+}
+
+/** Slate 输入预处理：Tab / Q / E 在游戏输入之前处理；Tick 里同步顶部页签 */
+class FGameMenuInputProcessor : public IInputProcessor
+{
+public:
+	explicit FGameMenuInputProcessor(UGameMenuSubsystem* InOwner) : Owner(InOwner) {}
+
+	virtual void Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor) override
+	{
+		if (UGameMenuSubsystem* S = Owner.Get())
+		{
+			S->SyncTabBar();
+		}
+	}
+
+	virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent) override
+	{
+		UGameMenuSubsystem* S = Owner.Get();
+		return S && S->HandleKeyDown(InKeyEvent.GetKey(), InKeyEvent.IsRepeat());
+	}
+
+private:
+	TWeakObjectPtr<UGameMenuSubsystem> Owner;
+};
+
+const FKey& UGameMenuSubsystem::MenuKey() { return EKeys::Tab; }
+const FKey& UGameMenuSubsystem::PrevPageKey() { return EKeys::Q; }
+const FKey& UGameMenuSubsystem::NextPageKey() { return EKeys::E; }
+
+FText UGameMenuSubsystem::GetPageTitle(EGameMenuPage Page)
+{
+	return StaticEnum<EGameMenuPage>()->GetDisplayNameTextByValue(static_cast<int64>(Page));
+}
+
+void UGameMenuSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	Collection.InitializeDependency<UItemSystemUISubsystem>();
+	Collection.InitializeDependency<USkillProgressionSubsystem>();
+	if (FSlateApplication::IsInitialized())
+	{
+		InputProcessor = MakeShared<FGameMenuInputProcessor>(this);
+		FSlateApplication::Get().RegisterInputPreProcessor(InputProcessor);
+	}
+}
+
+void UGameMenuSubsystem::Deinitialize()
+{
+	if (InputProcessor.IsValid() && FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().UnregisterInputPreProcessor(InputProcessor);
+	}
+	InputProcessor.Reset();
+	if (TabBar)
+	{
+		TabBar->RemoveFromParent();
+		TabBar = nullptr;
+	}
+	Super::Deinitialize();
+}
+
+APlayerController* UGameMenuSubsystem::GetPlayerController() const
+{
+	const ULocalPlayer* LP = GetLocalPlayer();
+	return (LP && LP->GetWorld()) ? LP->GetPlayerController(LP->GetWorld()) : nullptr;
+}
+
+UItemSystemUISubsystem* UGameMenuSubsystem::GetInventory() const
+{
+	const ULocalPlayer* LP = GetLocalPlayer();
+	return LP ? LP->GetSubsystem<UItemSystemUISubsystem>() : nullptr;
+}
+
+USkillProgressionSubsystem* UGameMenuSubsystem::GetSkills() const
+{
+	const ULocalPlayer* LP = GetLocalPlayer();
+	return LP ? LP->GetSubsystem<USkillProgressionSubsystem>() : nullptr;
+}
+
+bool UGameMenuSubsystem::IsGameViewportFocused() const
+{
+	const ULocalPlayer* LP = GetLocalPlayer();
+	return LP && LP->ViewportClient && LP->ViewportClient->Viewport && LP->ViewportClient->Viewport->HasFocus();
+}
+
+EGameMenuPage UGameMenuSubsystem::GetOpenPage() const
+{
+	if (const UItemSystemUISubsystem* Inv = GetInventory(); Inv && Inv->IsInventoryOpen())
+	{
+		return EGameMenuPage::Equipment;
+	}
+	if (const USkillProgressionSubsystem* Skills = GetSkills(); Skills && Skills->IsSkillScreenOpen())
+	{
+		return EGameMenuPage::Skills;
+	}
+	return EGameMenuPage::Count;
+}
+
+bool UGameMenuSubsystem::IsMenuOpen() const
+{
+	return GetOpenPage() != EGameMenuPage::Count;
+}
+
+void UGameMenuSubsystem::OpenPage(EGameMenuPage Page)
+{
+	if (!GetPlayerController())
+	{
+		return;
+	}
+	// 两个界面打开时都会先关掉对方，所以直接开目标页即可
+	switch (Page)
+	{
+	case EGameMenuPage::Equipment:
+		if (UItemSystemUISubsystem* Inv = GetInventory()) Inv->OpenInventory();
+		break;
+	case EGameMenuPage::Skills:
+		if (USkillProgressionSubsystem* Skills = GetSkills()) Skills->OpenSkillScreen();  // 有没选的点时会改开三选一
+		break;
+	default:
+		return;
+	}
+	LastPage = Page;
+}
+
+void UGameMenuSubsystem::CloseMenu()
+{
+	if (UItemSystemUISubsystem* Inv = GetInventory(); Inv && Inv->IsInventoryOpen()) Inv->CloseInventory();
+	if (USkillProgressionSubsystem* Skills = GetSkills(); Skills && Skills->IsSkillScreenOpen()) Skills->CloseSkillScreen();
+}
+
+void UGameMenuSubsystem::ToggleMenu()
+{
+	if (IsMenuOpen())
+	{
+		CloseMenu();
+		return;
+	}
+	const USkillProgressionSubsystem* Skills = GetSkills();
+	const bool bPendingPick = Skills && (Skills->HasPendingPick() || Skills->GetAvailableSkillPoints() > 0);
+	OpenPage(bPendingPick ? EGameMenuPage::Skills : LastPage);
+}
+
+void UGameMenuSubsystem::SwitchPage(int32 Step)
+{
+	const EGameMenuPage Current = GetOpenPage();
+	if (Current == EGameMenuPage::Count)
+	{
+		return;
+	}
+	const int32 Count = static_cast<int32>(EGameMenuPage::Count);
+	const int32 Next = (static_cast<int32>(Current) + Step + Count) % Count;
+	OpenPage(static_cast<EGameMenuPage>(Next));
+}
+
+bool UGameMenuSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
+{
+	if (bIsRepeat)
+	{
+		return false;
+	}
+	const USkillProgressionSubsystem* Skills = GetSkills();
+	if (Skills && Skills->IsPickScreenOpen())
+	{
+		return Key == MenuKey();  // 三选一必须选完，Tab 不关它
+	}
+	if (Key == MenuKey())
+	{
+		if (IsMenuOpen())
+		{
+			CloseMenu();
+			return true;
+		}
+		if (IsGameViewportFocused() && GetPlayerController())
+		{
+			ToggleMenu();
+			return true;
+		}
+		return false;
+	}
+	if (IsMenuOpen() && (Key == PrevPageKey() || Key == NextPageKey()))
+	{
+		SwitchPage(Key == PrevPageKey() ? -1 : 1);
+		return true;
+	}
+	return false;
+}
+
+void UGameMenuSubsystem::SyncTabBar()
+{
+	const USkillProgressionSubsystem* Skills = GetSkills();
+	const EGameMenuPage Page = GetOpenPage();
+	const bool bShow = Page != EGameMenuPage::Count && !(Skills && Skills->IsPickScreenOpen());
+	if (!bShow)
+	{
+		if (TabBar && TabBar->IsInViewport())
+		{
+			TabBar->RemoveFromParent();
+		}
+		return;
+	}
+
+	LastPage = Page;  // I / K 直接打开的页也记下来，下次 Tab 打开这一页
+	APlayerController* PC = GetPlayerController();
+	if (!PC)
+	{
+		return;
+	}
+	if (TabBar && TabBar->GetOwningPlayer() != PC)
+	{
+		TabBar->RemoveFromParent();  // 换关卡后玩家控制器换了，重建
+		TabBar = nullptr;
+	}
+	if (!TabBar)
+	{
+		TabBar = CreateWidget<UGameMenuTabBarWidget>(PC, UGameMenuTabBarWidget::StaticClass());
+		if (!TabBar)
+		{
+			return;
+		}
+		TabBar->Setup(this);
+	}
+	if (!TabBar->IsInViewport())
+	{
+		TabBar->AddToViewport(GameMenuStyle::TabBarZOrder);
+	}
+	TabBar->SetCurrentPage(Page);
+}

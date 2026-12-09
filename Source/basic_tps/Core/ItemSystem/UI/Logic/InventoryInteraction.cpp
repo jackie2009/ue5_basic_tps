@@ -145,6 +145,16 @@ void UInventoryInteraction::HandleEquipRightClick(EEquipSlot Slot)
 	}
 }
 
+FItemInstance UInventoryInteraction::TakeCarried()
+{
+	const FItemInstance Item = Carried;
+	if (IsCarrying())
+	{
+		ClearCarried();
+	}
+	return Item;
+}
+
 void UInventoryInteraction::CancelCarry()
 {
 	if (!IsCarrying()) return;

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "Data/ItemSystemTypes.h"
 #include "LootWorldSubsystem.generated.h"
 
 class AExpOrbActor;
@@ -43,6 +44,10 @@ public:
 
 	/** 玩家附近（拾取半径内）最近的已落地掉落物，按 F 会捡这件；每帧只算一次 */
 	ALootPickupActor* GetFocusedPickup();
+
+	/** 把一件道具丢到 Dropper 面前的地上（和怪物掉落一样的地面装备，按 F 能再捡起来）；成功返回 true */
+	UFUNCTION(BlueprintCallable, Category = "Loot")
+	bool DropItemOnGround(const FItemInstance& Item, AActor* Dropper);
 
 	/** GM 发放指定 BaseID 道具到玩家背包（TargetQuality < 0 时按物品默认 QualityMin 生成） */
 	UFUNCTION(BlueprintCallable, Category = "Loot|GM")

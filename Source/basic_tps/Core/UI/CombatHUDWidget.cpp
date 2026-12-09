@@ -25,6 +25,7 @@
 #include "basic_tps/Core/SkillSystem/SkillSystemSettings.h"
 #include "basic_tps/Core/TableData/SkillBaseVo.h"
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
+#include "basic_tps/Core/UI/GameMenuSubsystem.h"
 #include "basic_tps/Core/Targeting/CombatTargetingComponent.h"
 
 namespace CombatHUDRuntimeStyle
@@ -135,16 +136,13 @@ void UCombatHUDWidget::SyncHintKeyLabels()
 		HintJumpKeyText->SetText(JumpKeyText);
 	}
 
-	const USkillSystemSettings* SkillSettings = GetDefault<USkillSystemSettings>();
-	if (IsValid(HintSkillMenuKeyText) && SkillSettings)
+	// 菜单统一走 Tab（装备、技能都在里面，Q / E 切页）：技能那一行收起，装备那一行改成“Tab 菜单”
+	if (IsValid(HintSkillMenuRow))
 	{
-		HintSkillMenuKeyText->SetText(SkillSettings->ToggleKey.GetDisplayName(false));
+		HintSkillMenuRow->SetVisibility(ESlateVisibility::Collapsed);
 	}
-
-	const UItemSystemUISettings* ItemUISettings = GetDefault<UItemSystemUISettings>();
-	if (ItemUISettings)
 	{
-		const FText ToggleInvKey = ItemUISettings->ToggleKey.GetDisplayName(false);
+		const FText ToggleInvKey = UGameMenuSubsystem::MenuKey().GetDisplayName(false);
 		if (IsValid(HintInventoryKeyText))
 		{
 			HintInventoryKeyText->SetText(ToggleInvKey);
@@ -707,22 +705,18 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 
 	const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(InHero);
 	const int32 AvailableSkillPts = SkillSub ? SkillSub->GetAvailableSkillPoints() : 0;
-	if (IsValid(HintSkillMenuLabelText))
+	if (IsValid(HintInventoryLabelText))
 	{
 		if (AvailableSkillPts > 0)
 		{
-			HintSkillMenuLabelText->SetText(FText::FromString(FString::Printf(TEXT("技能 (+%d点)"), AvailableSkillPts)));
-			HintSkillMenuLabelText->SetColorAndOpacity(FSlateColor(FLinearColor(0.98f, 0.82f, 0.36f, 1.0f)));
+			HintInventoryLabelText->SetText(FText::FromString(FString::Printf(TEXT("菜单 (+%d技能点)"), AvailableSkillPts)));
+			HintInventoryLabelText->SetColorAndOpacity(FSlateColor(FLinearColor(0.98f, 0.82f, 0.36f, 1.0f)));
 		}
 		else
 		{
-			HintSkillMenuLabelText->SetText(FText::FromString(TEXT("技能")));
-			HintSkillMenuLabelText->SetColorAndOpacity(FSlateColor(FLinearColor(0.94f, 0.89f, 0.76f, 1.0f)));
+			HintInventoryLabelText->SetText(FText::FromString(TEXT("菜单")));
+			HintInventoryLabelText->SetColorAndOpacity(FSlateColor(FLinearColor(0.94f, 0.89f, 0.76f, 1.0f)));
 		}
-	}
-	if (IsValid(HintSkillMenuRow))
-	{
-		HintSkillMenuRow->SetRenderOpacity(1.0f);
 	}
 
 	// 5. 顶部敌人血条与名称

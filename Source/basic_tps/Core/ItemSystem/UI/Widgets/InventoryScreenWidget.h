@@ -61,6 +61,10 @@ protected:
 	void SetupFloatingTooltip();
 	void AddTooltipLine(const FString& Text, const FLinearColor& Color, int32 FontSize, float TopPadding);
 	void UpdateTooltipPosition(const FGeometry& MyGeometry);
+	/** 鼠标是否在装备栏 / 背包 / 属性面板上（在面板外点击才算丢地上） */
+	bool IsOverPanel(const FVector2D& ScreenPos) const;
+	/** 把手上的物品丢到英雄面前的地上 */
+	bool DropCarriedToGround();
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInventoryGridComponent> Bag;

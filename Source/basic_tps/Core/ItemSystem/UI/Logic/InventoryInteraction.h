@@ -46,6 +46,9 @@ public:
 	/** 关闭界面时把手上的物品放回原处（放不回就放进背包空位） */
 	void CancelCarry();
 
+	/** 拿走手上的物品（丢到地上用）：返回它，手上清空，不放回原处 */
+	FItemInstance TakeCarried();
+
 	EInventoryPlacement PreviewBagPlacement(int32 TargetAnchor, int32& OutOverlapAnchor) const;
 	bool CanCarriedEquipTo(EEquipSlot Slot) const;
 

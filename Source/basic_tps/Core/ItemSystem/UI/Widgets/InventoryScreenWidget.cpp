@@ -18,6 +18,7 @@
 #include "Widgets/EquipPanelWidget.h"
 #include "Widgets/InventoryGridWidget.h"
 #include "Widgets/ItemIconWidget.h"
+#include "basic_tps/Core/Loot/LootWorldSubsystem.h"
 
 namespace InventoryTooltipStyle
 {
@@ -28,7 +29,7 @@ namespace InventoryTooltipStyle
 	const FLinearColor Hint(0.62f, 0.60f, 0.55f, 1.f);
 	constexpr float CursorOffset = 20.f;
 	constexpr float ScreenEdge = 8.f;
-	const TCHAR* HintText = TEXT("左键：拿起 / 放下 / 交换    右键：快速穿戴 / 卸下    F：拾取地面掉落    I / Esc：关闭");
+	const TCHAR* HintText = TEXT("左键：拿起 / 放下 / 交换    拿着物品点界面外：丢到地上    右键：快速穿戴 / 卸下    F：拾取地面掉落    Tab / Esc：关闭");
 }
 
 void UInventoryScreenWidget::Setup(UInventoryGridComponent* InBag, UEquipmentComponent* InEquipment)
@@ -185,6 +186,11 @@ void UInventoryScreenWidget::NativeDestruct()
 	if (Interaction)
 	{
 		Interaction->CancelCarry();
+		// 背包满放不回去时，掉到地上，不会凭空消失
+		if (Interaction->IsCarrying())
+		{
+			DropCarriedToGround();
+		}
 	}
 	Super::NativeDestruct();
 }
@@ -262,8 +268,46 @@ void UInventoryScreenWidget::NativeTick(const FGeometry& MyGeometry, float InDel
 	}
 }
 
+bool UInventoryScreenWidget::IsOverPanel(const FVector2D& ScreenPos) const
+{
+	const UWidget* Panels[] = { EquipPanel, BagPanel, StatsPanel };
+	for (const UWidget* Panel : Panels)
+	{
+		if (Panel && Panel->IsVisible() && Panel->GetCachedGeometry().IsUnderLocation(ScreenPos))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool UInventoryScreenWidget::DropCarriedToGround()
+{
+	if (!Interaction || !Interaction->IsCarrying()) return false;
+	APawn* Pawn = GetOwningPlayerPawn();
+	ULootWorldSubsystem* LootWorld = ULootWorldSubsystem::Get(this);
+	if (!Pawn || !LootWorld) return false;
+	const FItemInstance Item = Interaction->TakeCarried();
+	if (!LootWorld->DropItemOnGround(Item, Pawn))
+	{
+		// 生成失败就放回背包，不能让东西凭空消失
+		if (Interaction->GetBag() && Interaction->GetBag()->AddItem(Item) < 0)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("ItemSystem: 丢地上失败且背包已满，物品 %d 丢失"), Item.BaseID);
+		}
+		return false;
+	}
+	return true;
+}
+
 FReply UInventoryScreenWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
+	// 拿着物品点在面板外：丢到地上
+	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton && Interaction && Interaction->IsCarrying()
+		&& !IsOverPanel(InMouseEvent.GetScreenSpacePosition()))
+	{
+		DropCarriedToGround();
+	}
 	// 吞掉面板外的点击，不让它传到游戏（攻击等）
 	return FReply::Handled();
 }

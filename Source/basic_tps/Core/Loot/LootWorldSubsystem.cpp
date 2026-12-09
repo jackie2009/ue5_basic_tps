@@ -91,10 +91,16 @@ bool ULootWorldSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 	const UWorld* World = GetWorld();
 	if (!World || !World->IsGameWorld()) return false;
 
-	// 当鼠标已显示（例如背包界面打开）时不抢占 F 键
-	if (const APlayerController* PC = UGameplayStatics::GetPlayerController(World, 0))
+	// 背包、技能等菜单开着时也能按 F 拾取（和 WASD 一样）；只有游戏暂停（三选一）或正在往输入框打字（控制台等）时不拾取
+	if (UGameplayStatics::IsGamePaused(World)) return false;
+	if (FSlateApplication::IsInitialized())
 	{
-		if (PC->bShowMouseCursor) return false;
+		const TSharedPtr<SWidget> Focused = FSlateApplication::Get().GetKeyboardFocusedWidget();
+		const FName FocusedType = Focused.IsValid() ? Focused->GetType() : NAME_None;
+		if (FocusedType == TEXT("SEditableText") || FocusedType == TEXT("SMultiLineEditableText"))
+		{
+			return false;
+		}
 	}
 	return TryPickupNearestForPlayer(PickupRadius);
 }
@@ -144,6 +150,34 @@ bool ULootWorldSubsystem::TryPickupNearestForPlayer(float MaxDistance)
 	ALootPickupActor* BestPickup = FindNearestPickupForPlayer(MaxDistance);
 	APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(GetWorld(), 0);
 	return (BestPickup && PlayerPawn) ? BestPickup->TryPickupBy(PlayerPawn) : false;
+}
+
+bool ULootWorldSubsystem::DropItemOnGround(const FItemInstance& Item, AActor* Dropper)
+{
+	UWorld* World = GetWorld();
+	if (!World || !Item.IsValid() || !IsValid(Dropper))
+	{
+		return false;
+	}
+	FLootDropResult Result;
+	Result.Item = Item;
+
+	// 从胸口高度抛到面前 1.1～1.5 米的地面，左右随机一点，连丢几件不会叠在一起
+	const FVector Center = Dropper->GetActorLocation() + FVector(0.f, 0.f, 40.f);
+	const FVector Fwd = Dropper->GetActorForwardVector().GetSafeNormal2D();
+	const float Angle = FMath::Atan2(Fwd.Y, Fwd.X) + FMath::FRandRange(-0.45f, 0.45f);
+	const FVector Target = ALootPickupActor::FindGroundPoint(World, Center, Angle, FMath::FRandRange(110.f, 150.f), Dropper, -120.0f);
+	const FVector Start = Center + Fwd * 40.f;
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ALootPickupActor* Pickup = World->SpawnActor<ALootPickupActor>(ALootPickupActor::ResolvePickupClass(), Start, FRotator::ZeroRotator, Params);
+	if (!Pickup)
+	{
+		return false;
+	}
+	Pickup->InitializeLoot(Result, Start, Target, 70.f);
+	return true;
 }
 
 void ULootWorldSubsystem::SpawnTestLootAtPlayer(FName ProfileId, int32 MonsterLevel, float MagicFind, int32 BaseGold)
