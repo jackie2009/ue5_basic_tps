@@ -29,8 +29,8 @@
 
 namespace CombatHUDRuntimeStyle
 {
-	constexpr float HintsSmallKeyW = 38.0f;
-	constexpr float HintsWideKeyW = 66.0f;
+	constexpr float HintsSmallKeyW = 42.0f;
+	constexpr float HintsWideKeyW = 74.0f;
 	constexpr float SkillSlotGap = 6.0f;
 	constexpr float RageFlamePadX = 3.0f;
 

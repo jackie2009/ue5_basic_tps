@@ -14,6 +14,7 @@
 #include "UnrealClient.h"
 #include "UObject/UObjectGlobals.h"
 #include "Widgets/InventoryScreenWidget.h"
+#include "basic_tps/Core/Character/CombatCharacter.h"
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 
 /** Slate 输入预处理：不依赖项目的 Enhanced Input 配置，也不用改角色蓝图 */
@@ -111,6 +112,10 @@ void UItemSystemUISubsystem::OpenInventory()
 {
 	APlayerController* PC = GetPlayerController();
 	if (!PC || IsInventoryOpen()) return;
+	if (const ACombatCharacter* CombatPawn = Cast<ACombatCharacter>(PC->GetPawn()))
+	{
+		if (!CombatPawn->IsAlive()) return;
+	}
 
 	if (ULocalPlayer* LP = GetLocalPlayer())
 	{

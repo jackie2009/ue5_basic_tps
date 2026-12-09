@@ -400,7 +400,7 @@ public:
 	/** 伤害流水线调用：正面举盾挡住攻击（免伤并扣少量体力，不做弹反硬直或伤害加成） */
 	bool TryGuardHit(ACombatCharacter* Attacker);
 
-	// ---------------- 药水（1 键）：每次进关卡补满；喝的动作挨打会被打断（没喝到不扣瓶） ----------------
+	// ---------------- 药水（C 键）：每次进关卡补满；喝的动作挨打会被打断（没喝到不扣瓶） ----------------
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Potion", meta = (DisplayName = "药水按键"))
 	TObjectPtr<UInputAction> PotionInputAction = nullptr;
