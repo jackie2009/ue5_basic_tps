@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """英雄持续举盾（按住 Ctrl）+ 药水（C 键）+ 重击右键 / 槽位4 R：输入动作、键位、蒙太奇、英雄蓝图默认值、技能槽键位文案。可重复执行。
 结果 Saved/ParryPotionSetup.txt"""
-import os, traceback
+import math, os, struct, traceback, wave
 import unreal
 
 OUT = os.path.join(unreal.Paths.project_saved_dir(), "ParryPotionSetup.txt")
@@ -14,6 +14,8 @@ AT = unreal.AssetToolsHelpers.get_asset_tools()
 AL = unreal.AnimationLibrary
 ACT_DIR = "/Game/Input/Actions"
 MONT_DIR = "/Game/Combat/Hero"
+POTION_DIR = "/Game/Combat/Hero/Potion"
+WAV_TMP_DIR = os.path.join(unreal.Paths.project_saved_dir(), "TempAudio", "Potion")
 SSH = "/Game/EssentialSwordShieldAnimationPack/Animation/Sequence/SSH/"
 
 
@@ -166,6 +168,111 @@ def _tag(n):
     return t
 
 
+def _write_wav(path, samples, sr=44100):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    peak = max((abs(x) for x in samples), default=1.0)
+    scale = 0.88 / peak if peak > 0.88 else 1.0
+    packed = bytearray()
+    for s in samples:
+        v = max(-1.0, min(1.0, s * scale))
+        packed.extend(struct.pack("<h", int(v * 32767.0)))
+    with wave.open(path, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(bytes(packed))
+
+
+def build_potion_sfx_and_vfx():
+    if not EAL.does_directory_exist(POTION_DIR):
+        EAL.make_directory(POTION_DIR)
+    sr = 44100
+
+    # 1. SFX_Potion_Drink：拔塞轻响 + 两口温润饮水咕噜声（0.58s）
+    dur_d = 0.58
+    drink_samples = []
+    for i in range(int(sr * dur_d)):
+        t = i / sr
+        v = 0.0
+        # 拔塞轻脆谐振（0.00 ~ 0.07s）
+        if t < 0.08:
+            f_pop = 230.0 + 480.0 * (1.0 - math.exp(-t * 55.0))
+            env_pop = (1.0 - math.exp(-t / 0.002)) * math.exp(-t * 48.0)
+            v += 0.42 * math.sin(2.0 * math.pi * f_pop * t) * env_pop
+        # 两口吞咽液体气泡共振（0.14s、0.34s）
+        for onset, f0, f1, amp in ((0.13, 185.0, 390.0, 0.55), (0.33, 210.0, 445.0, 0.48)):
+            dt = t - onset
+            if 0.0 < dt < 0.22:
+                env = math.sin(math.pi * min(1.0, dt / 0.17)) ** 1.3 * math.exp(-dt * 7.5)
+                sweep = f0 + (f1 - f0) * (1.0 - math.exp(-dt * 22.0))
+                wobble = 1.0 + 0.06 * math.sin(2.0 * math.pi * 26.0 * dt)
+                v += amp * (
+                    0.72 * math.sin(2.0 * math.pi * sweep * wobble * dt)
+                    + 0.28 * math.sin(2.0 * math.pi * sweep * 1.98 * dt)
+                ) * env
+        fade = 1.0 if t < dur_d - 0.04 else max(0.0, (dur_d - t) / 0.04)
+        drink_samples.append(v * fade)
+    wav_drink = os.path.join(WAV_TMP_DIR, "SFX_Potion_Drink.wav")
+    _write_wav(wav_drink, drink_samples, sr)
+
+    # 2. SFX_Potion_Heal：温润低频生命脉动 + 清透翠绿上升和弦（1.25s）
+    dur_h = 1.25
+    heal_samples = []
+    chord = [
+        (0.000, 293.66, 0.24, 3.0),   # D4 温暖底音
+        (0.000, 587.33, 0.30, 3.6),   # D5
+        (0.045, 739.99, 0.26, 4.0),   # F#5
+        (0.095, 880.00, 0.24, 4.4),   # A5
+        (0.155, 1174.66, 0.22, 4.8),  # D6
+        (0.220, 1479.98, 0.14, 5.8),  # F#6 柔和辉光泛音
+        (0.290, 1760.00, 0.09, 6.8),  # A6 空气星尘尾韵
+    ]
+    for i in range(int(sr * dur_h)):
+        t = i / sr
+        # 低频心脏/生命充盈柔波
+        pad_env = (1.0 - math.exp(-t / 0.04)) * math.exp(-t * 2.4)
+        v = 0.22 * math.sin(2.0 * math.pi * 146.83 * t) * pad_env
+        for onset, freq, amp, decay in chord:
+            dt = t - onset
+            if dt > 0.0:
+                env = (1.0 - math.exp(-dt / 0.008)) * math.exp(-dt * decay)
+                vibr = 1.0 + 0.004 * math.sin(2.0 * math.pi * 5.2 * dt)
+                v += amp * (
+                    0.80 * math.sin(2.0 * math.pi * freq * vibr * dt)
+                    + 0.20 * math.sin(2.0 * math.pi * freq * 2.0 * dt) * math.exp(-dt * 4.0)
+                ) * env
+        fade = 1.0 if t < dur_h - 0.10 else max(0.0, (dur_h - t) / 0.10)
+        heal_samples.append(v * fade)
+    wav_heal = os.path.join(WAV_TMP_DIR, "SFX_Potion_Heal.wav")
+    _write_wav(wav_heal, heal_samples, sr)
+
+    tasks = []
+    for wp in (wav_drink, wav_heal):
+        task = unreal.AssetImportTask()
+        task.filename = wp
+        task.destination_path = POTION_DIR
+        task.destination_name = os.path.splitext(os.path.basename(wp))[0]
+        task.replace_existing = True
+        task.automated = True
+        task.save = True
+        tasks.append(task)
+    AT.import_asset_tasks(tasks)
+    sfx_drink = unreal.load_asset(f"{POTION_DIR}/SFX_Potion_Drink")
+    sfx_heal = unreal.load_asset(f"{POTION_DIR}/SFX_Potion_Heal")
+    for a in (sfx_drink, sfx_heal):
+        if a:
+            EAL.save_loaded_asset(a, False)
+    w(f"药水音效: drink={bool(sfx_drink)}, heal={bool(sfx_heal)}")
+
+    # 3. 专用治疗特效 NS_Hero_PotionHeal（复刻 Unity Eff_Redemption01：上升治疗加号 + 脚下扩张光环/辉光 + 双螺旋金丝带与翠绿光球）
+    vfx_path = f"{POTION_DIR}/NS_Hero_PotionHeal"
+    ns_heal = unreal.load_asset(vfx_path) if EAL.does_asset_exist(vfx_path) else None
+    if ns_heal:
+        EAL.save_loaded_asset(ns_heal, False)
+    w(f"药水特效: {ns_heal.get_path_name() if ns_heal else None}")
+    return sfx_drink, sfx_heal, ns_heal
+
+
 try:
     # 1. 输入动作 + 键位
     ia_parry = input_action("IA_Parry")
@@ -190,12 +297,33 @@ try:
     for m in imc.get_editor_property("default_key_mappings").get_editor_property("mappings"):
         w("  键位", m.action.get_name() if m.action else None, "<-", m.key.get_editor_property("key_name"))
 
-    # 2. 蒙太奇（持续举盾本身由 ABP_Equip_Base_Template 全身状态机驱动，此处只需震盾与破盾蒙太奇）
+    # 2. 蒙太奇与药水反馈特效/音效（持续举盾本身由 ABP_Equip_Base_Template 全身状态机驱动）
     am_impact = build_guard_impact_montage()
     am_break = build_guard_break_montage()
     am_drink = montage("AM_Hero_Potion", SSH + "Potion/SSH_Potion_01_Seq", 1.6, lock_move=True)
     drink_real = am_drink.get_play_length()
     sip = round(drink_real * 0.55, 2)
+    sfx_drink, sfx_heal, ns_heal = build_potion_sfx_and_vfx()
+
+    # 药水音效与特效全部挂在喝药蒙太奇 AnimNotify 轨道上，英雄 C++ 不持有任何视觉/音频参数
+    am_drink.modify()
+    AL.add_animation_notify_track(am_drink, "Audio", unreal.LinearColor(0.2, 0.9, 0.4, 1.0))
+    AL.add_animation_notify_track(am_drink, "VFX", unreal.LinearColor(1.0, 0.85, 0.2, 1.0))
+    if sfx_drink:
+        n_d = AL.add_animation_notify_event(am_drink, "Audio", 0.05, unreal.AnimNotify_PlaySound)
+        n_d.set_editor_property("sound", sfx_drink)
+        n_d.set_editor_property("follow", True)
+    if sfx_heal:
+        n_h = AL.add_animation_notify_event(am_drink, "Audio", sip, unreal.AnimNotify_PlaySound)
+        n_h.set_editor_property("sound", sfx_heal)
+        n_h.set_editor_property("follow", True)
+    if ns_heal:
+        n_v = AL.add_animation_notify_event(am_drink, "VFX", sip, unreal.AnimNotify_PlayNiagaraEffect)
+        n_v.set_editor_property("template", ns_heal)
+        n_v.set_editor_property("attached", True)
+        n_v.set_editor_property("location_offset", unreal.Vector(0.0, 0.0, 0.0))
+        n_v.set_editor_property("scale", unreal.Vector(1.0, 1.0, 1.0))
+    EAL.save_loaded_asset(am_drink, False)
 
     # 3. 英雄蓝图默认值
     props = dict(parry_input_action=ia_parry, potion_input_action=ia_potion,
