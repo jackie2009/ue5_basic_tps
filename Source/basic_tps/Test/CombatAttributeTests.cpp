@@ -230,7 +230,21 @@ bool FCombatDamageFormulaByType::RunTest(const FString& Parameters)
 	FCombatResult Blocked = Hit(Enemy, Hero, Physical, { 100, 0 });
 	TestTrue(TEXT("Hero blocks with 100% block chance"), Blocked.bIsBlock);
 	TestEqual(TEXT("Block reduces damage to 25%"), Blocked.Calc.DamageBeforeCommit, 10);
+	// 破甲 60%：格挡减伤只按 40% 生效 → 减 75% × 40% = 30%，40 × 0.7 = 28
+	SetAttr(Enemy, AttributeEnum::ArmorPenetration, 60);
+	TestEqual(TEXT("Armor penetration weakens block"), Hit(Enemy, Hero, Physical, { 100, 0 }).Calc.DamageBeforeCommit, 28);
+	SetAttr(Enemy, AttributeEnum::ArmorPenetration, 0);
 	SetAttr(Hero, AttributeEnum::Block, 0);
+
+	// 破甲 60%：护甲 20 只算 8，50 ×（1 − 8 /（8 + 11））= 28.9 → 29（不破甲是 18）
+	SetAttr(Enemy, AttributeEnum::Defence, 20);
+	SetAttr(Hero, AttributeEnum::ArmorPenetration, 60);
+	TestEqual(TEXT("Armor penetration reduces effective armor"), Hit(Hero, Enemy, Physical, { 100, 0 }).Calc.DamageBeforeCommit, 29);
+	SetAttr(Hero, AttributeEnum::ArmorPenetration, 35);
+	// 护甲 20 × 0.65 = 13，50 ×（1 − 13/24）= 22.9 → 23
+	TestEqual(TEXT("Axe armor penetration 35%"), Hit(Hero, Enemy, Physical, { 100, 0 }).Calc.DamageBeforeCommit, 23);
+	SetAttr(Hero, AttributeEnum::ArmorPenetration, 0);
+	SetAttr(Enemy, AttributeEnum::Defence, 0);
 
 	// 10. 中毒的输出降低由中毒 Buff 蓝图处理，C++ 公式里不再有中毒倍率
 

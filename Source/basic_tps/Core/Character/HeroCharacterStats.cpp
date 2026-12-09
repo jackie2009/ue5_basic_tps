@@ -115,6 +115,7 @@ void AHeroCharacter::GetCharacterStatSections(TArray<FCharacterStatSection>& Out
 		S.Lines.Emplace(TEXT("武器"), WMax > 0 ? FString::Printf(TEXT("%d-%d（%s）"), WMin, WMax, PhysTypeName(D->WeaponPhysType)) : FString(TEXT("未装备")),
 			WMax > 0 ? EmNormal : EmZero);
 		AddPct(S.Lines, TEXT("暴击率"), Attr(AttributeEnum::Critical));
+		AddPct(S.Lines, TEXT("破甲"), FMath::Clamp(Attr(AttributeEnum::ArmorPenetration), 0, 100));
 		S.Lines.Emplace(TEXT("暴击伤害"), FString::Printf(TEXT("%d%%"), 150 + Attr(AttributeEnum::CriticalDamage)));
 
 		const float ElementScale = FMath::Max(0.0f, 1.0f + Attr(AttributeEnum::ElementHarm) / 100.0f);

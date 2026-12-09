@@ -85,6 +85,7 @@ enum class EItemAffixAttr : uint8
 	RageMax = 41 UMETA(DisplayName = "怒气上限"),
 	MagicFind = 42 UMETA(DisplayName = "魔法物品找寻%"),
 	PoisonOnHit = 43 UMETA(DisplayName = "命中施毒几率%"),
+	ArmorPenetration = 44 UMETA(DisplayName = "破甲%"),
 	MAX UMETA(Hidden)
 };
 

@@ -601,49 +601,83 @@ FString UItemDatabaseSubsystem::FormatAffixText(int32 AffixID, int32 Value) cons
 		}
 		return FString::Printf(TEXT("+%d %s"), Value, *Affix->Name);
 	}
-	return FString::Printf(TEXT("+%d 属性(%d)"), Value, AffixID % 1000);
+	// 没有词缀行的底材固定属性（如破甲）：用属性枚举的显示名，名字以 % 结尾的按百分比显示
+	const int32 AttrID = AffixID % 1000;
+	const UEnum* AttrEnum = StaticEnum<EItemAffixAttr>();
+	if (AttrEnum && AttrEnum->IsValidEnumValue(AttrID))
+	{
+		FString Name = AttrEnum->GetDisplayNameTextByValue(AttrID).ToString();
+		if (Name.RemoveFromEnd(TEXT("%")))
+		{
+			return FString::Printf(TEXT("+%d%% %s"), Value, *Name);
+		}
+		return FString::Printf(TEXT("+%d %s"), Value, *Name);
+	}
+	return FString::Printf(TEXT("+%d 属性(%d)"), Value, AttrID);
 }
 
-FString UItemDatabaseSubsystem::FormatItemTooltip(const FItemInstance& Item) const
+bool UItemDatabaseSubsystem::BuildItemTooltip(const FItemInstance& Item, FItemTooltipData& Out) const
 {
+	Out = FItemTooltipData();
 	const FItemBaseRow* Row = Find(Item.BaseID);
-	if (!Row) return FString();
+	if (!Row) return false;
+
+	Out.Name = GetItemDisplayName(Item);
+	Out.NameColor = GetQualityColor(Item.Quality);
 
 	const FText SlotName = Row->EquipType == static_cast<int32>(EEquipSlot::Finger1)
 		? FText::FromString(TEXT("戒指"))
 		: StaticEnum<EEquipSlot>()->GetDisplayNameTextByValue(Row->EquipType);
-
-	FString Info = FString::Printf(TEXT("[%s] %s    Lv.%d    %s"),
-		*GetQualityDisplayName(Item.Quality), *GetItemDisplayName(Item), Row->Level, *SlotName.ToString());
-
-	if (Row->Ac > 0) Info += FString::Printf(TEXT("    防御 %d"), Row->Ac);
-	if (Row->Dc2 > 0) Info += FString::Printf(TEXT("    攻击 %d-%d"), Row->Dc, Row->Dc2);
+	TArray<FString> Sub;
+	if (Item.Quality > 0) Sub.Add(GetQualityDisplayName(Item.Quality));
+	if (!SlotName.IsEmpty()) Sub.Add(SlotName.ToString());
 	if (Row->IsWeapon() && Row->PhysType > 0)
 	{
-		Info += Row->PhysType == static_cast<int32>(EWeaponPhysType::Blunt) ? TEXT("    钝器") : TEXT("    锐器");
+		Sub.Add(Row->PhysType == static_cast<int32>(EWeaponPhysType::Blunt) ? TEXT("钝器") : TEXT("锐器"));
 	}
-	if (Row->Block > 0) Info += FString::Printf(TEXT("    格挡 %d"), Row->Block);
-	Info += FString::Printf(TEXT("    占格 %dx%d"), Row->GetCellSize().X, Row->GetCellSize().Y);
+	if (Row->Level > 0) Sub.Add(FString::Printf(TEXT("等级 %d"), Row->Level));
+	Out.Subtitle = FString::Join(Sub, TEXT(" · "));
 
-	if (Item.DynamicAttributes.Num() > 0)
+	if (Row->Dc2 > 0) Out.BaseLines.Add(FString::Printf(TEXT("攻击 %d-%d"), Row->Dc, Row->Dc2));
+	if (Row->Ac > 0) Out.BaseLines.Add(FString::Printf(TEXT("防御 %d"), Row->Ac));
+	if (Row->Block > 0) Out.BaseLines.Add(FString::Printf(TEXT("格挡 %d"), Row->Block));
+
+	// 底材自带的固定属性（ExtraAttributes）算底材属性；同一属性随机词缀多出来的部分才算词缀
+	TMap<int32, int32> Fixed;
+	for (const FIntPoint& Extra : Row->ExtraAttributes)
 	{
-		TArray<int32> Keys;
-		Item.DynamicAttributes.GetKeys(Keys);
-		Keys.Sort();
-
-		TArray<FString> AffixParts;
-		AffixParts.Reserve(Keys.Num());
-		for (int32 Key : Keys)
+		Fixed.FindOrAdd(Row->EquipType * 1000 + Extra.X) += Extra.Y;
+	}
+	TArray<int32> Keys;
+	Item.DynamicAttributes.GetKeys(Keys);
+	Keys.Sort();
+	for (int32 Key : Keys)
+	{
+		const int32 Total = Item.DynamicAttributes[Key];
+		const int32 Base = Fixed.FindRef(Key);
+		if (Base != 0)
 		{
-			AffixParts.Add(FormatAffixText(Key, Item.DynamicAttributes[Key]));
+			Out.BaseLines.Add(FormatAffixText(Key, Base));
 		}
-		Info += TEXT("\n词缀: ") + FString::Join(AffixParts, TEXT("  |  "));
+		if (Total - Base != 0)
+		{
+			Out.AffixLines.Add(FormatAffixText(Key, Total - Base));
+		}
 	}
 
-	if (!Row->Desc.IsEmpty())
-	{
-		Info += TEXT("\n") + Row->Desc;
-	}
+	Out.Desc = Row->Desc;
+	return true;
+}
 
-	return Info;
+FString UItemDatabaseSubsystem::FormatItemTooltip(const FItemInstance& Item) const
+{
+	FItemTooltipData Data;
+	if (!BuildItemTooltip(Item, Data)) return FString();
+	TArray<FString> Lines;
+	Lines.Add(Data.Name);
+	if (!Data.Subtitle.IsEmpty()) Lines.Add(Data.Subtitle);
+	Lines.Append(Data.BaseLines);
+	Lines.Append(Data.AffixLines);
+	if (!Data.Desc.IsEmpty()) Lines.Add(Data.Desc);
+	return FString::Join(Lines, TEXT("\n"));
 }

@@ -7,6 +7,17 @@
 
 class UTexture2D;
 
+/** 物品悬停提示的分行内容（只在 C++ 用） */
+struct FItemTooltipData
+{
+	FString Name;
+	FLinearColor NameColor = FLinearColor::White;
+	FString Subtitle;            // 品质 · 部位 · 钝器/锐器 · 等级
+	TArray<FString> BaseLines;   // 底材属性：攻击、防御、格挡，以及底材自带的固定属性（如暴击、破甲）
+	TArray<FString> AffixLines;  // 随机词缀
+	FString Desc;
+};
+
 /**
  * 道具与随机词缀配置库：
  * 读取插件 Content/Data/ItemBase.csv 与 Content/Data/RandomAffixes.json。
@@ -86,7 +97,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ItemSystem|Display")
 	FString FormatAffixText(int32 AffixID, int32 Value) const;
 
-	/** 格式化完整悬停详情文本（品质、名称、等级、基础属性、随机词缀） */
+	/** 悬停提示的分行内容（背包 / 装备栏跟随鼠标的提示框用） */
+	bool BuildItemTooltip(const FItemInstance& Item, FItemTooltipData& Out) const;
+
+	/** 格式化完整悬停详情文本（多行；内容同 BuildItemTooltip） */
 	UFUNCTION(BlueprintPure, Category = "ItemSystem|Display")
 	FString FormatItemTooltip(const FItemInstance& Item) const;
 
