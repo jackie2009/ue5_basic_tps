@@ -218,7 +218,16 @@ void AMonsterCharacter::UpdateFacingAndPendingAttack(float DeltaTime)
 	FVector Dir = FVector::ZeroVector;
 	if (bCanTurn && Rate > 0.0f)
 	{
-		if (Target)
+		if (Target && bFaceMovement && !bTracking && !bPendingAttack && GetVelocity().SizeSquared2D() > 900.0f)
+		{
+			// 换位 / 绕圈走得较远：身体往移动方向偏（最多“绕位转身最大角度”），用向前走 / 斜前走的动作，
+			// 不再正对目标横着小碎步；偏角有上限，停下出手前转回来也快
+			const float TYaw = (Target->GetActorLocation() - GetActorLocation()).Rotation().Yaw;
+			const float VYaw = GetVelocity().Rotation().Yaw;
+			const float Off = FMath::Clamp(FMath::FindDeltaAngleDegrees(TYaw, VYaw), -FaceMoveMaxAngle, FaceMoveMaxAngle);
+			Dir = FRotator(0.0f, TYaw + Off, 0.0f).Vector();
+		}
+		else if (Target)
 		{
 			Dir = Target->GetActorLocation() - GetActorLocation();
 		}

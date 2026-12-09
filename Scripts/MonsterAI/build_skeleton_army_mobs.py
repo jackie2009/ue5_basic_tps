@@ -367,6 +367,8 @@ def move(skill, mn, mx, w_=1.0, cd=0.0, lunge=0.0, ls=0.15, le=0.45, track=0.25,
     return m
 
 
+# 骷髅不做跳跃式闪避 / 后跳（2026-12-08 用户：不要拳击手式蹦跳后撤）：dodge_chance 全部 0，
+# 打完一轮改为绕着目标换位（back_off_chance = 出招后换位几率），倒着走限速 backward_walk_speed
 def foot_common(extra):
     d = dict(
         hit_montage=mont("AM_Foot_HitFront"), hit_montage_back=mont("AM_Foot_HitBack"), hit_montage_play_rate=1.30,
@@ -407,10 +409,10 @@ def mob_configs():
             props=foot_common(dict(common_ai,
                 attack_moves=blade_moves, turn_rate_deg_per_sec=185.0, turn_acceleration=720.0, attack_facing_tolerance=25.0,
                 attack_delay_min=0.10, attack_delay_max=0.28,
-                patrol_speed=100.0, combat_walk_speed=175.0, strafe_speed=135.0, run_speed=365.0, engage_range=580.0,
-                hold_range_min=280.0, hold_range_max=420.0, attack_rounds_min=1, attack_rounds_max=2, back_off_chance=0.30,
-                dodge_chance=0.10, dodge_cooldown=6.5, counter_after_dodge_chance=0.40, poise_hits=3,
-                taunt_montages=[mont("AM_Foot_Anger")], taunt_chance=0.12)),
+                patrol_speed=100.0, combat_walk_speed=175.0, strafe_speed=110.0, backward_walk_speed=80.0, run_speed=365.0, engage_range=580.0,
+                hold_range_min=280.0, hold_range_max=420.0, attack_rounds_min=1, attack_rounds_max=2, back_off_chance=0.55,
+                dodge_chance=0.0, dodge_cooldown=6.5, counter_after_dodge_chance=0.40, poise_hits=3,
+                taunt_montages=[], taunt_chance=0.0)),  # 吼叫动作不当挑衅用，免得看着像又在叫人
         ),
         "BP_SkelGuard": dict(
             id=1112, mesh="/Game/SkeletonArmy/Characters/Footman/SK_SkeletonFootman", abp="Foot",
@@ -418,8 +420,8 @@ def mob_configs():
             props=foot_common(dict(common_ai,
                 attack_moves=guard_moves, turn_rate_deg_per_sec=105.0, turn_acceleration=360.0, attack_facing_tolerance=20.0,
                 attack_delay_min=0.18, attack_delay_max=0.42,
-                patrol_speed=90.0, combat_walk_speed=145.0, strafe_speed=110.0, run_speed=320.0, engage_range=540.0,
-                hold_range_min=250.0, hold_range_max=360.0, attack_rounds_min=1, attack_rounds_max=1, back_off_chance=0.12,
+                patrol_speed=90.0, combat_walk_speed=145.0, strafe_speed=95.0, backward_walk_speed=70.0, run_speed=320.0, engage_range=540.0,
+                hold_range_min=250.0, hold_range_max=360.0, attack_rounds_min=1, attack_rounds_max=1, back_off_chance=0.35,
                 dodge_chance=0.0, dodge_back_montage=None, dodge_left_montage=None, dodge_right_montage=None,
                 poise_hits=4, hit_montage_play_rate=1.40,
                 guard_chance=0.85, guard_angle=140.0, guard_counter_hits=2, guard_break_hits=4, guard_break_cooldown=4.0,
@@ -436,9 +438,9 @@ def mob_configs():
                 dodge_move_start=0.10, dodge_move_end=0.52, dodge_invulnerable_time=0.22, dodge_distance=180.0,
                 attack_moves=frost_moves, ranged_fighter=True, turn_rate_deg_per_sec=145.0, turn_acceleration=520.0,
                 attack_facing_tolerance=15.0, attack_delay_min=0.12, attack_delay_max=0.36,
-                patrol_speed=95.0, combat_walk_speed=155.0, strafe_speed=120.0, run_speed=340.0, engage_range=880.0,
-                hold_range_min=620.0, hold_range_max=860.0, back_off_chance=0.45,
-                dodge_chance=0.08, dodge_cooldown=7.5, counter_after_dodge_chance=0.30, poise_hits=2,
+                patrol_speed=95.0, combat_walk_speed=155.0, strafe_speed=100.0, backward_walk_speed=75.0, run_speed=340.0, engage_range=880.0,
+                hold_range_min=620.0, hold_range_max=860.0, back_off_chance=0.50,
+                dodge_chance=0.0, dodge_cooldown=7.5, counter_after_dodge_chance=0.30, poise_hits=2,
                 taunt_montages=[], taunt_chance=0.0),
         ),
     }

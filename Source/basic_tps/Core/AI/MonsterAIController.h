@@ -57,6 +57,8 @@ private:
 	void TakeToken(AMonsterCharacter* M, double Now);
 	void ReleaseToken(double Now, float CooldownMin, float CooldownMax);
 	void SetSpeed(AMonsterCharacter* M, float Speed);
+	/** 每帧按实际移动方向限速：倒退不超过后退速度上限、横移不超过横移速度（动作才不会加速乱倒腿） */
+	void ApplyDirectionalSpeed(AMonsterCharacter* M);
 	bool MoveToPoint(const FVector& Point, float Acceptance);
 	void HaltMove();
 	static bool IsFacing(const AActor* Self, const AActor* Target, float ToleranceDeg);
@@ -95,4 +97,9 @@ private:
 	bool bHeroAttackHandled = true;
 
 	bool bMoving = false;
+	float DesiredSpeed = 0.0f;
+	/** 当前 MoveToPoint 的目标点（MoveToActor / 停下时无效），用来判断要不要转身走过去 */
+	FVector MoveGoal = FVector::ZeroVector;
+	bool bHasMoveGoal = false;
+	void UpdateFaceMovement(AMonsterCharacter* M);
 };

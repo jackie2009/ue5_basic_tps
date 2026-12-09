@@ -202,8 +202,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Tactics", meta = (DisplayName = "战斗走动速度", ClampMin = "0.0"))
 	float CombatWalkSpeed = 190.0f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Tactics", meta = (DisplayName = "横移速度", ClampMin = "0.0"))
+	/** 绕位走速：出招后换位、外圈绕圈时的速度。距离较长时转身朝移动方向走（用向前走的动作），不横着挪 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Tactics", meta = (DisplayName = "绕位走速", ClampMin = "0.0"))
 	float StrafeSpeed = 150.0f;
+
+	/** 面朝目标横着挪的最快速度：横移动作步子碎（周期 0.67 秒、自然约 70），超过就像螃蟹小碎步 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Tactics", meta = (DisplayName = "横挪速度上限", ClampMin = "0.0"))
+	float SideStepSpeed = 80.0f;
+
+	/** 绕位走时身体最多从“正对目标”往移动方向转多少度（60：横着绕时是斜前方走，停下出手只需转回 60°） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Tactics", meta = (DisplayName = "绕位转身最大角度", ClampMin = "0.0", ClampMax = "180.0"))
+	float FaceMoveMaxAngle = 60.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Tactics", meta = (DisplayName = "奔跑速度", ClampMin = "0.0"))
 	float RunSpeed = 430.0f;
@@ -226,23 +235,27 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Tactics", meta = (DisplayName = "每次进攻轮数最多", ClampMin = "1"))
 	int32 AttackRoundsMax = 2;
 
-	/** 打完一轮后后撤拉开的几率 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Tactics", meta = (DisplayName = "出招后后撤几率", ClampMin = "0.0", ClampMax = "1.0"))
+	/** 打完一轮后绕着目标换到侧面另一个角度（不倒退）的几率：不站桩，不断换位置出招 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Tactics", meta = (DisplayName = "出招后换位几率", ClampMin = "0.0", ClampMax = "1.0"))
 	float BackOffChance = 0.5f;
+
+	/** 倒着走的最快速度：原地后退动作的自然速度约 60～80，再快就是两腿乱倒腾（看着像蹦跳） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Tactics", meta = (DisplayName = "后退速度上限", ClampMin = "0.0"))
+	float BackwardWalkSpeed = 80.0f;
 
 	/** 玩家进入这个距离且看得见就发现玩家（感知组件之外的保底） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Tactics", meta = (DisplayName = "发现距离", ClampMin = "0.0"))
 	float AggroRadius = 1000.0f;
 
-	/** 发现玩家时叫醒这个范围内的同伴 */
+	/** 发现玩家时，这个范围内的同伴同时进入战斗（不播动作） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Tactics", meta = (DisplayName = "呼叫同伴范围", ClampMin = "0.0"))
 	float AlertRadius = 1500.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Tactics", meta = (DisplayName = "丢失目标距离", ClampMin = "0.0"))
 	float LoseTargetDistance = 3000.0f;
 
-	/** 发现玩家时的吼叫动作 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Tactics", meta = (DisplayName = "发现动作"))
+	/** 吼叫动作：首次发现玩家不再播（12-08 用户：不要互相呼喊）；留给以后“血量低去叫人”用 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Tactics", meta = (DisplayName = "求援吼叫动作"))
 	TObjectPtr<UAnimMontage> AlertMontage = nullptr;
 
 	/** 在外圈等待时偶尔播的挑衅动作（敲盾等），也是给玩家的进攻窗口 */
@@ -457,6 +470,13 @@ private:
 	FTimerHandle RagdollTimerHandle;
 	bool bKillSkillExpGranted = false;
 
+public:
+	/** AI 设置：有目标时也朝移动方向转身（换位 / 绕圈走较远时），不再一直面朝目标横着挪 */
+	void SetFaceMovement(bool bEnable) { bFaceMovement = bEnable; }
+	bool IsFacingMovement() const { return bFaceMovement; }
+
+private:
+	bool bFaceMovement = false;
 	bool IsFacingLocked() const;
 	void UpdateFacingAndPendingAttack(float DeltaTime);
 	void CancelPendingAttack();

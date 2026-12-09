@@ -479,7 +479,7 @@ def rebuild_boss_bp(abp):
         poise_hits=0,
         death_montage=mont("AM_Warlord_Death"),
         alert_montage=mont("AM_Warlord_Anger"),
-        taunt_montages=[mont("AM_Warlord_Anger"), mont("AM_Warlord_Point")],
+        taunt_montages=[mont("AM_Warlord_Point")],  # 吼叫不当挑衅用（像在叫人）
         taunt_chance=0.18,
         # 高战斗欲望 + 沉稳压迫感
         attack_moves=boss_moves,
@@ -492,14 +492,15 @@ def rebuild_boss_bp(abp):
         pending_attack_timeout=2.2,
         patrol_speed=110.0,
         combat_walk_speed=210.0,
-        strafe_speed=155.0,
+        strafe_speed=130.0,
+        backward_walk_speed=80.0,
         run_speed=410.0,
         engage_range=520.0,
         hold_range_min=320.0,
         hold_range_max=460.0,
         attack_rounds_min=2,
         attack_rounds_max=4,
-        back_off_chance=0.12,
+        back_off_chance=0.35,  # 出招后绕着玩家换位（不倒退）
         aggro_radius=1400.0,
         alert_radius=1500.0,
         lose_target_distance=3500.0,

@@ -133,15 +133,17 @@ void AMonsterAIController::Tick(float DeltaSeconds)
 		{
 			ReleaseToken(Now, 1.2f, 2.8f);
 		}
-		// 打完常常后撤拉开，给玩家喘息和反打的机会
+		// 打完常常绕着目标换到侧面另一个角度（不倒退）：不站桩，换个位置再出招
 		if (FMath::FRand() < M->BackOffChance && !M->WantsCounter())
 		{
-			const FVector Away = (M->GetActorLocation() - Target->GetActorLocation()).GetSafeNormal2D();
-			const FVector Side = FVector::CrossProduct(FVector::UpVector, Away) * (FMath::RandBool() ? 0.4f : -0.4f);
-			RecoverPoint = Target->GetActorLocation() + (Away + Side).GetSafeNormal2D() * FMath::FRandRange(M->HoldRangeMin, M->HoldRangeMax);
-			RecoverUntil = Now + FMath::FRandRange(0.9f, 1.3f);
+			const FVector TLoc = Target->GetActorLocation();
+			const FVector From = (M->GetActorLocation() - TLoc).GetSafeNormal2D();
+			const float Angle = FMath::FRandRange(45.0f, 80.0f) * (FMath::RandBool() ? 1.0f : -1.0f);
+			const float Radius = FMath::Clamp(Dist + FMath::FRandRange(0.0f, 80.0f), M->HoldRangeMin * 0.7f, M->HoldRangeMax);
+			RecoverPoint = TLoc + From.RotateAngleAxis(Angle, FVector::UpVector) * Radius;
+			RecoverUntil = Now + FMath::FRandRange(1.0f, 1.6f);
 		}
-		NextThinkTime = Now + FMath::FRandRange(0.15f, 0.45f);
+		NextThinkTime = Now + FMath::FRandRange(0.05f, 0.15f);  // 收招后马上换位 / 接着打，不原地发呆
 	}
 
 	if (M->IsBusy())
@@ -149,6 +151,8 @@ void AMonsterAIController::Tick(float DeltaSeconds)
 		HaltMove();
 		return;
 	}
+	UpdateFaceMovement(M);
+	ApplyDirectionalSpeed(M);
 	if (Now < NextThinkTime)
 	{
 		return;
@@ -192,14 +196,8 @@ void AMonsterAIController::EnterAlert(AMonsterCharacter* M, AActor* Target, doub
 	PhaseEndTime = Now + FMath::FRandRange(0.05f, 0.25f);
 	HaltMove();
 
-	// 离得不太近、手上没动作（不是被打醒的）才吼
-	const float Dist = FVector::Dist2D(Target->GetActorLocation(), M->GetActorLocation());
-	if (M->AlertMontage && !M->IsBusy() && Dist > 300.0f)
-	{
-		M->PlayTacticMontage(M->AlertMontage);
-	}
-
-	// 叫醒附近还没发现玩家的同伴
+	// 首次接触不播任何吼叫 / 警戒动作（像 WOW：一接触附近几只同时进入战斗，不互相呼喊）
+	// 附近还没发现玩家的同伴直接一起进战斗
 	if (M->AlertRadius > 0.0f)
 	{
 		for (TActorIterator<AMonsterCharacter> It(GetWorld()); It; ++It)
@@ -215,7 +213,7 @@ void AMonsterAIController::EnterAlert(AMonsterCharacter* M, AActor* Target, doub
 			}
 			if (AMonsterAIController* OtherAI = Cast<AMonsterAIController>(Other->GetController()))
 			{
-				OtherAI->WakeByAlly(Target, FMath::FRandRange(0.3f, 0.9f));
+				OtherAI->WakeByAlly(Target, FMath::FRandRange(0.0f, 0.15f));
 			}
 			else
 			{
@@ -307,10 +305,10 @@ void AMonsterAIController::WatchHeroAttack(AMonsterCharacter* M, AActor* Target,
 
 void AMonsterAIController::ThinkMelee(AMonsterCharacter* M, AActor* Target, float Dist, double Now)
 {
-	// 后撤拉开中（被要求反击时提前结束）
+	// 出招后换位中（被要求反击时提前结束）
 	if (Now < RecoverUntil && !M->WantsCounter())
 	{
-		SetSpeed(M, M->CombatWalkSpeed);
+		SetSpeed(M, M->StrafeSpeed);
 		MoveToPoint(RecoverPoint, 40.0f);
 		return;
 	}
@@ -338,7 +336,20 @@ void AMonsterAIController::ThinkMelee(AMonsterCharacter* M, AActor* Target, floa
 	}
 	// 走到出手距离：远了跑，近了稳步逼近
 	const float Want = M->GetDesiredAttackRange(false);
+	if (Dist <= Want && PendingMove < 0)
+	{
+		// 已在出手距离但招都在冷却：贴着目标侧着绕一小段，不原地站着等
+		const FVector TLoc = Target->GetActorLocation();
+		const FVector From = (M->GetActorLocation() - TLoc).GetSafeNormal2D();
+		SetSpeed(M, M->StrafeSpeed);
+		if (!MoveToPoint(TLoc + From.RotateAngleAxis(StrafeSign * 30.0f, FVector::UpVector) * FMath::Max(Dist, 140.0f), 30.0f))
+		{
+			StrafeSign = -StrafeSign;
+		}
+		return;
+	}
 	SetSpeed(M, Dist > M->EngageRange ? M->RunSpeed : M->CombatWalkSpeed * 1.15f);
+	bHasMoveGoal = false;
 	const EPathFollowingRequestResult::Type R = MoveToActor(Target, FMath::Max(10.0f, Want - 80.0f), true, true, true, {}, true);
 	bMoving = R != EPathFollowingRequestResult::Failed;
 }
@@ -347,7 +358,7 @@ void AMonsterAIController::ThinkRanged(AMonsterCharacter* M, AActor* Target, flo
 {
 	if (Now < RecoverUntil && !M->WantsCounter())
 	{
-		SetSpeed(M, M->CombatWalkSpeed);
+		SetSpeed(M, M->StrafeSpeed);
 		MoveToPoint(RecoverPoint, 40.0f);
 		return;
 	}
@@ -365,9 +376,14 @@ void AMonsterAIController::ThinkRanged(AMonsterCharacter* M, AActor* Target, flo
 			HaltMove();
 			return;
 		}
-		const FVector Away = (M->GetActorLocation() - Target->GetActorLocation()).GetSafeNormal2D();
+		// 斜着侧移拉开（不正着倒退）
+		const FVector Away = (M->GetActorLocation() - Target->GetActorLocation()).GetSafeNormal2D()
+			.RotateAngleAxis(StrafeSign * 50.0f, FVector::UpVector);
 		SetSpeed(M, M->CombatWalkSpeed);
-		MoveToPoint(Target->GetActorLocation() + Away * M->HoldRangeMin, 50.0f);
+		if (!MoveToPoint(Target->GetActorLocation() + Away * M->HoldRangeMin, 50.0f))
+		{
+			StrafeSign = -StrafeSign;
+		}
 		return;
 	}
 
@@ -424,9 +440,11 @@ void AMonsterAIController::HoldAround(AMonsterCharacter* M, AActor* Target, floa
 		MoveToPoint(TLoc + From * HoldRadius, 60.0f);
 		return;
 	}
-	// 绕圈横移：沿圆周转一段，同时把半径拉回 HoldRadius；走不通就换方向
-	const FVector Dir = From.RotateAngleAxis(StrafeSign * 35.0f, FVector::UpVector);
-	SetSpeed(M, Dist < RMin - 80.0f ? M->CombatWalkSpeed : M->StrafeSpeed);
+	// 绕圈横移：沿圆周转一段，同时把半径拉回 HoldRadius；走不通就换方向。
+	// 离得太近时转得更大，侧着走出去，不正着倒退（骷髅不做拳击手式后撤）
+	const bool bTooClose = Dist < RMin - 80.0f;
+	const FVector Dir = From.RotateAngleAxis(StrafeSign * (bTooClose ? 75.0f : 35.0f), FVector::UpVector);
+	SetSpeed(M, M->StrafeSpeed);
 	if (!MoveToPoint(TLoc + Dir * HoldRadius, 40.0f))
 	{
 		StrafeSign = -StrafeSign;
@@ -524,8 +542,35 @@ void AMonsterAIController::ReleaseToken(double Now, float CooldownMin, float Coo
 
 void AMonsterAIController::SetSpeed(AMonsterCharacter* M, float Speed)
 {
+	if (Speed > 0.0f)
+	{
+		DesiredSpeed = Speed;
+	}
+	ApplyDirectionalSpeed(M);
+}
+
+void AMonsterAIController::ApplyDirectionalSpeed(AMonsterCharacter* M)
+{
 	UCharacterMovementComponent* Move = M ? M->GetCharacterMovement() : nullptr;
-	if (Move && Speed > 0.0f && !FMath::IsNearlyEqual(Move->MaxWalkSpeed, Speed, 1.0f))
+	if (!Move || DesiredSpeed <= 0.0f)
+	{
+		return;
+	}
+	float Speed = DesiredSpeed;
+	const FVector Vel = M->GetVelocity();
+	if (Vel.SizeSquared2D() > 400.0f)
+	{
+		const float Dot = FVector::DotProduct(Vel.GetSafeNormal2D(), M->GetActorForwardVector().GetSafeNormal2D());
+		if (Dot < -0.4f)
+		{
+			Speed = FMath::Min(Speed, M->BackwardWalkSpeed);       // 倒着走
+		}
+		else if (Dot < 0.5f)
+		{
+			Speed = FMath::Min(Speed, M->SideStepSpeed);           // 横着挪（转身走的时候转过来之前也先慢着）
+		}
+	}
+	if (!FMath::IsNearlyEqual(Move->MaxWalkSpeed, Speed, 1.0f))
 	{
 		Move->MaxWalkSpeed = Speed;
 	}
@@ -535,15 +580,39 @@ bool AMonsterAIController::MoveToPoint(const FVector& Point, float Acceptance)
 {
 	const EPathFollowingRequestResult::Type R = MoveToLocation(Point, Acceptance, true, true, true, true, {}, true);
 	bMoving = R != EPathFollowingRequestResult::Failed;
+	bHasMoveGoal = bMoving;
+	MoveGoal = Point;
 	return bMoving;
 }
 
 void AMonsterAIController::HaltMove()
 {
+	bHasMoveGoal = false;
 	if (bMoving)
 	{
 		StopMovement();
 		bMoving = false;
+	}
+}
+
+void AMonsterAIController::UpdateFaceMovement(AMonsterCharacter* M)
+{
+	// 换位 / 绕圈：目标点离得较远、且方向和“朝向玩家”差得多 → 转身朝移动方向走（向前走动作步子大、自然）；
+	// 近距离小调整仍面朝玩家横着挪（限速 SideStepSpeed，动作不加速）。带回差，避免来回转身
+	bool bFace = false;
+	const AActor* Target = M->GetAttackTargetActor();
+	if (Target && bHasMoveGoal && !M->IsBusy())
+	{
+		const FVector Loc = M->GetActorLocation();
+		const float GoalDist = FVector::Dist2D(MoveGoal, Loc);
+		const FVector ToGoal = (MoveGoal - Loc).GetSafeNormal2D();
+		const FVector ToTarget = (Target->GetActorLocation() - Loc).GetSafeNormal2D();
+		const bool bOffAxis = FVector::DotProduct(ToGoal, ToTarget) < 0.55f;  // 偏离朝向玩家 57° 以上
+		bFace = M->IsFacingMovement() ? (GoalDist > 70.0f && bOffAxis) : (GoalDist > 140.0f && bOffAxis);
+	}
+	if (bFace != M->IsFacingMovement())
+	{
+		M->SetFaceMovement(bFace);
 	}
 }
 
