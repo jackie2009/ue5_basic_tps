@@ -867,10 +867,17 @@ bool USkillProgressionSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 		}
 		return false;
 	}
-	if (Key == Settings->ToggleKey && IsGameViewportFocused() && GetPlayerController())
+	if (Key == Settings->ToggleKey && IsGameViewportFocused())
 	{
-		OpenSkillScreen();
-		return true;
+		if (APlayerController* PC = GetPlayerController())
+		{
+			if (const ACombatCharacter* CombatPawn = Cast<ACombatCharacter>(PC->GetPawn()))
+			{
+				if (!CombatPawn->IsAlive()) return false;
+			}
+			OpenSkillScreen();
+			return true;
+		}
 	}
 	return false;
 }
@@ -883,6 +890,13 @@ void USkillProgressionSubsystem::ToggleSkillScreen()
 void USkillProgressionSubsystem::OpenSkillScreen()
 {
 	EnsureInitialized();
+	APlayerController* PC = GetPlayerController();
+	if (!PC || IsSkillScreenOpen()) return;
+	if (const ACombatCharacter* CombatPawn = Cast<ACombatCharacter>(PC->GetPawn()))
+	{
+		if (!CombatPawn->IsAlive()) return;
+	}
+
 	if (!HasPendingPick() && GetAvailableSkillPoints() > 0)
 	{
 		RollPickChoices();
@@ -892,8 +906,6 @@ void USkillProgressionSubsystem::OpenSkillScreen()
 		OpenPickScreen();  // 有没选的点：K 打开三选一
 		return;
 	}
-	APlayerController* PC = GetPlayerController();
-	if (!PC || IsSkillScreenOpen()) return;
 
 	if (ULocalPlayer* LP = GetLocalPlayer())
 	{
@@ -954,6 +966,10 @@ void USkillProgressionSubsystem::OpenPickScreen()
 	if (!PC || IsPickScreenOpen() || !HasPendingPick())
 	{
 		return;
+	}
+	if (const ACombatCharacter* CombatPawn = Cast<ACombatCharacter>(PC->GetPawn()))
+	{
+		if (!CombatPawn->IsAlive()) return;
 	}
 	CloseSkillScreen();
 	if (ULocalPlayer* LP = GetLocalPlayer())
