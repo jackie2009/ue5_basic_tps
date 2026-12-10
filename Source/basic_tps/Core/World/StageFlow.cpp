@@ -130,30 +130,17 @@ void UStageFlowSubsystem::Deinitialize()
 	FCoreUObjectDelegates::PreLoadMap.Remove(PreLoadMapHandle);
 	PreLoadMapHandle.Reset();
 	Pending = FHeroVitalsCarry();
-	bHasCarriedPotionCharges = false;
-	CarriedPotionCharges = 0;
+	SavedPotionCharges = -1;
 	Super::Deinitialize();
 }
 
 void UStageFlowSubsystem::HandlePreLoadMap(const FString& MapName)
 {
+	// 切关卡前再记一次血瓶数（喝药 / 买药时英雄已经随时记录，这里兜底）
 	UWorld* World = GetWorld();
-	const FString SourceLevel = World ? UGameplayStatics::GetCurrentLevelName(World, true) : FString();
-	const USkillSystemSettings* SkillSettings = GetDefault<USkillSystemSettings>();
-	const FString CampName = (SkillSettings && !SkillSettings->CampLevel.IsNull()) ? SkillSettings->CampLevel.GetAssetName() : FString();
-
-	// 只有离开营地切往其他关卡时才恢复血瓶数量；其余跨场景保留当前剩余瓶数
-	if (!CampName.IsEmpty() && SourceLevel == CampName)
-	{
-		bHasCarriedPotionCharges = false;
-		CarriedPotionCharges = 0;
-		return;
-	}
-
 	if (const AHeroCharacter* Hero = World ? Cast<AHeroCharacter>(UGameplayStatics::GetPlayerPawn(World, 0)) : nullptr)
 	{
-		bHasCarriedPotionCharges = true;
-		CarriedPotionCharges = FMath::Clamp(Hero->PotionCharges, 0, Hero->PotionMaxCharges);
+		SavePotionCharges(FMath::Clamp(Hero->PotionCharges, 0, Hero->PotionMaxCharges));
 	}
 }
 
@@ -179,16 +166,4 @@ bool UStageFlowSubsystem::TakeHeroVitals(FHeroVitalsCarry& Out)
 	Out = Pending;
 	Pending = FHeroVitalsCarry();
 	return Out.bValid;
-}
-
-bool UStageFlowSubsystem::TakePotionCharges(int32& OutCharges)
-{
-	if (!bHasCarriedPotionCharges)
-	{
-		return false;
-	}
-	OutCharges = CarriedPotionCharges;
-	bHasCarriedPotionCharges = false;
-	CarriedPotionCharges = 0;
-	return true;
 }

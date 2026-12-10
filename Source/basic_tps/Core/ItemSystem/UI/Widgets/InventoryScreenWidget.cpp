@@ -64,7 +64,7 @@ void UInventoryScreenWidget::SetupFloatingTooltip()
 
 	// 操作说明挪到屏幕底部，单独一行
 	Box->ClearChildren();
-	ItemInfoText->SetText(FText::FromString(InventoryTooltipStyle::HintText));
+	ItemInfoText->SetText(FText::FromString(GetHintText()));
 	ItemInfoText->SetColorAndOpacity(FSlateColor(InventoryTooltipStyle::Hint));
 	ItemInfoText->SetAutoWrapText(false);
 	ItemInfoText->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -88,6 +88,11 @@ void UInventoryScreenWidget::SetupFloatingTooltip()
 		CS->SetZOrder(90);
 	}
 	TooltipBox = Box;
+}
+
+FString UInventoryScreenWidget::GetHintText() const
+{
+	return InventoryTooltipStyle::HintText;
 }
 
 void UInventoryScreenWidget::AddTooltipLine(const FString& Text, const FLinearColor& Color, int32 FontSize, float TopPadding)

@@ -4,11 +4,14 @@
 #include "Subsystems/LocalPlayerSubsystem.h"
 #include "InputCoreTypes.h"
 #include "Data/ItemSystemTypes.h"
+#include "basic_tps/Core/Shop/ShopSubsystem.h"
 #include "ItemSystemUISubsystem.generated.h"
 
 class APlayerController;
 class AGameModeBase;
 class UInventoryScreenWidget;
+class UShopScreenWidget;
+class UUserWidget;
 class UInventoryGridComponent;
 class UEquipmentComponent;
 class UHeroEquipmentAvatarController;
@@ -51,6 +54,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ItemSystem")
 	bool IsInventoryOpen() const;
 
+	/** 打开营地商人的交易界面（背包界面左边换成商人栏）；背包 / 技能界面开着会先关掉 */
+	void OpenShop(EShopType Type, AActor* Npc);
+
+	UFUNCTION(BlueprintCallable, Category = "ItemSystem")
+	void CloseShop();
+
+	UFUNCTION(BlueprintPure, Category = "ItemSystem")
+	bool IsShopOpen() const;
+
 	/** 输入预处理器回调；返回 true 表示消费该按键 */
 	bool HandleKeyDown(const FKey& Key, bool bIsRepeat);
 
@@ -79,6 +91,13 @@ private:
 	/** 装备外观控制器：同步主手武器与副手盾牌 Avatar */
 	UPROPERTY(Transient)
 	TObjectPtr<UHeroEquipmentAvatarController> EquipmentAvatarController;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UShopScreenWidget> ShopScreen;
+
+	/** 打开界面时切到 UI 输入（显示鼠标、不转视角） */
+	void EnterUIInputMode(APlayerController* PC, UUserWidget* Focus);
+	void LeaveUIInputMode();
 
 	TSharedPtr<FItemSystemInputProcessor> InputProcessor;
 	bool bPrevShowCursor = false;

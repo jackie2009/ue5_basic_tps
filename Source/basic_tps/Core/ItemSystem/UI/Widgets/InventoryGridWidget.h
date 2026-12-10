@@ -11,6 +11,9 @@ class UItemIconWidget;
 class UInventoryGridComponent;
 class UInventoryInteraction;
 
+/** 点格子的拦截：返回 true 表示处理掉了，不再走默认的拿起 / 放下。商店格子、交易时右键快卖用 */
+DECLARE_DELEGATE_RetVal_TwoParams(bool, FInventoryGridCellClick, int32 /*Cell*/, const FPointerEvent& /*Event*/);
+
 /**
  * 网格背包视图（对应 Unity BagView 的格子区）。格子和物品按数据动态生成（这部分永远是代码）。
  * WBP 需要控件：GridCanvas(CanvasPanel)，可选 GridSizeBox(SizeBox)。
@@ -47,6 +50,15 @@ public:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<USizeBox> GridSizeBox;
+
+	/** 绑定后点击先交给它 */
+	FInventoryGridCellClick CellClickOverride;
+
+	/** 拿着物品时是否按这张网格预览摆放位置。商店格子关掉：拿着东西移上去整片高亮，表示“卖到这里” */
+	bool bShowPlacementPreview = true;
+
+	/** 这张网格显示的数据（商店格子是界面自己建的临时网格） */
+	UInventoryGridComponent* GetGridData() const { return Bag; }
 
 protected:
 	virtual void NativeConstruct() override;

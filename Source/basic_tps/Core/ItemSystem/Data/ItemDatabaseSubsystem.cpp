@@ -625,7 +625,8 @@ bool UItemDatabaseSubsystem::BuildItemTooltip(const FItemInstance& Item, FItemTo
 	Out.Name = GetItemDisplayName(Item);
 	Out.NameColor = GetQualityColor(Item.Quality);
 
-	const FText SlotName = Row->EquipType == static_cast<int32>(EEquipSlot::Finger1)
+	const FText SlotName = !Row->IsEquipment() ? FText::GetEmpty()
+		: Row->EquipType == static_cast<int32>(EEquipSlot::Finger1)
 		? FText::FromString(TEXT("戒指"))
 		: StaticEnum<EEquipSlot>()->GetDisplayNameTextByValue(Row->EquipType);
 	TArray<FString> Sub;

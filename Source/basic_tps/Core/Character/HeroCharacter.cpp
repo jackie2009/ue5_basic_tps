@@ -50,15 +50,11 @@ void AHeroCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// 血瓶数量跨场景不自动恢复，仅在离开营地切关（或首次进入）时补满
+	// 血瓶数量整次游戏保留，不自动补满（营地药水商人买）；刚开游戏给满瓶
 	PotionCharges = PotionMaxCharges;
-	if (UStageFlowSubsystem* Flow = UStageFlowSubsystem::Get(this))
+	if (const UStageFlowSubsystem* Flow = UStageFlowSubsystem::Get(this))
 	{
-		int32 CarriedPotions = 0;
-		if (Flow->TakePotionCharges(CarriedPotions))
-		{
-			PotionCharges = FMath::Clamp(CarriedPotions, 0, PotionMaxCharges);
-		}
+		PotionCharges = FMath::Clamp(Flow->LoadPotionCharges(PotionMaxCharges), 0, PotionMaxCharges);
 	}
 
 	SyncStaminaZoneConfig();
@@ -1261,6 +1257,15 @@ float AHeroCharacter::GetPotionCooldownRemaining() const
 	return World ? FMath::Max(0.0f, static_cast<float>(PotionReadyTime - World->GetTimeSeconds())) : 0.0f;
 }
 
+void AHeroCharacter::SetPotionCharges(int32 NewCharges)
+{
+	PotionCharges = FMath::Clamp(NewCharges, 0, PotionMaxCharges);
+	if (UStageFlowSubsystem* Flow = UStageFlowSubsystem::Get(this))
+	{
+		Flow->SavePotionCharges(PotionCharges);
+	}
+}
+
 void AHeroCharacter::TickPotion(float DeltaTime)
 {
 	if (bDrinking)
@@ -1274,7 +1279,7 @@ void AHeroCharacter::TickPotion(float DeltaTime)
 		else if (!bSipped && AnimInst->Montage_GetPosition(DrinkMontage) >= PotionSipTime)
 		{
 			bSipped = true;
-			PotionCharges = FMath::Max(0, PotionCharges - 1);
+			SetPotionCharges(PotionCharges - 1);
 			PotionReadyTime = GetWorld()->GetTimeSeconds() + PotionCooldown;
 			if (CharacterDataComp)
 			{

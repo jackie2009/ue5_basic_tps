@@ -6,6 +6,7 @@
 #include "ItemSystemUISettings.generated.h"
 
 class UInventoryScreenWidget;
+class UShopScreenWidget;
 
 /** Project Settings > Game > Item System UI */
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Item System UI"))
@@ -20,6 +21,11 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "UI", meta = (DisplayName = "背包主界面蓝图 (WBP_InventoryScreen)"))
 	TSoftClassPtr<UInventoryScreenWidget> ScreenWidgetClass =
 		TSoftClassPtr<UInventoryScreenWidget>(FSoftObjectPath(TEXT("/Game/UI/Inventory/WBP_InventoryScreen.WBP_InventoryScreen_C")));
+
+	/** 营地商人交易界面蓝图（WBP_ShopScreen，父类 UShopScreenWidget） */
+	UPROPERTY(Config, EditAnywhere, Category = "UI", meta = (DisplayName = "交易界面蓝图 (WBP_ShopScreen)"))
+	TSoftClassPtr<UShopScreenWidget> ShopScreenWidgetClass =
+		TSoftClassPtr<UShopScreenWidget>(FSoftObjectPath(TEXT("/Game/UI/Inventory/WBP_ShopScreen.WBP_ShopScreen_C")));
 
 	/** 打开/关闭背包的按键 */
 	UPROPERTY(Config, EditAnywhere, Category = "UI")

@@ -190,6 +190,16 @@ void UInventoryGridWidget::UpdateHoverAndHint()
 		return;
 	}
 
+	if (!bShowPlacementPreview)
+	{
+		for (UBorder* C : CellWidgets)
+		{
+			C->SetBrushColor(FreeColor);
+		}
+		Interaction->SetHovered(FItemInstance());
+		return;
+	}
+
 	// 携带物品：给将要覆盖的格子上色（蓝=空位，黄=交换，红=不可放）
 	const FIntPoint Size = Bag->GetItemSize(Interaction->GetCarried());
 	const int32 Target = ComputeTargetAnchor(LocalCells, Size);
@@ -221,6 +231,10 @@ FReply UInventoryGridWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry
 		return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 	}
 
+	if (CellClickOverride.IsBound() && CellClickOverride.Execute(Cell, InMouseEvent))
+	{
+		return FReply::Handled();
+	}
 	if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
 	{
 		Interaction->HandleBagRightClick(Cell);

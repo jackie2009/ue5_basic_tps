@@ -12,6 +12,7 @@
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
 #include "Components/Overlay.h"
+#include "Components/PanelWidget.h"
 #include "Components/OverlaySlot.h"
 #include "Components/ScaleBox.h"
 #include "Components/ScrollBox.h"
@@ -42,6 +43,8 @@
 #include "Widgets/InventoryGridWidget.h"
 #include "Widgets/InventoryScreenWidget.h"
 #include "Widgets/ItemIconWidget.h"
+#include "Widgets/ShopPanelWidget.h"
+#include "Widgets/ShopScreenWidget.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogItemSystemWBPBuilder, Log, All);
 
@@ -670,6 +673,154 @@ bool UItemSystemWBPBuilder::BuildAllInventoryWidgetBlueprints()
 	}
 
 	UE_LOG(LogItemSystemWBPBuilder, Log, TEXT("Successfully built all 7 official Inventory WBP assets under /Game/UI/Inventory/!"));
+	return true;
+#else
+	return false;
+#endif
+}
+
+bool UItemSystemWBPBuilder::BuildShopWidgetBlueprints()
+{
+#if WITH_EDITOR
+	using namespace ItemWBPBuilderInternal;
+
+	// 用已经导入的 UI 贴图（不重新导入，免得覆盖手调过的贴图设置）
+	TMap<FString, UTexture2D*> TexMap;
+	for (const TCHAR* Name : { TEXT("UI_Panel"), TEXT("UI_Banner"), TEXT("UI_Divider"), TEXT("UI_Tooltip") })
+	{
+		const FString Path = FString::Printf(TEXT("/Game/UI/Inventory/Textures/T_%s.T_%s"), Name, Name);
+		if (UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, *Path))
+		{
+			TexMap.Add(Name, Tex);
+		}
+	}
+
+	UWidgetBlueprint* WBP_Grid = LoadObject<UWidgetBlueprint>(nullptr, TEXT("/Game/UI/Inventory/WBP_InventoryGrid.WBP_InventoryGrid"));
+	UWidgetBlueprint* WBP_InvScreen = LoadObject<UWidgetBlueprint>(nullptr, TEXT("/Game/UI/Inventory/WBP_InventoryScreen.WBP_InventoryScreen"));
+	if (!WBP_Grid || !WBP_InvScreen)
+	{
+		UE_LOG(LogItemSystemWBPBuilder, Error, TEXT("BuildShop: 找不到 WBP_InventoryGrid / WBP_InventoryScreen，先生成背包界面"));
+		return false;
+	}
+
+	// 1. WBP_ShopPanel：和背包面板同款框，标题是商人名字；说明行 + 货架网格 + 分隔线 + 买卖结果
+	UWidgetBlueprint* WBP_ShopPanel = CreateFreshWidgetBlueprint(TEXT("WBP_ShopPanel"), UShopPanelWidget::StaticClass());
+	if (!WBP_ShopPanel) return false;
+	{
+		UWidgetTree* Tree = WBP_ShopPanel->WidgetTree;
+		UWidget* Root = nullptr;
+		UVerticalBox* VBox = MakeFramedPanel(TexMap, Tree, TEXT("商  人"), true, Root);
+
+		UTextBlock* Info = MakeText(Tree, TEXT("InfoText"), TEXT(""), 12, Parchment, false, false, true);
+		if (UVerticalBoxSlot* VS = VBox->AddChildToVerticalBox(Info))
+		{
+			VS->SetHorizontalAlignment(HAlign_Center);
+			VS->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
+		}
+
+		UInventoryGridWidget* Grid = Tree->ConstructWidget<UInventoryGridWidget>(WBP_Grid->GeneratedClass.Get(), TEXT("Grid"));
+		Grid->bIsVariable = true;
+		if (UVerticalBoxSlot* VS = VBox->AddChildToVerticalBox(Grid))
+		{
+			VS->SetHorizontalAlignment(HAlign_Center);
+		}
+
+		if (UVerticalBoxSlot* VS = VBox->AddChildToVerticalBox(MakeDivider(TexMap, Tree)))
+		{
+			VS->SetPadding(FMargin(0.f, 12.f, 0.f, 4.f));
+		}
+
+		UTextBlock* Message = MakeText(Tree, TEXT("MessageText"), TEXT(""), 13, Gold, true, true, true);
+		if (UVerticalBoxSlot* VS = VBox->AddChildToVerticalBox(Message))
+		{
+			VS->SetHorizontalAlignment(HAlign_Center);
+		}
+
+		Tree->RootWidget = Root;
+		if (!CompileAndSaveWBP(WBP_ShopPanel)) return false;
+	}
+
+	// 2. WBP_ShopScreen：复制当前的 WBP_InventoryScreen（保留手调过的布局），把左边的 StatsPanel 换成 ShopPanel，父类改成 UShopScreenWidget
+	const FString ScreenPath = TEXT("/Game/UI/Inventory/WBP_ShopScreen.WBP_ShopScreen");
+	UWidgetBlueprint* WBP_ShopScreen = LoadObject<UWidgetBlueprint>(nullptr, *ScreenPath);
+	if (!WBP_ShopScreen)
+	{
+		IAssetTools& AssetTools = FModuleManager::LoadModuleChecked<FAssetToolsModule>("AssetTools").Get();
+		WBP_ShopScreen = Cast<UWidgetBlueprint>(AssetTools.DuplicateAsset(TEXT("WBP_ShopScreen"), TEXT("/Game/UI/Inventory"), WBP_InvScreen));
+	}
+	if (!WBP_ShopScreen || !WBP_ShopScreen->WidgetTree)
+	{
+		UE_LOG(LogItemSystemWBPBuilder, Error, TEXT("BuildShop: 复制 WBP_ShopScreen 失败"));
+		return false;
+	}
+	{
+		UWidgetTree* Tree = WBP_ShopScreen->WidgetTree;
+		if (WBP_ShopScreen->ParentClass != UShopScreenWidget::StaticClass())
+		{
+			WBP_ShopScreen->ParentClass = UShopScreenWidget::StaticClass();
+			FBlueprintEditorUtils::RefreshAllNodes(WBP_ShopScreen);
+		}
+
+		// 已有的 ShopPanel（重复执行时）先拿掉，按 StatsPanel 或旧 ShopPanel 的位置重建
+		UWidget* Old = Tree->FindWidget(TEXT("StatsPanel"));
+		if (!Old) Old = Tree->FindWidget(TEXT("ShopPanel"));
+		UPanelWidget* Parent = Old ? Old->GetParent() : Cast<UPanelWidget>(Tree->RootWidget);
+		if (!Parent)
+		{
+			UE_LOG(LogItemSystemWBPBuilder, Error, TEXT("BuildShop: WBP_ShopScreen 没有可放商人栏的父控件"));
+			return false;
+		}
+
+		FAnchorData Layout;
+		bool bAutoSize = true;
+		int32 ZOrder = 0;
+		bool bHasLayout = false;
+		int32 ChildIndex = INDEX_NONE;
+		if (Old)
+		{
+			if (const UCanvasPanelSlot* OldSlot = Cast<UCanvasPanelSlot>(Old->Slot))
+			{
+				Layout = OldSlot->GetLayout();
+				bAutoSize = OldSlot->GetAutoSize();
+				ZOrder = OldSlot->GetZOrder();
+				bHasLayout = true;
+			}
+			ChildIndex = Parent->GetChildIndex(Old);
+			Parent->RemoveChild(Old);
+			Tree->RemoveWidget(Old);
+		}
+
+		UShopPanelWidget* ShopPanel = Tree->ConstructWidget<UShopPanelWidget>(WBP_ShopPanel->GeneratedClass.Get(), TEXT("ShopPanel"));
+		ShopPanel->bIsVariable = true;
+		if (UCanvasPanel* Canvas = Cast<UCanvasPanel>(Parent))
+		{
+			UCanvasPanelSlot* CS = Canvas->AddChildToCanvas(ShopPanel);
+			if (bHasLayout)
+			{
+				CS->SetLayout(Layout);
+				CS->SetZOrder(ZOrder);
+			}
+			else
+			{
+				CS->SetAnchors(FAnchors(0.f, 0.5f));
+				CS->SetAlignment(FVector2D(0.f, 0.5f));
+				CS->SetPosition(FVector2D(ScreenMargin, 0.f));
+			}
+			CS->SetAutoSize(bAutoSize);
+		}
+		else if (ChildIndex != INDEX_NONE)
+		{
+			Parent->InsertChildAt(ChildIndex, ShopPanel);
+		}
+		else
+		{
+			Parent->AddChild(ShopPanel);
+		}
+
+		if (!CompileAndSaveWBP(WBP_ShopScreen)) return false;
+	}
+
+	UE_LOG(LogItemSystemWBPBuilder, Log, TEXT("Built WBP_ShopPanel + WBP_ShopScreen under /Game/UI/Inventory/"));
 	return true;
 #else
 	return false;

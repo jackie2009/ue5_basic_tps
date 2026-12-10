@@ -55,14 +55,16 @@ protected:
 
 	void Apply();
 	void HandleCarryChanged();
-	void HandleHoveredChanged(const FItemInstance& Item);
+	virtual void HandleHoveredChanged(const FItemInstance& Item);
 	void ApplyCenterClearVignette();
 	float GetCellSize() const;
 	void SetupFloatingTooltip();
 	void AddTooltipLine(const FString& Text, const FLinearColor& Color, int32 FontSize, float TopPadding);
 	void UpdateTooltipPosition(const FGeometry& MyGeometry);
 	/** 鼠标是否在装备栏 / 背包 / 属性面板上（在面板外点击才算丢地上） */
-	bool IsOverPanel(const FVector2D& ScreenPos) const;
+	virtual bool IsOverPanel(const FVector2D& ScreenPos) const;
+	/** 屏幕底部的操作说明 */
+	virtual FString GetHintText() const;
 	/** 把手上的物品丢到英雄面前的地上 */
 	bool DropCarriedToGround();
 

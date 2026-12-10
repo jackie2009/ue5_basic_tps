@@ -14,6 +14,7 @@
 #include "UnrealClient.h"
 #include "UObject/UObjectGlobals.h"
 #include "Widgets/InventoryScreenWidget.h"
+#include "Widgets/ShopScreenWidget.h"
 #include "basic_tps/Core/Character/CombatCharacter.h"
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 
@@ -61,6 +62,11 @@ void UItemSystemUISubsystem::Deinitialize()
 		Screen->RemoveFromParent();
 		Screen = nullptr;
 	}
+	if (ShopScreen)
+	{
+		ShopScreen->RemoveFromParent();
+		ShopScreen = nullptr;
+	}
 	Super::Deinitialize();
 }
 
@@ -86,6 +92,16 @@ bool UItemSystemUISubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 	if (bIsRepeat) return false;
 	const UItemSystemUISettings* Settings = GetDefault<UItemSystemUISettings>();
 
+	if (IsShopOpen())
+	{
+		// Tab 由 GameMenuSubsystem 关，F 由 LootWorldSubsystem 关
+		if (Key == Settings->ToggleKey || Key == EKeys::Escape)
+		{
+			CloseShop();
+			return true;
+		}
+		return false;
+	}
 	if (IsInventoryOpen())
 	{
 		if (Key == Settings->ToggleKey || Key == EKeys::Escape)
@@ -116,6 +132,7 @@ void UItemSystemUISubsystem::OpenInventory()
 	{
 		if (!CombatPawn->IsAlive()) return;
 	}
+	CloseShop();
 
 	if (ULocalPlayer* LP = GetLocalPlayer())
 	{
@@ -144,15 +161,7 @@ void UItemSystemUISubsystem::OpenInventory()
 	if (!Screen) return;
 	Screen->Setup(Bag, Equipment);
 	Screen->AddToViewport(Settings->ZOrder);
-
-	bPrevShowCursor = PC->bShowMouseCursor;
-	FInputModeGameAndUI Mode;
-	Mode.SetWidgetToFocus(Screen->TakeWidget());
-	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-	Mode.SetHideCursorDuringCapture(false);
-	PC->SetInputMode(Mode);
-	PC->SetShowMouseCursor(true);
-	PC->SetIgnoreLookInput(true);
+	EnterUIInputMode(PC, Screen);
 }
 
 void UItemSystemUISubsystem::CloseInventory()
@@ -160,13 +169,83 @@ void UItemSystemUISubsystem::CloseInventory()
 	if (!Screen) return;
 	Screen->RemoveFromParent(); // NativeDestruct 里会把手上的物品放回
 	Screen = nullptr;
+	LeaveUIInputMode();
+}
 
+void UItemSystemUISubsystem::EnterUIInputMode(APlayerController* PC, UUserWidget* Focus)
+{
+	bPrevShowCursor = PC->bShowMouseCursor;
+	FInputModeGameAndUI Mode;
+	Mode.SetWidgetToFocus(Focus->TakeWidget());
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	Mode.SetHideCursorDuringCapture(false);
+	PC->SetInputMode(Mode);
+	PC->SetShowMouseCursor(true);
+	PC->SetIgnoreLookInput(true);
+}
+
+void UItemSystemUISubsystem::LeaveUIInputMode()
+{
 	if (APlayerController* PC = GetPlayerController())
 	{
 		PC->SetInputMode(FInputModeGameOnly());
 		PC->SetShowMouseCursor(bPrevShowCursor);
 		PC->SetIgnoreLookInput(false);
 	}
+}
+
+bool UItemSystemUISubsystem::IsShopOpen() const
+{
+	return ShopScreen && ShopScreen->IsInViewport();
+}
+
+void UItemSystemUISubsystem::OpenShop(EShopType Type, AActor* Npc)
+{
+	APlayerController* PC = GetPlayerController();
+	if (!PC) return;
+	if (const ACombatCharacter* CombatPawn = Cast<ACombatCharacter>(PC->GetPawn()))
+	{
+		if (!CombatPawn->IsAlive()) return;
+	}
+	CloseShop();
+	CloseInventory();
+	if (ULocalPlayer* LP = GetLocalPlayer())
+	{
+		if (USkillProgressionSubsystem* SkillSub = LP->GetSubsystem<USkillProgressionSubsystem>())
+		{
+			if (SkillSub->IsSkillScreenOpen())
+			{
+				SkillSub->CloseSkillScreen();
+			}
+		}
+	}
+
+	UInventoryGridComponent* Bag = nullptr;
+	UEquipmentComponent* Equipment = nullptr;
+	EnsureComponents(PC, Bag, Equipment);
+
+	const UItemSystemUISettings* Settings = GetDefault<UItemSystemUISettings>();
+	TSubclassOf<UShopScreenWidget> ShopClass = Settings->ShopScreenWidgetClass.LoadSynchronous();
+	if (!ShopClass)
+	{
+		UE_LOG(LogTemp, Error, TEXT("ItemSystemUISettings.ShopScreenWidgetClass 未配置或加载失败：%s（先跑 Scripts/Shop/build_shop_ui.py 生成）"),
+			*Settings->ShopScreenWidgetClass.ToString());
+		return;
+	}
+	ShopScreen = CreateWidget<UShopScreenWidget>(PC, ShopClass);
+	if (!ShopScreen) return;
+	ShopScreen->Setup(Bag, Equipment);
+	ShopScreen->SetupShop(Type, Npc);
+	ShopScreen->AddToViewport(Settings->ZOrder);
+	EnterUIInputMode(PC, ShopScreen);
+}
+
+void UItemSystemUISubsystem::CloseShop()
+{
+	if (!ShopScreen) return;
+	ShopScreen->RemoveFromParent(); // 手上的物品放回背包（放不下掉地上），同背包界面
+	ShopScreen = nullptr;
+	LeaveUIInputMode();
 }
 
 void UItemSystemUISubsystem::EnsureComponents(APlayerController* PC, UInventoryGridComponent*& OutBag, UEquipmentComponent*& OutEquipment)

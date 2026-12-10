@@ -1,4 +1,5 @@
 #include "basic_tps/Core/Loot/LootWorldSubsystem.h"
+#include "basic_tps/Core/Shop/ShopNpcActor.h"
 
 #include "Data/ItemDatabaseSubsystem.h"
 #include "Engine/Engine.h"
@@ -102,7 +103,12 @@ bool ULootWorldSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 			return false;
 		}
 	}
-	return TryPickupNearestForPlayer(PickupRadius);
+	// 先捡地上的东西；附近没东西捡再找营地商人（交易界面开着时 F 关掉它）
+	if (TryPickupNearestForPlayer(PickupRadius))
+	{
+		return true;
+	}
+	return AShopNpcActor::TryInteract(GetWorld());
 }
 
 ALootPickupActor* ULootWorldSubsystem::FindNearestPickupForPlayer(float MaxDistance)

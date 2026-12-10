@@ -180,6 +180,16 @@ bool UGameMenuSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 	{
 		return Key == MenuKey();  // 三选一必须选完，Tab 不关它
 	}
+	// 营地商人交易界面开着：Tab 只负责关它
+	if (UItemSystemUISubsystem* Inv = GetInventory(); Inv && Inv->IsShopOpen())
+	{
+		if (Key == MenuKey())
+		{
+			Inv->CloseShop();
+			return true;
+		}
+		return false;
+	}
 	if (Key == MenuKey())
 	{
 		if (IsMenuOpen())

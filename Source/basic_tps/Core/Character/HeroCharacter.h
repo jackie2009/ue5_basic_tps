@@ -433,6 +433,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat|Potion")
 	float GetPotionCooldownRemaining() const;
 
+	/** 改血瓶数（夹在 0～上限），同时记到 StageFlow，切关卡 / 回营地不丢。喝药、药水商人都走这里。 */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Potion")
+	void SetPotionCharges(int32 NewCharges);
+
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void SelfOnHurt(float Damage, FVector HitLocation, bool bHitReact = true) override;
 

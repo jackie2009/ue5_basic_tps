@@ -19,6 +19,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItemSystem|Editor")
 	static bool BuildAllInventoryWidgetBlueprints();
 
+	/** 营地商人交易界面：生成 WBP_ShopPanel，复制 WBP_InventoryScreen 为 WBP_ShopScreen 并把左边属性面板换成商人栏。可重复执行。 */
+	UFUNCTION(BlueprintCallable, Category = "ItemSystem|Editor")
+	static bool BuildShopWidgetBlueprints();
+
 	/** 实例化默认配置的 WBP_InventoryScreen 并校验全部 BindWidget 与子控件绑定 */
 	UFUNCTION(BlueprintCallable, Category = "ItemSystem|Editor")
 	static bool VerifyAllInventoryWidgetBlueprints();
