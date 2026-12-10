@@ -122,13 +122,13 @@ void UInventoryScreenWidget::UpdateTooltipPosition(const FGeometry& MyGeometry)
 	if (!bShow || !CS) return;
 
 	// 默认放在鼠标右下；右边放不下翻到左边，下边放不下往上推
-	const FVector2D Cursor = MyGeometry.AbsoluteToLocal(FSlateApplication::Get().GetCursorPos());
+	const FVector2D CursorPos = MyGeometry.AbsoluteToLocal(FSlateApplication::Get().GetCursorPos());
 	const FVector2D Screen = MyGeometry.GetLocalSize();
 	const FVector2D Size = TooltipBox->GetDesiredSize();
-	FVector2D Pos = Cursor + FVector2D(CursorOffset, CursorOffset);
+	FVector2D Pos = CursorPos + FVector2D(CursorOffset, CursorOffset);
 	if (Pos.X + Size.X > Screen.X - ScreenEdge)
 	{
-		Pos.X = Cursor.X - CursorOffset - Size.X;
+		Pos.X = CursorPos.X - CursorOffset - Size.X;
 	}
 	if (Pos.Y + Size.Y > Screen.Y - ScreenEdge)
 	{

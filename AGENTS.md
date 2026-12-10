@@ -86,3 +86,13 @@
 - **禁止**为测试方便而扩展或改动正式 C++ 框架，也不要为单个技能、特效、HUD 编写测试。
 - 现有长期测试仅保留 `Source/basic_tps/Test/` 下的 `CombatAttributeTests.cpp`、`CombatTargetFinderTests.cpp`、`CombatTargetingTests.cpp`（及 `CombatTestSkillLogic.h`）。修改伤害流水线或索敌规则时应保证它们通过；规则本身被有意修改时同步更新断言，而不是删除或注释测试。
 - 注意：同目录下的 `TestActorComponent` 被多个关卡引用、`eventtest/EventBusSubsystem` 不是测试代码，**不得**当作测试删除。
+
+---
+
+## 7. C++ 必须同时能在 Windows（MSVC）编过
+
+本工程在 Mac（clang）和 Windows（MSVC）上都会编译。MSVC 把一些警告当错误，规则比 clang 严，**Mac 编过不代表 Windows 能过**。写 C++ 时：
+
+- 局部变量、参数、lambda 参数**不能和类成员同名**，父类（引擎类）的成员也算（C4458）。常见坑：UWidget 子类里的 `Cursor`、`Slot`、`Visibility`、`ToolTip`、`Clipping`、`Navigation`；AActor / UActorComponent 子类里的 `Owner`、`Instigator`、`Tags`。
+- 内层作用域**不能重复用外层的变量名或参数名**（C4456 / C4457），包括 if 初始化语句、for 循环变量、lambda 内部。
+- 窄化转换写显式 cast（如 `UE_ARRAY_COUNT` 返回的 `size_t` → `int32`，`double` → `float`）。
