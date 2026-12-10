@@ -148,4 +148,8 @@ struct BASIC_TPS_API FSkillNodeViewState
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	int32 Branch = 0;
 
+	/** 需要盾牌且当前未装备盾牌 */
+	UPROPERTY(BlueprintReadOnly, Category = "Skill")
+	bool bMissingRequiredShield = false;
+
 };

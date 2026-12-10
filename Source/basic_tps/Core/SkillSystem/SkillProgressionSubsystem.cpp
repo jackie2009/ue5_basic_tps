@@ -5,6 +5,8 @@
 #include "UI/SkillPickWidget.h"
 #include "UI/SkillScreenWidget.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
+#include "basic_tps/Core/Character/SkillComponent.h"
+#include "basic_tps/Core/Effect/SkillLogicBase.h"
 #include "basic_tps/Core/ItemSystem/UI/Subsystem/ItemSystemUISubsystem.h"
 #include "basic_tps/Core/TableData/SkillBaseVo.h"
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
@@ -748,10 +750,15 @@ bool USkillProgressionSubsystem::BuildSkillViewState(int32 SkillID, FSkillNodeVi
 			ResolveSkillName(Entry->PrerequisiteSkillID, PreEntry ? PreEntry->DisplayNameOverride : FText::GetEmpty()));
 	}
 
+	const FSkillBaseVo* FirstLevelVo = nullptr;
 	if (UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::Get())
 	{
 		if (const TArray<FSkillBaseVo*>* Levels = Tables->SkillBaseMap.Find(Entry->SkillID))
 		{
+			if (Levels->Num() > 0)
+			{
+				FirstLevelVo = (*Levels)[0];
+			}
 			if (Levels->IsValidIndex(OutState.ShownLevel - 1) && (*Levels)[OutState.ShownLevel - 1])
 			{
 				const FSkillBaseVo* Vo = (*Levels)[OutState.ShownLevel - 1];
@@ -761,9 +768,12 @@ bool USkillProgressionSubsystem::BuildSkillViewState(int32 SkillID, FSkillNodeVi
 		}
 	}
 
-	if (const AHeroCharacter* Hero = GetCurrentLocalHero())
+	const AHeroCharacter* Hero = GetCurrentLocalHero();
+	if (Hero)
 	{
 		OutState.RageCost = Hero->GetSkillRageCostByID(Entry->SkillID);
+		const USkillLogicBase* Logic = (Hero->SkillComp && FirstLevelVo) ? Hero->SkillComp->FindSkillLogicTemplate(FirstLevelVo, 1) : nullptr;
+		OutState.bMissingRequiredShield = IsValid(Logic) && Logic->bRequireShield && !USkillLogicBase::HasEquippedShield(Hero);
 	}
 	else
 	{

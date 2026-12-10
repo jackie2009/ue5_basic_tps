@@ -429,8 +429,8 @@ bool FItemSystemStarterEquipmentTest::RunTest(const FString& Parameters)
 	const UItemSystemUISettings* Settings = GetDefault<UItemSystemUISettings>();
 	if (!TestNotNull(TEXT("ItemSystemUISettings exists"), Settings)) return false;
 
-	// 验证 DefaultGame.ini 中配置的起手装备（11110 小圆盾 + 11071 短剑）
-	TestEqual(TEXT("StarterItemIDs has 2 items"), Settings->StarterItemIDs.Num(), 2);
+	// 验证 DefaultGame.ini 中配置的起手装备（11071 短剑；初始不给盾牌）
+	TestEqual(TEXT("StarterItemIDs has 1 item"), Settings->StarterItemIDs.Num(), 1);
 	TestFalse(TEXT("bSeedTestItems is false by default"), Settings->bSeedTestItems);
 
 	UGameInstance* GI = NewObject<UGameInstance>(GEngine);
@@ -451,15 +451,11 @@ bool FItemSystemStarterEquipmentTest::RunTest(const FString& Parameters)
 	UItemSystemUISubsystem::GrantStarterItems(Bag, Equipment);
 
 	const FItemInstance MainHand = Equipment->GetItem(EEquipSlot::MainHand);
-	const FItemInstance SubHand = Equipment->GetItem(EEquipSlot::SubHand);
 	TestTrue(TEXT("MainHand equipped starter weapon"), MainHand.IsValid());
 	TestEqual(TEXT("MainHand starter weapon is Normal(white) quality"), MainHand.Quality, 0);
-	TestTrue(TEXT("SubHand equipped starter shield"), SubHand.IsValid());
-	TestEqual(TEXT("SubHand starter shield is Normal(white) quality"), SubHand.Quality, 0);
-	TestEqual(TEXT("SubHand starter shield has 0 affixes"), SubHand.DynamicAttributes.Num(), 0);
 
-	// 其余 8 个槽位应全部留空，背包为空
-	for (EEquipSlot EmptySlot : { EEquipSlot::Head, EEquipSlot::Body, EEquipSlot::Wrist, EEquipSlot::Feet,
+	// 其余 9 个槽位（含副手盾牌）应全部留空，背包为空
+	for (EEquipSlot EmptySlot : { EEquipSlot::SubHand, EEquipSlot::Head, EEquipSlot::Body, EEquipSlot::Wrist, EEquipSlot::Feet,
 		EEquipSlot::Finger1, EEquipSlot::Finger2, EEquipSlot::Neck, EEquipSlot::Belt })
 	{
 		TestFalse(FString::Printf(TEXT("Slot %d is empty"), static_cast<int32>(EmptySlot)), Equipment->GetItem(EmptySlot).IsValid());

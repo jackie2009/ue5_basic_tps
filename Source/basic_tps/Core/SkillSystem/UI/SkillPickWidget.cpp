@@ -30,6 +30,7 @@ namespace SkillPickStyle
 	const FLinearColor Muted(0.35f, 0.30f, 0.22f, 1.0f);
 	const FLinearColor NewGreen(0.35f, 0.90f, 0.35f, 1.0f);
 	const FLinearColor UpOrange(1.0f, 0.45f, 0.08f, 1.0f);
+	const FLinearColor WarnRed(1.0f, 0.18f, 0.14f, 1.0f);
 	const FLinearColor PipOn(1.0f, 0.60f, 0.15f, 1.0f);
 	const FLinearColor PipNext(0.30f, 1.0f, 0.30f, 1.0f);
 	const FLinearColor PipOff(0.05f, 0.04f, 0.03f, 1.0f);
@@ -243,6 +244,10 @@ void USkillPickWidget::BuildCard(int32 Index, int32 SkillID)
 
 	// 名字与等级
 	Add(MakeText(S.DisplayName.ToString(), 28, Gold, true), 14.0f);
+	if (S.bMissingRequiredShield)
+	{
+		Add(MakeText(TEXT("（装备盾牌才能使用）"), 15, WarnRed, true), 4.0f);
+	}
 	Card.LevelTag = MakeText(Card.bNewSkill ? FString(TEXT("新技能"))
 		: FString::Printf(TEXT("Lv%d  →  Lv%d"), S.Level, S.ShownLevel), 17, Card.bNewSkill ? NewGreen : UpOrange, true);
 	Add(Card.LevelTag, 4.0f);
