@@ -175,9 +175,9 @@ void AHeroCharacter::GetCharacterStatSections(TArray<FCharacterStatSection>& Out
 		const int32 AttackCost = GetAdjustedAttackStaminaCost(DefaultAttackStaminaCost);
 		S.Lines.Emplace(TEXT("普攻体力消耗"), FString::Printf(TEXT("%d（基础 %d）"), AttackCost, DefaultAttackStaminaCost),
 			AttackCost == DefaultAttackStaminaCost ? EmZero : EmNormal);
-		const int32 DodgeCost = GetAdjustedDodgeStaminaCost();
-		S.Lines.Emplace(TEXT("闪避体力消耗"), FString::Printf(TEXT("%d（基础 %d）"), DodgeCost, DodgeStaminaCost),
-			DodgeCost == DodgeStaminaCost ? EmZero : EmNormal);
+		const int32 JumpCost = GetAdjustedJumpStaminaCost();
+		S.Lines.Emplace(TEXT("跳跃体力消耗"), FString::Printf(TEXT("%d（基础 %d）"), JumpCost, JumpStaminaCost),
+			JumpCost == JumpStaminaCost ? EmZero : EmNormal);
 		S.Lines.Emplace(TEXT("无力区 / 疲劳区"), FString::Printf(TEXT("%d / %d"),
 			GetStaminaZoneCapacity(EStaminaZone::Exhausted), GetStaminaZoneCapacity(EStaminaZone::Fatigued)));
 		S.Lines.Emplace(TEXT("普通区 / 活力区"), FString::Printf(TEXT("%d / %d"),

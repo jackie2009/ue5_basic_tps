@@ -136,7 +136,7 @@ void UCombatHUDWidget::SyncHintKeyLabels()
 	{
 		HintJumpKeyText->SetText(JumpKeyText);
 	}
-	// 闪避那一行的键帽是没命名的文字控件：找行里标签以外的那个文字改成空格
+	// 原闪避那一行（现在是“Shift 按住加速跑”）的键帽是没命名的文字控件：找行里标签以外的那个文字改掉
 	if (IsValid(HintDodgeRow))
 	{
 		for (UWidget* Child : HintDodgeRow->GetAllChildren())
@@ -720,12 +720,11 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 	}
 	if (IsValid(HintDodgeRow))
 	{
-		HintDodgeRow->SetRenderOpacity(!bExhausted ? 1.0f : 0.42f);
+		HintDodgeRow->SetRenderOpacity(InHero->HasSprintStamina() ? 1.0f : 0.42f);
 	}
 	if (IsValid(HintJumpRow))
 	{
-		// 这一行现在是“Shift 加速跑”：疲劳区 / 无力区不能跑
-		HintJumpRow->SetRenderOpacity(InHero->HasSprintStamina() ? 1.0f : 0.42f);
+		HintJumpRow->SetRenderOpacity(InHero->CanHeroJump() ? 1.0f : 0.42f);
 	}
 
 	const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(InHero);

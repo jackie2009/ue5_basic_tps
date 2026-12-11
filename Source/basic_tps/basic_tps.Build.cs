@@ -22,7 +22,7 @@ public class basic_tps : ModuleRules
 			"SlateCore",
 			"DeveloperSettings" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "AIModule", "Json", "JsonUtilities", "RenderCore", "RHI", "MotionWarping" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "AIModule", "Json", "JsonUtilities", "RenderCore", "RHI" });
 
 		if (Target.bBuildEditor)
 		{

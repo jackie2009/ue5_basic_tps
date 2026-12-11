@@ -77,7 +77,7 @@ enum class EItemAffixAttr : uint8
 	LifeOnKill = 33 UMETA(DisplayName = "击杀回血"),
 	StaminaRegenPercent = 34 UMETA(DisplayName = "体力恢复速度%"),
 	AttackStaminaCostReduce = 35 UMETA(DisplayName = "攻击体力消耗降低%"),
-	DodgeStaminaCostReduce = 36 UMETA(DisplayName = "闪避体力消耗降低%"),
+	JumpStaminaCostReduce = 36 UMETA(DisplayName = "跳跃体力消耗降低%"),
 	VigorousCapacity = 37 UMETA(DisplayName = "活力区容量"),
 	ExhaustedCapacityReduce = 38 UMETA(DisplayName = "无力区容量缩减"),
 	FatiguePenaltyReduce = 39 UMETA(DisplayName = "疲劳惩罚减轻%"),

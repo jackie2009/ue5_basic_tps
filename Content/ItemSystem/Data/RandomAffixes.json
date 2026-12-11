@@ -994,7 +994,7 @@
     },
     {
       "ID": 12036,
-      "Name": "闪避体力消耗降低",
+      "Name": "跳跃体力消耗降低",
       "bEnable": true,
       "bPercentData": true,
       "PreName": "狐狸之",
@@ -2224,7 +2224,7 @@
     },
     {
       "ID": 1036,
-      "Name": "闪避体力消耗降低",
+      "Name": "跳跃体力消耗降低",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "狐狸之",
@@ -3454,7 +3454,7 @@
     },
     {
       "ID": 2036,
-      "Name": "闪避体力消耗降低",
+      "Name": "跳跃体力消耗降低",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "狐狸之",
@@ -4684,7 +4684,7 @@
     },
     {
       "ID": 3036,
-      "Name": "闪避体力消耗降低",
+      "Name": "跳跃体力消耗降低",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "狐狸之",
@@ -5914,7 +5914,7 @@
     },
     {
       "ID": 4036,
-      "Name": "闪避体力消耗降低",
+      "Name": "跳跃体力消耗降低",
       "bEnable": true,
       "bPercentData": true,
       "PreName": "狐狸之",
@@ -7144,7 +7144,7 @@
     },
     {
       "ID": 11036,
-      "Name": "闪避体力消耗降低",
+      "Name": "跳跃体力消耗降低",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "狐狸之",
@@ -8374,7 +8374,7 @@
     },
     {
       "ID": 5036,
-      "Name": "闪避体力消耗降低",
+      "Name": "跳跃体力消耗降低",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "狐狸之",
@@ -9604,7 +9604,7 @@
     },
     {
       "ID": 8036,
-      "Name": "闪避体力消耗降低",
+      "Name": "跳跃体力消耗降低",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "狐狸之",
@@ -10834,7 +10834,7 @@
     },
     {
       "ID": 7036,
-      "Name": "闪避体力消耗降低",
+      "Name": "跳跃体力消耗降低",
       "bEnable": false,
       "bPercentData": true,
       "PreName": "狐狸之",

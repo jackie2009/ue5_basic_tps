@@ -46,8 +46,9 @@ protected:
 	virtual void PreInitializeComponents() override;
 	virtual void PostInitializeComponents() override;
 
-	/** 英雄不能跳（2026-12-11 定：只留闪避，台阶靠关卡坡道 / 自动迈步） */
-	virtual bool CanJumpInternal_Implementation() const override { return false; }
+	virtual bool CanJumpInternal_Implementation() const override;
+	virtual void OnJumped_Implementation() override;
+	virtual void Landed(const FHitResult& Hit) override;
 
 #if WITH_EDITOR
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
@@ -90,9 +91,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0"))
 	int32 DefaultAttackStaminaCost = 10;
 
-	/** 闪避消耗的体力 */
+	/** 跳跃消耗的体力（无力区不能跳；装备“跳跃体力消耗降低%”可降低，最多 75%） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0"))
-	int32 DodgeStaminaCost = 20;
+	int32 JumpStaminaCost = 15;
 
 	/** 站立与普通移动时的自然体力恢复速率（点/秒） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0.0"))
@@ -102,65 +103,37 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0.0"))
 	float StaminaRegenDelay = 0.8f;
 
-	// ---------------- 闪避（空格 + 方向）与加速跑（按住 Shift） ----------------
+	// ---------------- 跳跃（空格）与加速跑（按住 Shift）（12-11：闪避删除，躲大招靠走位和方向跳） ----------------
 
-	/** 闪避按键（没配就用 /Game/Input/Actions/IA_Dodge，IMC_Default 里是空格） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "闪避按键"))
-	TObjectPtr<UInputAction> DodgeInputAction = nullptr;
+	/** 跳跃按键（没配就用 /Game/Input/Actions/IA_Jump，IMC_Default 里是空格） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Jump", meta = (DisplayName = "跳跃按键"))
+	TObjectPtr<UInputAction> JumpInputAction = nullptr;
 
-	/** 按移动方向选动作：前 / 后 / 左 / 右（没按方向 = 往后撤）。没配就按 /Game/Combat/Hero/AM_Hero_Dodge_F/B/L/R 找 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "闪避动作·前"))
-	TObjectPtr<UAnimMontage> DodgeMontageForward = nullptr;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "闪避动作·后"))
-	TObjectPtr<UAnimMontage> DodgeMontageBack = nullptr;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "闪避动作·左"))
-	TObjectPtr<UAnimMontage> DodgeMontageLeft = nullptr;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "闪避动作·右"))
-	TObjectPtr<UAnimMontage> DodgeMontageRight = nullptr;
-
-	/** 闪避位移放大倍率（动作自带约 2 米，乘这个倍率；原蓝图就是 1.7） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "闪避位移倍率", ClampMin = "0.1", ClampMax = "4.0"))
-	float DodgeRootMotionScale = 1.7f;
-
-	/** 两次闪避的最短间隔：闪避用来躲 Boss 大招和远程，不是用来躲普攻的 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "闪避冷却（秒）", ClampMin = "0.0"))
-	float DodgeCooldown = 1.5f;
-
-	/** 闪避开始后多久内无敌（很短，主要靠位移离开攻击范围；贴地冲击波要卡这段穿过去） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "闪避无敌时间（秒）", ClampMin = "0.0"))
-	float DodgeInvulnerableTime = 0.2f;
+	/** 按着方向起跳时，水平速度直接设成这个值（跳得远），空中不减速；不按方向就原地跳。高度看移动组件的 JumpZVelocity */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Jump", meta = (DisplayName = "方向跳水平速度", ClampMin = "0.0"))
+	float JumpHorizontalSpeed = 950.0f;
 
 	/** 加速跑按键（没配就用 /Game/Input/Actions/IA_Sprint，IMC_Default 里是左 Shift，按住生效） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "加速跑按键"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Sprint", meta = (DisplayName = "加速跑按键"))
 	TObjectPtr<UInputAction> SprintInputAction = nullptr;
 
 	/** 按住加速跑时的移速倍率（蓝图 Move 乘到 MaxWalkSpeed 上） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "加速跑移速倍率", ClampMin = "1.0", ClampMax = "3.0"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Sprint", meta = (DisplayName = "加速跑移速倍率", ClampMin = "1.0", ClampMax = "3.0"))
 	float SprintSpeedScale = 1.5f;
 
 	/** 加速跑每秒消耗的体力；跑的时候不恢复体力，体力掉进疲劳区就停，要松开 Shift 再按才能再跑 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "加速跑每秒体力消耗", ClampMin = "0.0"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Sprint", meta = (DisplayName = "加速跑每秒体力消耗", ClampMin = "0.0"))
 	float SprintStaminaPerSecond = 5.0f;
 
 	/** 体力是否够加速跑（普通区 / 活力区才行，疲劳区 / 无力区不行） */
-	UFUNCTION(BlueprintPure, Category = "Combat|Dodge")
+	UFUNCTION(BlueprintPure, Category = "Combat|Sprint")
 	bool HasSprintStamina() const;
 
-	/** 按当前移动方向闪避（检查冷却、体力、动作状态），成功返回 true */
-	UFUNCTION(BlueprintCallable, Category = "Combat|Dodge")
-	bool TryDodge();
-
-	UFUNCTION(BlueprintPure, Category = "Combat|Dodge")
-	float GetDodgeCooldownRemaining() const;
-
-	UFUNCTION(BlueprintPure, Category = "Combat|Dodge")
+	UFUNCTION(BlueprintPure, Category = "Combat|Sprint")
 	bool IsSprinting() const;
 
 	/** 移速倍率（加速跑），蓝图 Move 乘到 MaxWalkSpeed 上（旧名 GetGuardMoveSpeedScale，有函数重定向） */
-	UFUNCTION(BlueprintPure, Category = "Combat|Dodge")
+	UFUNCTION(BlueprintPure, Category = "Combat|Sprint")
 	float GetMoveSpeedScale() const { return IsSprinting() ? SprintSpeedScale : 1.0f; }
 
 	/** 体力区域变化委托 */
@@ -259,9 +232,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
 	int32 GetAdjustedAttackStaminaCost(int32 BaseCost) const;
 
-	/** 应用“闪避体力消耗降低%”后的闪避体力消耗（降低最多 75%） */
+	/** 应用“跳跃体力消耗降低%”后的跳跃体力消耗（降低最多 75%） */
 	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	int32 GetAdjustedDodgeStaminaCost() const;
+	int32 GetAdjustedJumpStaminaCost() const;
 
 	/** 实际体力恢复速度：StaminaRegenRate ×（1 + 体力恢复速度%）× 中毒系数 */
 	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
@@ -365,9 +338,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
 	bool CanHeroAttack() const;
 
-	/** 当前体力状态是否允许闪避 */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	bool CanHeroDodge() const;
+	bool CanHeroJump() const;
 
 	/** 获取指定体力区域对应的攻击伤害倍率 */
 	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
@@ -381,10 +352,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Combat|Stamina")
 	bool ConsumeStamina(int32 Cost, bool bAllowInExhausted = false);
 
-	/** 尝试执行闪避体力判定并扣除体力（蓝图可直接调用） */
-	UFUNCTION(BlueprintCallable, Category = "Combat|Stamina")
-	bool TryConsumeDodgeStamina();
-
 	/** 额外补充体力（药水/增益用，可突破普通上限进入活力区，上限为 TotalStaminaMax） */
 	UFUNCTION(BlueprintCallable, Category = "Combat|Stamina")
 	void AddBonusStamina(int32 Amount);
@@ -392,7 +359,7 @@ public:
 	/** 记录本次攻击出手时的体力区域，避免攻击消耗体力后命中瞬间误按更低区间结算 */
 	void CaptureAttackStaminaZoneSnapshot();
 
-	/** 当前是否处于阻止体力自然恢复的动作中（攻击、闪避） */
+	/** 当前是否处于阻止体力自然恢复的状态（攻击、加速跑、空中） */
 	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
 	bool IsStaminaRegenBlocked() const;
 
@@ -467,19 +434,18 @@ public:
 
 private:
 	void HandlePotionInput() { TryDrinkPotion(); }
-	void HandleDodgeInput() { TryDodge(); }
 	void HandleSprintPressed() { bSprintHeld = true; }
 	void HandleSprintReleased() { bSprintHeld = false; bSprintLockedOut = false; }
+	void HandleJumpPressed() { Jump(); }
+	void HandleJumpReleased() { StopJumping(); }
+	bool bLeapJump = false;
+	float SavedBrakingDecelFalling = 0.0f;
+	bool bSavedSeparateBrakingFriction = false;
 	void TickSprint(float DeltaTime);
 	bool bSprintLockedOut = false;
 	float SprintDrainAccumulator = 0.0f;
-	void TickDodge();
 	void TickPotion(float DeltaTime);
-	UAnimMontage* PickDodgeMontage();
 	bool bSprintHeld = false;
-	double DodgeReadyTime = 0.0;
-	double DodgeInvulnerableUntil = 0.0;
-	bool bDodgeInvulnerable = false;
 	double PotionReadyTime = 0.0;
 	bool bDrinking = false;
 	bool bSipped = false;
@@ -490,7 +456,6 @@ private:
 	void EnsureStaminaArrayNormalized();
 	void UpdateStaminaRegen(float DeltaTime);
 	void CheckAndBroadcastZoneChange();
-	bool IsDodgeMontage(const UAnimMontage* Montage) const;
 	int32 GetHeroAttr(int32 AttributeID) const;
 	void TryBindEquipment();
 
@@ -509,16 +474,8 @@ private:
 	float CarriedVitalsWait = 0.0f;
 	void ApplyCarriedVitals();
 
-	UFUNCTION()
-	void HandleMontageStarted(UAnimMontage* Montage);
-
-	UFUNCTION()
-	void HandleMontageEnded(UAnimMontage* Montage, bool bInterrupted);
-
 	float StaminaRegenAccumulator = 0.0f;
 	double LastStaminaConsumeTime = -1000.0;
-	bool bIsDodging = false;
-	TWeakObjectPtr<UAnimMontage> ActiveDodgeMontage;
 
 	EStaminaZone LastBroadcastZone = EStaminaZone::Normal;
 	EStaminaZone LastAttackZoneSnapshot = EStaminaZone::Normal;

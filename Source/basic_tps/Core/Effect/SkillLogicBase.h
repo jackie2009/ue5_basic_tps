@@ -182,7 +182,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Damage", meta = (DisplayName = "技能破甲%", ClampMin = "0", ClampMax = "100"))
 	int32 ArmorPenetrationPercent = 0;
 
-	/** 不可被英雄的盾牌被动格挡（Boss 冲击波这类要靠闪避 / 走位躲开的大招） */
+	/** 不可被英雄的盾牌被动格挡（Boss 冲击波这类要靠跳跃 / 走位躲开的大招） */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damage", meta = (DisplayName = "不可格挡"))
 	bool bUnblockable = false;
 	void Init(ACombatCharacter* InOwner, USkillComponent* InSkillComp,FEffectContext InInitEffectContext);

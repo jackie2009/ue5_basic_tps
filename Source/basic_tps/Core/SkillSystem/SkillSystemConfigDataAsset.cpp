@@ -27,7 +27,7 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
 			E.SkillID = 100011; // 旋风斩
 			E.DisplayNameOverride = FText::FromString(TEXT("旋风斩"));
-			E.DescriptionOverride = FText::FromString(TEXT("按住持续旋转，每 0.5 秒对身边敌人造成 60% 武器伤害（带武器元素），每下消耗 8 体力，打中获得 0.1 怒气；松开或体力进入无力区时收招。旋转时不能闪避。"));
+			E.DescriptionOverride = FText::FromString(TEXT("按住持续旋转，每 0.5 秒对身边敌人造成 60% 武器伤害（带武器元素），每下消耗 8 体力，打中获得 0.1 怒气；松开或体力进入无力区时收招。"));
 			E.Tier = 2;
 			E.bUnlockedByDefault = false;
 		}

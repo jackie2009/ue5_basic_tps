@@ -280,7 +280,7 @@ void UShopScreenWidget::SellCarried()
 
 bool UShopScreenWidget::HandleBagCellClick(int32 Cell, const FPointerEvent& Event)
 {
-	// 交易时右键背包里的东西 = 直接卖（暗黑3/4 习惯；Ctrl / Shift 是格挡 / 闪避键，不拿来当修饰键）。穿戴改用拖到装备栏
+	// 交易时右键背包里的东西 = 直接卖（暗黑3/4 习惯；Shift 是加速跑键，不拿来当修饰键）。穿戴改用拖到装备栏
 	if (Event.GetEffectingButton() != EKeys::RightMouseButton) return false;
 	if (!Bag || (Interaction && Interaction->IsCarrying())) return false;
 	const UShopSubsystem* Shop = UShopSubsystem::Get(this);

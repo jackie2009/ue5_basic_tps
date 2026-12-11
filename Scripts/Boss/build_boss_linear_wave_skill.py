@@ -3,7 +3,7 @@
 第一关 Boss（腐朽骷髅王 1119）专属线性攻击：幽冥裂斩波（ID 200013）
 —— 资产与技能逻辑生成脚本（纯资产/蓝图，零 C++ 侵入，可重复执行）
 
-设计定位（2026-12-11 起：主动格挡、跳跃已删除，两招都靠闪避 / 走位躲，见 游戏设计/16）：
+设计定位（2026-12-11 起：主动格挡、闪避已删除，靠走位 / 跳跃躲，见 游戏设计/16）：
   - 震地冲击波 (200011)：橙红贴地 360° 扩散低环，不可举盾格挡（bUnblockable=true）→ 必须跳跃 (Space)
   - 幽冥裂斩波 (200013)：幽青/冰蓝高墙式直线剑气波（长 12.5m、宽 2.2m、高 2.4m），
     蓄力前半段追踪玩家朝向、临发前锁定方向，垂直覆盖 -80~260cm（跳跃无法越过）、速度 2800 cm/s，
@@ -405,7 +405,7 @@ def create_sklg_shell(am):
         "damage_percent": 140,
         "base_harm": 0,
         "use_gear_elements": True,
-        "unblockable": True,  # 2026-12-11：不可格挡，靠侧移 / 侧向闪避躲
+        "unblockable": True,  # 2026-12-11：不可格挡，靠侧移 / 向侧面跳开躲
         "skill_montage": am,
         "magic_effect_emitter_class": emitter_cls,
         "WaveLength": 1250.0,
@@ -819,7 +819,7 @@ def build_beam_mgef(mi_wave, mi_edge, sklg_path):
     link(t_loc, "ReturnValue", hit_vfx, "Location")
     set_val(hit_vfx, "Scale", "1.1,1.1,1.1")
 
-    # 2026-12-11：主动举盾已删除，命中就播音效（这一招不可格挡，靠侧移 / 侧向闪避躲）
+    # 2026-12-11：主动举盾已删除，命中就播音效（这一招不可格挡，靠侧移 / 向侧面跳开躲）
     hit_sfx = pos(ge_h.add_call_function_node("/Script/Engine.GameplayStatics:PlaySoundAtLocation"), 4000, 80)
     link(hit_vfx, "then", hit_sfx, "execute")
     set_val(hit_sfx, "Sound", SFX_HIT)
@@ -1046,7 +1046,7 @@ def update_skill_table():
         "CD": "8000",
         "MaxCharges": "1",
         "icon": "",
-        "desc": "蓄力后向前方释放高墙式高速直线剑气波，不可格挡；蓄力时侧移或侧向闪避躲开。",
+        "desc": "蓄力后向前方释放高墙式高速直线剑气波，不可格挡；蓄力时侧移或向侧面跳开躲开。",
         "extraValues": "",
     }
     for k, v in vals.items():

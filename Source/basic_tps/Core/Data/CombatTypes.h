@@ -52,7 +52,7 @@ namespace AttributeEnum
 	constexpr int8 LifeOnKill = 33;              // 击杀回血
 	constexpr int8 StaminaRegenPercent = 34;     // 体力恢复速度 %
 	constexpr int8 AttackStaminaCostReduce = 35; // 攻击体力消耗降低 %
-	constexpr int8 DodgeStaminaCostReduce = 36;  // 闪避体力消耗降低 %
+	constexpr int8 JumpStaminaCostReduce = 36;   // 跳跃体力消耗降低 %（12-11 前是闪避）
 	constexpr int8 VigorousCapacity = 37;        // 活力区容量 +
 	constexpr int8 ExhaustedCapacityReduce = 38; // 无力区容量 −
 	constexpr int8 FatiguePenaltyReduce = 39;    // 疲劳惩罚减轻 %

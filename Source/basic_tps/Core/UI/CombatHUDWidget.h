@@ -39,18 +39,18 @@ public:
 	TSubclassOf<UCombatHUDSkillSlotWidget> SkillSlotWidgetClass;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
-	FText DodgeHintText = NSLOCTEXT("CombatHUD", "DodgeHint", "闪避");
+	FText DodgeHintText = NSLOCTEXT("CombatHUD", "SprintHint", "按住加速跑");
 
-	/** 闪避键帽文字（跳跃删掉后闪避改到空格） */
+	/** 原“闪避”那一行（控件名仍是 HintDodge*），12-11 起显示“Shift 按住加速跑” */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
-	FText DodgeKeyText = NSLOCTEXT("CombatHUD", "DodgeKey", "Space");
+	FText DodgeKeyText = NSLOCTEXT("CombatHUD", "DodgeKey", "Shift");
 
-	/** 原“跳跃”那一行现在显示“Shift 加速跑”（控件名仍是 HintJump*） */
+	/** 跳跃那一行（空格） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
-	FText JumpHintText = NSLOCTEXT("CombatHUD", "SprintHint", "加速跑");
+	FText JumpHintText = NSLOCTEXT("CombatHUD", "JumpHint", "跳跃");
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
-	FText JumpKeyText = NSLOCTEXT("CombatHUD", "SprintKey", "Shift");
+	FText JumpKeyText = NSLOCTEXT("CombatHUD", "JumpKey", "Space");
 
 	/** 手动触发一次四段体力条比例刷新（通常每帧自动监测，无需手动调用） */
 	UFUNCTION(BlueprintCallable, Category = "HUD|Stamina")

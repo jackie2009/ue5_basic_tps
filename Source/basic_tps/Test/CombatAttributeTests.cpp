@@ -406,8 +406,8 @@ bool FCombatResourceAttributes::RunTest(const FString& Parameters)
 
 	SetAttr(Hero, AttributeEnum::AttackStaminaCostReduce, 50);
 	TestEqual(TEXT("Attack stamina cost -50%"), Hero->GetAdjustedAttackStaminaCost(10), 5);
-	SetAttr(Hero, AttributeEnum::DodgeStaminaCostReduce, 100);
-	TestEqual(TEXT("Dodge stamina cost reduction capped at 75%"), Hero->GetAdjustedDodgeStaminaCost(), 5);
+	SetAttr(Hero, AttributeEnum::JumpStaminaCostReduce, 100);
+	TestEqual(TEXT("Jump stamina cost reduction capped at 75%"), Hero->GetAdjustedJumpStaminaCost(), FMath::Max(1, FMath::RoundToInt(Hero->JumpStaminaCost * 0.25f)));
 
 	SetAttr(Hero, AttributeEnum::FatiguePenaltyReduce, 50);
 	TestTrue(TEXT("Fatigue penalty halved: 0.7 -> 0.85"),
