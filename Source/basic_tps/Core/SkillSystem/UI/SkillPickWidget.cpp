@@ -48,6 +48,7 @@ namespace SkillPickStyle
 	constexpr float EnterOffset = 260.0f;   // 从下方多远切入
 	constexpr float PickDuration = 0.50f;
 	constexpr float LeaveDuration = 0.25f;
+	constexpr float PauseLeadTime = 0.1f;   // 入场动画还剩这么久时暂停游戏（之前游戏照常跑，不会突然卡住）
 
 	static float EaseOutCubic(float T)
 	{
@@ -491,6 +492,13 @@ void USkillPickWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	const float Dt = FMath::Clamp(InDeltaTime, 0.0f, 0.05f);
 	PhaseTime += Dt;
 	OpenTime += Dt;
+
+	if (!bPauseRequested && Subsystem
+		&& (Phase != EPhase::Enter || PhaseTime >= EnterStagger * FMath::Max(0, Cards.Num() - 1) + EnterDuration - PauseLeadTime))
+	{
+		bPauseRequested = true;
+		Subsystem->RequestPickPause();
+	}
 
 	// 背景与标题：打开时淡入、标题下落；全部选完时淡出
 	const float Fade = (Phase == EPhase::Leave)

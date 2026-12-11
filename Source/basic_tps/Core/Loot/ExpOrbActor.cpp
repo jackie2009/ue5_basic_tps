@@ -690,6 +690,25 @@ void AExpOrbActor::UpdateMagnetizingState(float DeltaTime, float TimeSec)
 	}
 }
 
+bool AExpOrbActor::IsHeadingTo(const AActor* Collector) const
+{
+	if (!Collector)
+	{
+		return false;
+	}
+	switch (OrbState)
+	{
+	case EExpOrbState::Anticipation:
+	case EExpOrbState::Magnetizing:
+		return true;
+	case EExpOrbState::Burst:
+	case EExpOrbState::Hover:
+		return FVector::Dist(HoverAnchorLoc, GetCollectorChestLocation(Collector)) <= MagnetRadius;
+	default:
+		return false;
+	}
+}
+
 void AExpOrbActor::TriggerAbsorption(APawn* Collector)
 {
 	if (OrbState == EExpOrbState::Absorbing)

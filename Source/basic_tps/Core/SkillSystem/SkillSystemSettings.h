@@ -44,6 +44,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Progression", meta = (ClampMin = "0.0", ClampMax = "100.0"))
 	float SkillExpMultiplier = 1.0f;
 
+	/** 攒够技能点时，附近还有会自己飞过来的经验球 / 金币球，就等它们都吸完再弹三选一；最后一颗吸完后再等这么久（吸收特效播完） */
+	UPROPERTY(Config, EditAnywhere, Category = "Progression", meta = (DisplayName = "三选一：吸完球后再等（秒）", ClampMin = "0.0", ClampMax = "2.0"))
+	float PickOrbSettleSeconds = 0.3f;
+
+	/** 等球最多等多久，到时间不管还有没有球都弹 */
+	UPROPERTY(Config, EditAnywhere, Category = "Progression", meta = (DisplayName = "三选一：等球最长（秒）", ClampMin = "0.0", ClampMax = "10.0"))
+	float PickOrbMaxWaitSeconds = 3.0f;
+
 	/** 技能分支“首个目标眩晕”用的 Buff（持续时间 = 眩晕秒数） */
 	UPROPERTY(Config, EditAnywhere, Category = "Branch", meta = (DisplayName = "分支眩晕 Buff"))
 	TSoftClassPtr<UBuffLogicBase> StunBuffClass =

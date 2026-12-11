@@ -102,4 +102,5 @@ private:
 	float PhaseTime = 0.0f;
 	float OpenTime = 0.0f;
 	int32 PickedIndex = INDEX_NONE;
+	bool bPauseRequested = false;
 };

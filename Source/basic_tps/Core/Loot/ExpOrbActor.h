@@ -257,6 +257,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ExpOrb")
 	EExpOrbState GetOrbState() const { return OrbState; }
 
+	/** 不用 Collector 移动也会自己飞过去：正在蓄力 / 飞行，或落点已在磁吸半径内（还在爆出、悬停保护期） */
+	bool IsHeadingTo(const AActor* Collector) const;
+
 	// ==================== 蓝图扩展事件 ====================
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "ExpOrb")

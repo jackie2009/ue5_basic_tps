@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
 #include "Subsystems/LocalPlayerSubsystem.h"
 #include "SkillSystemTypes.h"
 #include "SkillProgressionSubsystem.generated.h"
@@ -182,6 +183,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|UI")
 	void ClosePickScreen();
 
+	/** 三选一入场动画快结束（或玩家已经点了）时由界面调用：这时才暂停游戏 */
+	void RequestPickPause();
+
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|UI")
 	bool IsPickScreenOpen() const;
 
@@ -212,6 +216,9 @@ private:
 	void OfferPickIfNeeded();
 	void RollPickChoices();
 	void UpdatePickPause();
+	bool AreOrbsIncoming() const;
+	bool TickPickDelay(float DeltaTime);
+	void StopPickDelay();
 	FString ResolveSkillName(int32 SkillID, const FText& OverrideName) const;
 	FString ResolveSkillDescription(int32 SkillID, const FText& OverrideDesc, int32 Level = 1) const;
 
@@ -230,6 +237,12 @@ private:
 	bool bProgressionInitialized = false;
 	bool bPrevShowCursor = false;
 	bool bPausedForPick = false;
+	bool bPickPauseRequested = false;
+
+	/** 等附近经验球吸完再弹三选一 */
+	FTSTicker::FDelegateHandle PickDelayTicker;
+	float PickDelayElapsed = 0.0f;
+	float PickDelayQuietTime = 0.0f;
 
 	int64 TotalSkillExp = 0;
 	int64 ExpConsumedForEarnedPoints = 0;

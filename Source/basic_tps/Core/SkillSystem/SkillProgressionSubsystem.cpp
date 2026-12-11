@@ -8,6 +8,7 @@
 #include "basic_tps/Core/Character/SkillComponent.h"
 #include "basic_tps/Core/Effect/SkillLogicBase.h"
 #include "basic_tps/Core/ItemSystem/UI/Subsystem/ItemSystemUISubsystem.h"
+#include "basic_tps/Core/Loot/ExpOrbActor.h"
 #include "basic_tps/Core/TableData/SkillBaseVo.h"
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 #include "Engine/DataTable.h"
@@ -15,6 +16,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
@@ -162,6 +164,7 @@ void USkillProgressionSubsystem::Deinitialize()
 		FSlateApplication::Get().UnregisterInputPreProcessor(InputProcessor);
 	}
 	InputProcessor.Reset();
+	StopPickDelay();
 	FCoreUObjectDelegates::PreLoadMap.Remove(PreLoadMapHandle);
 	if (SkillScreen)
 	{
@@ -490,15 +493,84 @@ void USkillProgressionSubsystem::OfferPickIfNeeded()
 	{
 		RollPickChoices();
 	}
-	if (HasPendingPick() && !IsPickScreenOpen())
+	// 不马上弹：等附近会自己飞过来的球都吸完（TickPickDelay），吸收特效播完再弹，不打断拾取
+	if (HasPendingPick() && !IsPickScreenOpen() && !PickDelayTicker.IsValid())
 	{
-		OpenPickScreen();
+		PickDelayElapsed = 0.0f;
+		PickDelayQuietTime = 0.0f;
+		PickDelayTicker = FTSTicker::GetCoreTicker().AddTicker(
+			FTickerDelegate::CreateUObject(this, &USkillProgressionSubsystem::TickPickDelay));
+	}
+}
+
+bool USkillProgressionSubsystem::AreOrbsIncoming() const
+{
+	const APlayerController* PC = GetPlayerController();
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	UWorld* World = Pawn ? Pawn->GetWorld() : nullptr;
+	if (!World)
+	{
+		return false;
+	}
+	for (TActorIterator<AExpOrbActor> It(World); It; ++It)
+	{
+		if (It->IsHeadingTo(Pawn))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool USkillProgressionSubsystem::TickPickDelay(float DeltaTime)
+{
+	if (IsPickScreenOpen() || !HasPendingPick())
+	{
+		PickDelayTicker.Reset();
+		return false;
+	}
+	// 别的界面暂停了游戏：球不会动，也不计时
+	const APlayerController* PC = GetPlayerController();
+	if (!PC || UGameplayStatics::IsGamePaused(PC))
+	{
+		return true;
+	}
+	const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
+	const float Settle = Settings ? Settings->PickOrbSettleSeconds : 0.3f;
+	const float MaxWait = Settings ? Settings->PickOrbMaxWaitSeconds : 3.0f;
+	PickDelayElapsed += DeltaTime;
+	PickDelayQuietTime = AreOrbsIncoming() ? 0.0f : PickDelayQuietTime + DeltaTime;
+	if (PickDelayQuietTime < Settle && PickDelayElapsed < MaxWait)
+	{
+		return true;
+	}
+	PickDelayTicker.Reset();
+	OpenPickScreen();
+	return false;
+}
+
+void USkillProgressionSubsystem::StopPickDelay()
+{
+	if (PickDelayTicker.IsValid())
+	{
+		FTSTicker::GetCoreTicker().RemoveTicker(PickDelayTicker);
+		PickDelayTicker.Reset();
+	}
+}
+
+void USkillProgressionSubsystem::RequestPickPause()
+{
+	if (!bPickPauseRequested)
+	{
+		bPickPauseRequested = true;
+		UpdatePickPause();
 	}
 }
 
 void USkillProgressionSubsystem::UpdatePickPause()
 {
-	const bool bWantPause = IsPickScreenOpen();
+	// 三选一入场动画期间游戏照常跑，动画快结束时（界面调 RequestPickPause）才暂停
+	const bool bWantPause = IsPickScreenOpen() && bPickPauseRequested;
 	if (bWantPause == bPausedForPick)
 	{
 		return;
@@ -1014,6 +1086,7 @@ void USkillProgressionSubsystem::OpenPickScreen()
 	{
 		return;
 	}
+	bPickPauseRequested = false;
 	PickScreen->Setup(this);
 	const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
 	PickScreen->AddToViewport((Settings ? Settings->ZOrder : 55) + 5);
@@ -1037,6 +1110,7 @@ void USkillProgressionSubsystem::ClosePickScreen()
 	}
 	PickScreen->RemoveFromParent();
 	PickScreen = nullptr;
+	bPickPauseRequested = false;
 	if (APlayerController* PC = GetPlayerController())
 	{
 		PC->SetInputMode(FInputModeGameOnly());
@@ -1048,6 +1122,7 @@ void USkillProgressionSubsystem::ClosePickScreen()
 
 void USkillProgressionSubsystem::HandlePreLoadMap(const FString& MapName)
 {
+	StopPickDelay();
 	ClosePickScreen();
 	CloseSkillScreen();
 	const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
