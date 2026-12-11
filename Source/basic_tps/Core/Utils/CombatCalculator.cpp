@@ -11,6 +11,7 @@
 #include "basic_tps/Core/Character/BuffComponent.h"
 #include "basic_tps/Core/Character/CombatComponent.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
+#include "basic_tps/Core/Presentation/DamagePopUpSystem.h"
 #include "basic_tps/Core/Character/MonsterCharacter.h"
 #include "basic_tps/Core/Character/SkillComponent.h"
 #include "basic_tps/Core/Loot/LootWorldSubsystem.h"
@@ -40,10 +41,16 @@ namespace CombatCalcInternal
 		return (Character && Character->CharacterDataComp) ? Character->CharacterDataComp->GetAttr(AttributeID) : 0;
 	}
 
-	/** 攻击方破甲（0～1）：伤害计算时对方护甲、格挡减伤只按 (1 − 破甲) 生效 */
-	static float GetArmorPenetration(const ACombatCharacter* Attacker)
+	/**
+	 * 这一下的总破甲（0～1）：对方护甲、格挡减伤只按 (1 − 总破甲) 生效。
+	 * 角色破甲（属性 44）和技能破甲（技能逻辑“技能破甲%”）不相加，而是 (1 − 角色) × (1 − 技能) 相乘：
+	 * 角色 60%、技能 40% → 剩 0.4 × 0.6 = 24%，总破甲 76%。
+	 */
+	static float GetArmorPenetration(const ACombatCharacter* Attacker, const USkillLogicBase* SkillLogic)
 	{
-		return FMath::Clamp(GetAttr(Attacker, AttributeEnum::ArmorPenetration), 0, 100) / 100.0f;
+		const float CharacterPen = FMath::Clamp(GetAttr(Attacker, AttributeEnum::ArmorPenetration), 0, 100) / 100.0f;
+		const float SkillPen = SkillLogic ? FMath::Clamp(SkillLogic->ArmorPenetrationPercent, 0, 100) / 100.0f : 0.0f;
+		return 1.0f - (1.0f - CharacterPen) * (1.0f - SkillPen);
 	}
 
 	static int32 ElementAddAttr(int32 Element)
@@ -251,26 +258,30 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
     Result.Victim=Defencer;
     Result.SkillVo=&SkillVo;
     Result.SkillID=SkillVo.ID;
-    Result.Calc.ArmorPenetration = CombatCalcInternal::GetArmorPenetration(Attacker);
+    Result.Calc.ArmorPenetration = CombatCalcInternal::GetArmorPenetration(Attacker,
+        IsValid(EffectContext.SkillLogic) ? EffectContext.SkillLogic.Get() : nullptr);
     // 无敌（跳斩滞空等）：这一下完全落空，不扣血、不判定元素、不产怒气
     if (Defencer && Defencer->CharacterDataComp && Defencer->CharacterDataComp->ActionTags.HasTag(FCombatTags::State_Invulnerable))
     {
         Result.bIsMiss = true;
         return Result;
     }
-    // 英雄持续举盾：正面挡住远程与直线攻击（免伤并扣少量体力，不做弹反硬直或反击增伤）；不可举盾格挡的技能穿透举盾
+    // 英雄被动格挡（暗黑2式）：按盾牌“格挡几率”挡下这一下，挡住全免伤；攻击方有破甲时只挡 (1 − 破甲)，剩下的照常算伤害。
+    // 不可格挡的技能（Boss 冲击波等）不判定；附加伤害 / 持续伤害不走这里，本来就挡不了
     if (AHeroCharacter* HeroVictim = Cast<AHeroCharacter>(Defencer))
     {
-        const USkillLogicBase* GuardCheckLogic = IsValid(EffectContext.SkillLogic) ? EffectContext.SkillLogic.Get() : nullptr;
-        if (Attacker != Defencer && !(GuardCheckLogic && GuardCheckLogic->bUnblockable) && HeroVictim->TryGuardHit(Attacker))
+        const USkillLogicBase* BlockCheckLogic = IsValid(EffectContext.SkillLogic) ? EffectContext.SkillLogic.Get() : nullptr;
+        if (Attacker != Defencer && !(BlockCheckLogic && BlockCheckLogic->bUnblockable) && HeroVictim->RollPassiveBlock(Attacker))
         {
-            // 举盾本来全挡；攻击方有破甲时只挡 (1 − 破甲)，剩下的照常算伤害（飘字按格挡显示）
+            Result.bIsBlock = true;
             if (Result.Calc.ArmorPenetration <= 0.0f)
             {
+                // 完全挡住：不扣血、不判定元素、不产怒气，只飘“格挡”
                 Result.bIsMiss = true;
+                Result.Calc.DamageBeforeCommit = 1;
+                UDamagePopUpSubsystem::SpawnFromCombatResult(HeroVictim, Result);
                 return Result;
             }
-            Result.bIsBlock = true;
             Result.Calc.BlockReduction = 1.0f;
         }
     }
@@ -435,19 +446,14 @@ void UCombatCalculator::PreDamageProcess(FCombatResult& Result)
     {
         Result.bIsCritical = (FMath::FRand() * 100.f) < GetAttr(Result.Attacker, AttributeEnum::Critical);
     }
-    // 英雄举盾已经在流水线开头判过（被破甲穿透才会走到这里）
+    // 英雄的被动格挡已经在流水线开头判过（被破甲穿透才会走到这里）
     if (Result.Calc.BlockReduction > 0.0f)
     {
         return;
     }
-    // 格挡：英雄按格挡属性随机；怪物只有举盾的怪能挡（见下）
     Result.bIsBlock = false;
-    if (Result.Victim && IsHero(Result.Victim))
-    {
-        Result.bIsBlock = (FMath::FRand() * 100.f) < GetAttr(Result.Victim, AttributeEnum::Block);
-    }
     // 怪物的格挡不是随机属性：举盾的怪（GuardChance > 0）只挡英雄从正面来的直接攻击，挡住后改播格挡动作
-    else if (AMonsterCharacter* MonsterVictim = Cast<AMonsterCharacter>(Result.Victim))
+    if (AMonsterCharacter* MonsterVictim = Cast<AMonsterCharacter>(Result.Victim))
     {
         if (Cast<AHeroCharacter>(Result.Attacker) && !Result.Calc.bIsExtraDamage)
         {
@@ -534,7 +540,7 @@ void UCombatCalculator::AdjustFinalDamage(FCombatResult& Result)
     }
     Multiplier *= Output;
 
-    // 3. 格挡（英雄按属性随机、举盾怪物正面格挡：减 75%；英雄举盾：减 100%），减伤再乘 (1 − 攻击方破甲)
+    // 3. 格挡（英雄被动格挡：减 100%；举盾怪物正面格挡：减 75%），减伤再乘 (1 − 攻击方破甲)
     if (Result.bIsBlock) 
     {
         const float Reduction = Result.Calc.BlockReduction > 0.0f ? Result.Calc.BlockReduction : 0.75f;  // 蓝图直接置 bIsBlock 时按 75%

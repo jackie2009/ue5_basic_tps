@@ -21,6 +21,7 @@ class UEquipmentComponent;
 class UInputAction;
 class UNiagaraSystem;
 class USoundBase;
+class USkeleton;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHeroStaminaZoneChanged, EStaminaZone, PreviousZone, EStaminaZone, NewZone);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHeroRageChanged, float, NewRage, int32, AvailableCharges);
@@ -45,8 +46,8 @@ protected:
 	virtual void PreInitializeComponents() override;
 	virtual void PostInitializeComponents() override;
 
-	virtual bool CanJumpInternal_Implementation() const override;
-	virtual void OnJumped_Implementation() override;
+	/** 英雄不能跳（2026-12-11 定：只留闪避，台阶靠关卡坡道 / 自动迈步） */
+	virtual bool CanJumpInternal_Implementation() const override { return false; }
 
 #if WITH_EDITOR
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
@@ -89,10 +90,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0"))
 	int32 DefaultAttackStaminaCost = 10;
 
-	/** 跳跃消耗的体力 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0"))
-	int32 JumpStaminaCost = 15;
-
 	/** 闪避消耗的体力 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0"))
 	int32 DodgeStaminaCost = 20;
@@ -105,9 +102,66 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0.0"))
 	float StaminaRegenDelay = 0.8f;
 
-	/** 可选显式配置的闪避蒙太奇（未配置时自动识别名称包含 Dodge 的蒙太奇） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina")
-	TArray<TSoftObjectPtr<UAnimMontage>> DodgeMontages;
+	// ---------------- 闪避（空格 + 方向）与加速跑（按住 Shift） ----------------
+
+	/** 闪避按键（没配就用 /Game/Input/Actions/IA_Dodge，IMC_Default 里是空格） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "闪避按键"))
+	TObjectPtr<UInputAction> DodgeInputAction = nullptr;
+
+	/** 按移动方向选动作：前 / 后 / 左 / 右（没按方向 = 往后撤）。没配就按 /Game/Combat/Hero/AM_Hero_Dodge_F/B/L/R 找 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "闪避动作·前"))
+	TObjectPtr<UAnimMontage> DodgeMontageForward = nullptr;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "闪避动作·后"))
+	TObjectPtr<UAnimMontage> DodgeMontageBack = nullptr;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "闪避动作·左"))
+	TObjectPtr<UAnimMontage> DodgeMontageLeft = nullptr;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "闪避动作·右"))
+	TObjectPtr<UAnimMontage> DodgeMontageRight = nullptr;
+
+	/** 闪避位移放大倍率（动作自带约 2 米，乘这个倍率；原蓝图就是 1.7） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "闪避位移倍率", ClampMin = "0.1", ClampMax = "4.0"))
+	float DodgeRootMotionScale = 1.7f;
+
+	/** 两次闪避的最短间隔：闪避用来躲 Boss 大招和远程，不是用来躲普攻的 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "闪避冷却（秒）", ClampMin = "0.0"))
+	float DodgeCooldown = 1.5f;
+
+	/** 闪避开始后多久内无敌（很短，主要靠位移离开攻击范围；贴地冲击波要卡这段穿过去） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "闪避无敌时间（秒）", ClampMin = "0.0"))
+	float DodgeInvulnerableTime = 0.2f;
+
+	/** 加速跑按键（没配就用 /Game/Input/Actions/IA_Sprint，IMC_Default 里是左 Shift，按住生效） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "加速跑按键"))
+	TObjectPtr<UInputAction> SprintInputAction = nullptr;
+
+	/** 按住加速跑时的移速倍率（蓝图 Move 乘到 MaxWalkSpeed 上） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "加速跑移速倍率", ClampMin = "1.0", ClampMax = "3.0"))
+	float SprintSpeedScale = 1.5f;
+
+	/** 加速跑每秒消耗的体力；跑的时候不恢复体力，体力掉进疲劳区就停，要松开 Shift 再按才能再跑 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (DisplayName = "加速跑每秒体力消耗", ClampMin = "0.0"))
+	float SprintStaminaPerSecond = 5.0f;
+
+	/** 体力是否够加速跑（普通区 / 活力区才行，疲劳区 / 无力区不行） */
+	UFUNCTION(BlueprintPure, Category = "Combat|Dodge")
+	bool HasSprintStamina() const;
+
+	/** 按当前移动方向闪避（检查冷却、体力、动作状态），成功返回 true */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Dodge")
+	bool TryDodge();
+
+	UFUNCTION(BlueprintPure, Category = "Combat|Dodge")
+	float GetDodgeCooldownRemaining() const;
+
+	UFUNCTION(BlueprintPure, Category = "Combat|Dodge")
+	bool IsSprinting() const;
+
+	/** 移速倍率（加速跑），蓝图 Move 乘到 MaxWalkSpeed 上（旧名 GetGuardMoveSpeedScale，有函数重定向） */
+	UFUNCTION(BlueprintPure, Category = "Combat|Dodge")
+	float GetMoveSpeedScale() const { return IsSprinting() ? SprintSpeedScale : 1.0f; }
 
 	/** 体力区域变化委托 */
 	UPROPERTY(BlueprintAssignable, Category = "Combat|Stamina")
@@ -311,10 +365,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
 	bool CanHeroAttack() const;
 
-	/** 当前体力状态是否允许跳跃 */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	bool CanHeroJump() const;
-
 	/** 当前体力状态是否允许闪避 */
 	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
 	bool CanHeroDodge() const;
@@ -342,63 +392,38 @@ public:
 	/** 记录本次攻击出手时的体力区域，避免攻击消耗体力后命中瞬间误按更低区间结算 */
 	void CaptureAttackStaminaZoneSnapshot();
 
-	/** 当前是否处于阻止体力自然恢复的动作中（攻击、跳跃、闪避） */
+	/** 当前是否处于阻止体力自然恢复的动作中（攻击、闪避） */
 	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
 	bool IsStaminaRegenBlocked() const;
 
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
 
-	// ---------------- 持续举盾（按住 Ctrl）：需装备盾牌，全身举盾姿态由动画蓝图驱动，纯减免伤害无额外格挡奖励 ----------------
+	// ---------------- 被动格挡（暗黑2式，2026-12-11 定）：没有格挡按键 ----------------
+	// 受到能格挡的攻击时按“格挡几率”（属性 8，只来自盾牌）判定，挡住这一下免伤（有破甲时剩 破甲% 的伤害）。
+	// 判定在 UCombatCalculator::DamagePipeline 开头；不可格挡的技能、附加伤害 / 持续伤害不判定。
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "举盾按键"))
-	TObjectPtr<UInputAction> ParryInputAction = nullptr;
+	/** 格挡时左臂插入的小幅格挡动作（动画蓝图 LeftArm 插槽，只动左臂，任何状态下都能叠上去、不打断动作） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Block", meta = (DisplayName = "格挡动作（左臂）"))
+	TObjectPtr<UAnimMontage> BlockArmMontage = nullptr;
 
-	/** 举盾挡住攻击时的短促上半身震盾动作（不打断下半身举盾移动） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "挡住时震盾动作（UpperBody）"))
-	TObjectPtr<UAnimMontage> ParryImpactMontage = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Block", meta = (DisplayName = "格挡音效"))
+	TObjectPtr<USoundBase> BlockSound = nullptr;
 
-	/** 体力打空触发破盾时的短暂硬直动作 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "破盾硬直动作"))
-	TObjectPtr<UAnimMontage> GuardBreakMontage = nullptr;
+	/** 格挡几率上限（暗黑2 是 75%） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Block", meta = (DisplayName = "格挡几率上限%", ClampMin = "0.0", ClampMax = "100.0"))
+	float BlockChanceCap = 75.0f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "举盾防护角度（度）", ClampMin = "0.0", ClampMax = "360.0"))
-	float ParryAngle = 150.0f;
+	/** 当前格挡几率 %（装了盾牌才有，已按上限截断） */
+	UFUNCTION(BlueprintPure, Category = "Combat|Block")
+	float GetBlockChance() const;
 
-	/** 举盾移动时的移速倍率（由蓝图 Move 乘算） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "举盾移速倍率", ClampMin = "0.1", ClampMax = "1.0"))
-	float GuardMoveSpeedScale = 0.65f;
+	/** 伤害流水线调用：按格挡几率判定这一下有没有被盾挡住，挡住就播左臂格挡动作和音效 */
+	bool RollPassiveBlock(const ACombatCharacter* Attacker);
 
-	/** 距离小于等于此值按近战/直线突进扣体力，大于此值按远程投射物扣体力 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "近战判定距离", ClampMin = "0.0"))
-	float GuardMeleeRange = 350.0f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "格挡近战消耗体力", ClampMin = "0"))
-	int32 GuardMeleeStaminaCost = 14;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "格挡远程消耗体力", ClampMin = "0"))
-	int32 GuardRangedStaminaCost = 6;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "破盾后不可举盾时长（秒）", ClampMin = "0.0"))
-	float GuardBreakRecoverySeconds = 1.0f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Guard", meta = (DisplayName = "格挡音效"))
-	TObjectPtr<USoundBase> ParrySound = nullptr;
-
-	UFUNCTION(BlueprintCallable, Category = "Combat|Guard")
-	bool StartGuard();
-
-	UFUNCTION(BlueprintCallable, Category = "Combat|Guard")
-	void StopGuard(bool bPlayBlendOut = true);
-
-	UFUNCTION(BlueprintPure, Category = "Combat|Guard")
-	bool IsGuarding() const;
-
-	UFUNCTION(BlueprintPure, Category = "Combat|Guard")
-	float GetGuardMoveSpeedScale() const { return IsGuarding() ? GuardMoveSpeedScale : 1.0f; }
-
-	/** 伤害流水线调用：正面举盾挡住攻击（免伤并扣少量体力，不做弹反硬直或伤害加成） */
-	bool TryGuardHit(ACombatCharacter* Attacker);
+	/** 编辑器脚本用：把骨架上的插槽放进指定插槽组（Python 改不了插槽组）。左臂格挡插槽要单独一组，播放时才不会停掉攻击动作 */
+	UFUNCTION(BlueprintCallable, Category = "Hero|Editor")
+	static bool SetSkeletonSlotGroup(USkeleton* Skeleton, FName SlotName, FName GroupName);
 
 	// ---------------- 药水（C 键）：每次进关卡补满；喝的动作挨打会被打断（没喝到不扣瓶） ----------------
 
@@ -441,15 +466,20 @@ public:
 	virtual void SelfOnHurt(float Damage, FVector HitLocation, bool bHitReact = true) override;
 
 private:
-	void HandleGuardPressed();
-	void HandleGuardReleased();
 	void HandlePotionInput() { TryDrinkPotion(); }
-	bool CanGuard() const;
-	void TickGuard(float DeltaTime);
+	void HandleDodgeInput() { TryDodge(); }
+	void HandleSprintPressed() { bSprintHeld = true; }
+	void HandleSprintReleased() { bSprintHeld = false; bSprintLockedOut = false; }
+	void TickSprint(float DeltaTime);
+	bool bSprintLockedOut = false;
+	float SprintDrainAccumulator = 0.0f;
+	void TickDodge();
 	void TickPotion(float DeltaTime);
-	bool bGuardInputHeld = false;
-	bool bIsGuarding = false;
-	double GuardBreakRecoveryTime = 0.0;
+	UAnimMontage* PickDodgeMontage();
+	bool bSprintHeld = false;
+	double DodgeReadyTime = 0.0;
+	double DodgeInvulnerableUntil = 0.0;
+	bool bDodgeInvulnerable = false;
 	double PotionReadyTime = 0.0;
 	bool bDrinking = false;
 	bool bSipped = false;

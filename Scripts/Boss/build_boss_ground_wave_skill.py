@@ -19,7 +19,7 @@
      - 贴地红圈蓄力扩张 + 战吼音效；若 Boss 被打断或死亡自动销毁
   5. 冲击波本体（MGEF_GroundShockwave）：
      - 360° 全周贴地低空 3D 扩散环（T_Gra_V_03 全周均匀光带 + 双面材质；视觉高度 34.2cm，匹配 32cm 跳跃净空线）
-     - 环形水平扫掠判定 [PrevRadius*0.84 - 15, CurrentRadius + 15] 与视觉环 [0.83R, 1.00R] 1:1 对齐 + 脚底高度判定（FootZ - WaveGroundZ <= 32cm）：站地与向后闪避必吃，跳跃干净越过
+     - 环形水平扫掠判定 [PrevRadius*0.84 - 15, CurrentRadius + 15] 与视觉环 [0.83R, 1.00R] 1:1 对齐 + 脚底高度判定（FootZ - WaveGroundZ <= 32cm）：（2026-12-11 跳跃已删除：靠闪避开头的无敌时间穿过）
      - 同一波次每名目标至多命中一次，走标准 CombatComp->TryHurtTarget 伤害流水线
   6. 技能表（/Game/TableData/SkillBaseVo）：写入行 BossGroundShockwave（ID 200011，CD 9000ms，距离 850）
 """
@@ -1061,7 +1061,7 @@ def update_skill_table():
         "CD": "9500",
         "MaxCharges": "1",
         "icon": "",
-        "desc": "重击地面并向外释放高速低空环形冲击波，不可举盾格挡，必须跳跃越过。",
+        "desc": "重击地面并向外释放高速低空环形冲击波，不可格挡；冲击波到达时闪避穿过（闪避开头有短暂无敌）。",
         "extraValues": "",
     }
     for k, v in vals.items():

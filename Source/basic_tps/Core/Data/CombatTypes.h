@@ -24,7 +24,7 @@ namespace AttributeEnum
 	constexpr int8 AttackHigh = 4;               // 攻击力上限
 	constexpr int8 Defence = 5;                  // 防御（护甲，只减物理）
 	constexpr int8 Critical = 7;                 // 暴击率 %
-	constexpr int8 Block = 8;                    // 格挡几率 %（只对英雄受击生效）
+	constexpr int8 Block = 8;                    // 格挡几率 %（暗黑2式被动格挡，只在盾牌，只对英雄受击生效，上限 75%）
 	constexpr int8 Proficient = 9;               // 熟练（停用）
 	constexpr int8 BluntHarm = 10;               // 停用（钝器/锐器只是武器类型标签，增伤统一走物理伤害 %）
 	constexpr int8 SharpHarm = 11;               // 停用
@@ -194,8 +194,8 @@ struct FCombatCalcDetail
 	bool bIsExtraDamage = false;					// 附加伤害（连锁、灼烧）不产怒气、不回血、不再触发状态
 	int32 ExtraDamageElement = -1;					// 附加伤害的元素下标（DamageElementEnum，-1 表示无/物理）
 	bool bBackstab = false;							// 英雄从怪物背后命中（伤害已乘背击倍率）
-	float ArmorPenetration = 0.0f;					// 攻击方破甲（0～1）：护甲、格挡减伤只按 (1 − 破甲) 生效
-	float BlockReduction = 0.0f;					// 格挡本来要减掉的比例（随机格挡 / 举盾怪 0.75，英雄举盾 1.0），实际再乘 (1 − 破甲)
+	float ArmorPenetration = 0.0f;					// 这一下总破甲（0～1）= 1 − (1 − 角色破甲)(1 − 技能破甲)；护甲、格挡减伤只按 (1 − 总破甲) 生效
+	float BlockReduction = 0.0f;					// 格挡本来要减掉的比例（英雄被动格挡 1.0，举盾怪 0.75），实际再乘 (1 − 破甲)
 
 	bool bProc[ProcCount] = {};
 	float ProcDuration[ProcCount] = {};

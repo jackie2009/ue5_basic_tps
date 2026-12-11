@@ -213,6 +213,15 @@ USkillLogicBase* USkillComponent::FindSkillLogicTemplate(const FSkillBaseVo* Ski
 		const TObjectPtr<USkillLogicBase>* WeaponLogic = Hero ? Hero->WeaponVisualCollection.Find(CurrentWeaponType) : nullptr;
 		return WeaponLogic ? WeaponLogic->Get() : nullptr;
 	}
+	return LoadSkillLogicCDO(SkillVo);
+}
+
+USkillLogicBase* USkillComponent::LoadSkillLogicCDO(const FSkillBaseVo* SkillVo)
+{
+	if (!SkillVo || SkillVo->skillVisualDataID.IsEmpty() || SkillVo->skillVisualDataID.Equals(TEXT("weapon")))
+	{
+		return nullptr;
+	}
 	const FString FullPackagePath = TEXT("/Game/TableDataExtra/Skills") / SkillVo->skillVisualDataID;
 	const FString AssetName = FPaths::GetBaseFilename(FullPackagePath);
 	const FString AssetPath = FString::Printf(TEXT("%s.%s_C"), *FullPackagePath, *AssetName);

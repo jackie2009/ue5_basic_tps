@@ -8,6 +8,7 @@
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
 #include "Components/Overlay.h"
+#include "Components/PanelWidget.h"
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
@@ -134,6 +135,29 @@ void UCombatHUDWidget::SyncHintKeyLabels()
 	if (IsValid(HintJumpKeyText))
 	{
 		HintJumpKeyText->SetText(JumpKeyText);
+	}
+	// 闪避那一行的键帽是没命名的文字控件：找行里标签以外的那个文字改成空格
+	if (IsValid(HintDodgeRow))
+	{
+		for (UWidget* Child : HintDodgeRow->GetAllChildren())
+		{
+			TArray<UWidget*> Stack = { Child };
+			while (Stack.Num() > 0)
+			{
+				UWidget* W = Stack.Pop();
+				if (UTextBlock* KeyCap = Cast<UTextBlock>(W))
+				{
+					if (KeyCap != HintDodgeLabelText)
+					{
+						KeyCap->SetText(DodgeKeyText);
+					}
+				}
+				else if (UPanelWidget* Panel = Cast<UPanelWidget>(W))
+				{
+					Stack.Append(Panel->GetAllChildren());
+				}
+			}
+		}
 	}
 
 	// 菜单统一走 Tab（装备、技能都在里面，Q / E 切页）：技能那一行收起，装备那一行改成“Tab 菜单”
@@ -700,7 +724,8 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 	}
 	if (IsValid(HintJumpRow))
 	{
-		HintJumpRow->SetRenderOpacity(!bExhausted ? 1.0f : 0.42f);
+		// 这一行现在是“Shift 加速跑”：疲劳区 / 无力区不能跑
+		HintJumpRow->SetRenderOpacity(InHero->HasSprintStamina() ? 1.0f : 0.42f);
 	}
 
 	const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(InHero);

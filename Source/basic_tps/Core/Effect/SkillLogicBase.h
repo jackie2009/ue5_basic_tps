@@ -175,8 +175,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damage", meta = (DisplayName = "计算装备元素伤害"))
 	bool bUseGearElements = true;
 
-	/** 是否不可被英雄持续举盾格挡（如贴地冲击波等需要跳跃躲避的技能） */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damage", meta = (DisplayName = "不可举盾格挡"))
+	/**
+	 * 技能自带破甲 %（0～100）。和角色属性 44“破甲%”不是相加，而是两次 (1 − x) 相乘：
+	 * 对方护甲、格挡减伤只按 (1 − 角色破甲) × (1 − 技能破甲) 生效。例：角色 60%、技能 40% → 只剩 24%。
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Damage", meta = (DisplayName = "技能破甲%", ClampMin = "0", ClampMax = "100"))
+	int32 ArmorPenetrationPercent = 0;
+
+	/** 不可被英雄的盾牌被动格挡（Boss 冲击波这类要靠闪避 / 走位躲开的大招） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damage", meta = (DisplayName = "不可格挡"))
 	bool bUnblockable = false;
 	void Init(ACombatCharacter* InOwner, USkillComponent* InSkillComp,FEffectContext InInitEffectContext);
  

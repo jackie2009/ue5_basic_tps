@@ -70,6 +70,9 @@ public:
 
 	/** 武器技能返回英雄身上的逻辑实例，其余返回技能逻辑蓝图类的 CDO（UseSkill 再据此 NewObject） */
 	USkillLogicBase* FindSkillLogicTemplate(const struct FSkillBaseVo* SkillVo, int32 CurrentWeaponType) const;
+
+	/** 技能表 skillVisualDataID 指向的技能逻辑蓝图类默认对象（“weapon” 普攻没有固定蓝图，返回空） */
+	static USkillLogicBase* LoadSkillLogicCDO(const struct FSkillBaseVo* SkillVo);
 private:
 	UPROPERTY()
 	TMap<int32, FSkillChargeState> SkillChargeStateMap;

@@ -26,6 +26,9 @@
 #include "Sound/SoundBase.h"
 #include "basic_tps/Core/Character/MonsterCharacter.h"
 #include "basic_tps/Core/Effect/SkillLogicBase.h"
+#include "Animation/Skeleton.h"
+#include "MotionWarpingComponent.h"
+#include "RootMotionModifier.h"
 
 
 // Sets default values
@@ -133,24 +136,6 @@ void AHeroCharacter::PostEditChangeProperty(FPropertyChangedEvent& PropertyChang
 	SetCurrentRage(CurrentRage);
 }
 #endif
-
-bool AHeroCharacter::CanJumpInternal_Implementation() const
-{
-	if (!CanHeroJump())
-	{
-		return false;
-	}
-	return Super::CanJumpInternal_Implementation();
-}
-
-void AHeroCharacter::OnJumped_Implementation()
-{
-	Super::OnJumped_Implementation();
-	if (JumpStaminaCost > 0)
-	{
-		ConsumeStamina(JumpStaminaCost, false);
-	}
-}
 
 void AHeroCharacter::EnsureStaminaArrayNormalized()
 {
@@ -376,11 +361,6 @@ bool AHeroCharacter::CanHeroAttack() const
 	return IsAlive() && GetCurrentStaminaZone() != EStaminaZone::Exhausted;
 }
 
-bool AHeroCharacter::CanHeroJump() const
-{
-	return IsAlive() && GetCurrentStaminaZone() != EStaminaZone::Exhausted;
-}
-
 bool AHeroCharacter::CanHeroDodge() const
 {
 	return IsAlive() && GetCurrentStaminaZone() != EStaminaZone::Exhausted;
@@ -490,7 +470,7 @@ bool AHeroCharacter::IsStaminaRegenBlocked() const
 	{
 		return true;
 	}
-	if (bIsDodging || bIsGuarding)
+	if (bIsDodging || IsSprinting())
 	{
 		return true;
 	}
@@ -578,12 +558,9 @@ bool AHeroCharacter::IsDodgeMontage(const UAnimMontage* Montage) const
 		return false;
 	}
 
-	for (const TSoftObjectPtr<UAnimMontage>& Entry : DodgeMontages)
+	if (Montage == DodgeMontageForward || Montage == DodgeMontageBack || Montage == DodgeMontageLeft || Montage == DodgeMontageRight)
 	{
-		if (Entry.Get() == Montage)
-		{
-			return true;
-		}
+		return true;
 	}
 
 	return Montage->GetName().Contains(TEXT("Dodge"), ESearchCase::IgnoreCase);
@@ -591,30 +568,12 @@ bool AHeroCharacter::IsDodgeMontage(const UAnimMontage* Montage) const
 
 void AHeroCharacter::HandleMontageStarted(UAnimMontage* Montage)
 {
-	if (bIsGuarding && Montage && Montage != ParryImpactMontage)
+	// 体力、冷却在 TryDodge 里已经处理，这里只记“正在闪避”（期间不回体力）
+	if (IsDodgeMontage(Montage))
 	{
-		StopGuard(false);
+		bIsDodging = true;
+		ActiveDodgeMontage = Montage;
 	}
-
-	if (!IsDodgeMontage(Montage))
-	{
-		return;
-	}
-
-	if (!TryConsumeDodgeStamina())
-	{
-		if (USkeletalMeshComponent* MeshComp = GetMesh())
-		{
-			if (UAnimInstance* AnimInst = MeshComp->GetAnimInstance())
-			{
-				AnimInst->Montage_Stop(0.0f, Montage);
-			}
-		}
-		return;
-	}
-
-	bIsDodging = true;
-	ActiveDodgeMontage = Montage;
 }
 
 void AHeroCharacter::HandleMontageEnded(UAnimMontage* Montage, bool bInterrupted)
@@ -893,7 +852,7 @@ void AHeroCharacter::OnNormalAttackAccumulateRage()
 void AHeroCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	TickGuard(DeltaTime);
+	TickDodge();
 	TickPotion(DeltaTime);
 
 	// 监测运行时或编辑器 Details 面板直接修改 StaminaZoneCapacities 数组
@@ -914,6 +873,7 @@ void AHeroCharacter::Tick(float DeltaTime)
 		SyncStaminaZoneConfig();
 	}
 
+	TickSprint(DeltaTime);
 	UpdateStaminaRegen(DeltaTime);
 
 	// 装备栏挂在玩家控制器上，打开背包时才会创建：没绑定时每 0.5 秒尝试一次
@@ -1022,10 +982,14 @@ void AHeroCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompo
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 
-	// 蓝图没配就按默认路径找（按键映射在 IMC_Default：Ctrl = IA_Parry，C = IA_Potion）
-	if (!ParryInputAction)
+	// 蓝图没配就按默认路径找（按键映射在 IMC_Default：空格 = IA_Dodge，左 Shift = IA_Sprint，C = IA_Potion）
+	if (!DodgeInputAction)
 	{
-		ParryInputAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/Actions/IA_Parry.IA_Parry"));
+		DodgeInputAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/Actions/IA_Dodge.IA_Dodge"));
+	}
+	if (!SprintInputAction)
+	{
+		SprintInputAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/Actions/IA_Sprint.IA_Sprint"));
 	}
 	if (!PotionInputAction)
 	{
@@ -1033,11 +997,15 @@ void AHeroCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompo
 	}
 	if (UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(PlayerInputComponent))
 	{
-		if (ParryInputAction)
+		if (DodgeInputAction)
 		{
-			EIC->BindAction(ParryInputAction.Get(), ETriggerEvent::Started, this, &AHeroCharacter::HandleGuardPressed);
-			EIC->BindAction(ParryInputAction.Get(), ETriggerEvent::Completed, this, &AHeroCharacter::HandleGuardReleased);
-			EIC->BindAction(ParryInputAction.Get(), ETriggerEvent::Canceled, this, &AHeroCharacter::HandleGuardReleased);
+			EIC->BindAction(DodgeInputAction.Get(), ETriggerEvent::Started, this, &AHeroCharacter::HandleDodgeInput);
+		}
+		if (SprintInputAction)
+		{
+			EIC->BindAction(SprintInputAction.Get(), ETriggerEvent::Started, this, &AHeroCharacter::HandleSprintPressed);
+			EIC->BindAction(SprintInputAction.Get(), ETriggerEvent::Completed, this, &AHeroCharacter::HandleSprintReleased);
+			EIC->BindAction(SprintInputAction.Get(), ETriggerEvent::Canceled, this, &AHeroCharacter::HandleSprintReleased);
 		}
 		if (PotionInputAction)
 		{
@@ -1046,35 +1014,97 @@ void AHeroCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompo
 	}
 }
 
-void AHeroCharacter::HandleGuardPressed()
+float AHeroCharacter::GetBlockChance() const
 {
-	bGuardInputHeld = true;
-	StartGuard();
-}
-
-void AHeroCharacter::HandleGuardReleased()
-{
-	bGuardInputHeld = false;
-	StopGuard(true);
-}
-
-bool AHeroCharacter::CanGuard() const
-{
-	const UWorld* World = GetWorld();
-	if (!World || !IsAlive() || bIsDodging || bDrinking || !CharacterDataComp)
-	{
-		return false;
-	}
 	if (!USkillLogicBase::HasEquippedShield(this))
 	{
-		return false;
+		return 0.0f;
 	}
-	if (CharacterDataComp->GetCurrentMP() <= 0 || World->GetTimeSeconds() < GuardBreakRecoveryTime)
+	return FMath::Clamp(static_cast<float>(GetHeroAttr(AttributeEnum::Block)), 0.0f, BlockChanceCap);
+}
+
+bool AHeroCharacter::RollPassiveBlock(const ACombatCharacter* Attacker)
+{
+	if (!IsAlive() || !IsValid(Attacker) || Attacker == this)
 	{
 		return false;
 	}
-	// 出招起手 / 判定段（LockSkill）不能用举盾取消，后摇可以
-	if (CharacterDataComp->ActionTags.HasTag(FCombatTags::State_LockSkill))
+	const float Chance = GetBlockChance();
+	if (Chance <= 0.0f || FMath::FRand() * 100.0f >= Chance)
+	{
+		return false;
+	}
+	// 左臂插一个小幅格挡动作（LeftArm 插槽，不打断当前动作）+ 盾牌音效
+	if (BlockArmMontage)
+	{
+		if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+		{
+			AnimInst->Montage_Play(BlockArmMontage);
+		}
+	}
+	if (BlockSound)
+	{
+		const FVector SoundLoc = GetActorLocation() + GetActorForwardVector() * 45.0f + FVector(0.0f, 0.0f, 30.0f);
+		UGameplayStatics::PlaySoundAtLocation(this, BlockSound, SoundLoc);
+	}
+	return true;
+}
+
+bool AHeroCharacter::SetSkeletonSlotGroup(USkeleton* Skeleton, FName SlotName, FName GroupName)
+{
+#if WITH_EDITOR
+	if (!Skeleton || SlotName.IsNone() || GroupName.IsNone())
+	{
+		return false;
+	}
+	Skeleton->Modify();
+	Skeleton->AddSlotGroupName(GroupName);
+	Skeleton->SetSlotGroupName(SlotName, GroupName);
+	Skeleton->MarkPackageDirty();
+	return Skeleton->GetSlotGroupName(SlotName) == GroupName;
+#else
+	return false;
+#endif
+}
+
+UAnimMontage* AHeroCharacter::PickDodgeMontage()
+{
+	// 没配就按默认资产路径找
+	auto Fallback = [](TObjectPtr<UAnimMontage>& Slot, const TCHAR* Path)
+	{
+		if (!Slot)
+		{
+			Slot = LoadObject<UAnimMontage>(nullptr, Path);
+		}
+	};
+	Fallback(DodgeMontageForward, TEXT("/Game/Combat/Hero/AM_Hero_Dodge_F.AM_Hero_Dodge_F"));
+	Fallback(DodgeMontageBack, TEXT("/Game/Combat/Hero/AM_Hero_Dodge_B.AM_Hero_Dodge_B"));
+	Fallback(DodgeMontageLeft, TEXT("/Game/Combat/Hero/AM_Hero_Dodge_L.AM_Hero_Dodge_L"));
+	Fallback(DodgeMontageRight, TEXT("/Game/Combat/Hero/AM_Hero_Dodge_R.AM_Hero_Dodge_R"));
+
+	// 移动输入相对身体朝向分四个方向；没按方向就往后撤
+	FVector Input = GetLastMovementInputVector();
+	Input.Z = 0.0f;
+	if (Input.SizeSquared() < 0.04f)
+	{
+		return DodgeMontageBack;
+	}
+	Input.Normalize();
+	const FVector Fwd = GetActorForwardVector().GetSafeNormal2D();
+	const FVector Right = GetActorRightVector().GetSafeNormal2D();
+	const float F = FVector::DotProduct(Input, Fwd);
+	const float R = FVector::DotProduct(Input, Right);
+	if (FMath::Abs(F) >= FMath::Abs(R))
+	{
+		return F >= 0.0f ? DodgeMontageForward : DodgeMontageBack;
+	}
+	return R >= 0.0f ? DodgeMontageRight : DodgeMontageLeft;
+}
+
+bool AHeroCharacter::TryDodge()
+{
+	UWorld* World = GetWorld();
+	if (!World || !IsAlive() || bIsDodging || bDrinking || World->GetTimeSeconds() < DodgeReadyTime || !CanHeroDodge())
 	{
 		return false;
 	}
@@ -1085,130 +1115,111 @@ bool AHeroCharacter::CanGuard() const
 			return false;
 		}
 	}
-	return true;
-}
-
-bool AHeroCharacter::StartGuard()
-{
-	if (bIsGuarding)
-	{
-		return true;
-	}
-	if (!CanGuard())
+	// 移动被锁（出招判定段、受击等）时不能闪避（和原来蓝图的条件一样）
+	if (CharacterDataComp && CharacterDataComp->ActionTags.HasTag(FCombatTags::State_LockMove))
 	{
 		return false;
 	}
-
-	bIsGuarding = true;
-	if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+	UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	UAnimMontage* Montage = PickDodgeMontage();
+	if (!AnimInst || !Montage)
 	{
-		// 若正处于普攻/技能后摇（已离开 LockSkill），立刻淡出后摇动作以切入全身举盾状态机
-		if (UAnimMontage* Active = AnimInst->GetCurrentActiveMontage())
+		return false;
+	}
+	if (!TryConsumeDodgeStamina())
+	{
+		return false;
+	}
+	// 动作自带位移约 2 米，按倍率放大（和原来蓝图里的做法一样，用 MotionWarping 的根运动缩放）
+	if (!FMath::IsNearlyEqual(DodgeRootMotionScale, 1.0f))
+	{
+		if (UMotionWarpingComponent* Warping = FindComponentByClass<UMotionWarpingComponent>())
 		{
-			if (Active != ParryImpactMontage)
-			{
-				AnimInst->Montage_Stop(0.10f, Active);
-			}
+			URootMotionModifier_Scale::AddRootMotionModifierScale(Warping, Montage, 0.0f, Montage->GetPlayLength(), FVector(DodgeRootMotionScale));
 		}
+	}
+	if (AnimInst->Montage_Play(Montage) <= 0.0f)
+	{
+		return false;
+	}
+	const double Now = World->GetTimeSeconds();
+	DodgeReadyTime = Now + DodgeCooldown;
+	if (DodgeInvulnerableTime > 0.0f && CharacterDataComp)
+	{
+		CharacterDataComp->ActionTags.AddTag(FCombatTags::State_Invulnerable);
+		bDodgeInvulnerable = true;
+		DodgeInvulnerableUntil = Now + DodgeInvulnerableTime;
 	}
 	return true;
 }
 
-void AHeroCharacter::StopGuard(bool bPlayBlendOut)
+void AHeroCharacter::TickDodge()
 {
-	if (!bIsGuarding)
+	if (bDodgeInvulnerable)
 	{
+		const UWorld* World = GetWorld();
+		if (!World || World->GetTimeSeconds() >= DodgeInvulnerableUntil || !IsAlive())
+		{
+			bDodgeInvulnerable = false;
+			if (CharacterDataComp)
+			{
+				CharacterDataComp->ActionTags.RemoveTag(FCombatTags::State_Invulnerable);
+			}
+		}
+	}
+}
+
+float AHeroCharacter::GetDodgeCooldownRemaining() const
+{
+	const UWorld* World = GetWorld();
+	return World ? FMath::Max(0.0f, static_cast<float>(DodgeReadyTime - World->GetTimeSeconds())) : 0.0f;
+}
+
+bool AHeroCharacter::HasSprintStamina() const
+{
+	const EStaminaZone Zone = GetCurrentStaminaZone();
+	return Zone == EStaminaZone::Normal || Zone == EStaminaZone::Vigorous;
+}
+
+bool AHeroCharacter::IsSprinting() const
+{
+	if (!bSprintHeld || bSprintLockedOut || !IsAlive() || bIsDodging || bDrinking || !HasSprintStamina())
+	{
+		return false;
+	}
+	// 站着按 Shift 不算跑（不扣体力、照常恢复）
+	if (GetVelocity().SizeSquared2D() < 50.0f * 50.0f)
+	{
+		return false;
+	}
+	// 出招 / 硬直中不加速
+	return !(CharacterDataComp && (CharacterDataComp->ActionTags.HasTag(FCombatTags::State_LockSkill)
+		|| CharacterDataComp->ActionTags.HasTag(FCombatTags::State_LockMove)));
+}
+
+void AHeroCharacter::TickSprint(float DeltaTime)
+{
+	if (!IsSprinting())
+	{
+		SprintDrainAccumulator = 0.0f;
+		// 按着 Shift 但体力已不够：锁住，松开再按才能再跑（防止回到普通区又自动跑起来、一顿一顿）
+		if (bSprintHeld && !HasSprintStamina())
+		{
+			bSprintLockedOut = true;
+		}
 		return;
 	}
-	bIsGuarding = false;
-
-	if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+	SprintDrainAccumulator += SprintStaminaPerSecond * DeltaTime;
+	if (SprintDrainAccumulator >= 1.0f)
 	{
-		const float BlendOut = bPlayBlendOut ? 0.12f : 0.06f;
-		if (ParryImpactMontage && AnimInst->Montage_IsPlaying(ParryImpactMontage))
-		{
-			AnimInst->Montage_Stop(BlendOut, ParryImpactMontage);
-		}
+		const int32 Cost = FMath::FloorToInt(SprintDrainAccumulator);
+		SprintDrainAccumulator -= static_cast<float>(Cost);
+		ConsumeStamina(Cost, false);
 	}
-}
-
-bool AHeroCharacter::IsGuarding() const
-{
-	return bIsGuarding && IsAlive();
-}
-
-void AHeroCharacter::TickGuard(float DeltaTime)
-{
-	if (bIsGuarding)
+	if (!HasSprintStamina())
 	{
-		if (!bGuardInputHeld)
-		{
-			StopGuard(true);
-			return;
-		}
-		if (!CanGuard())
-		{
-			StopGuard(false);
-			return;
-		}
+		bSprintLockedOut = true;
 	}
-	else if (bGuardInputHeld && CanGuard())
-	{
-		StartGuard();
-	}
-}
-
-bool AHeroCharacter::TryGuardHit(ACombatCharacter* Attacker)
-{
-	if (!IsGuarding() || !IsValid(Attacker) || Attacker == this)
-	{
-		return false;
-	}
-	const FVector ToAttacker = (Attacker->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
-	if (FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(), ToAttacker) < FMath::Cos(FMath::DegreesToRadians(ParryAngle * 0.5f)))
-	{
-		return false;
-	}
-
-	const bool bIsRanged = FVector::Dist2D(Attacker->GetActorLocation(), GetActorLocation()) > GuardMeleeRange;
-	const int32 StaminaCost = bIsRanged ? GuardRangedStaminaCost : GuardMeleeStaminaCost;
-	if (StaminaCost > 0)
-	{
-		ConsumeStamina(StaminaCost, true);
-	}
-
-	const FVector FxLoc = GetActorLocation() + GetActorForwardVector() * 45.0f + FVector(0.0f, 0.0f, 30.0f);
-	if (ParrySound)
-	{
-		UGameplayStatics::PlaySoundAtLocation(this, ParrySound, FxLoc);
-	}
-
-	if (CharacterDataComp && CharacterDataComp->GetCurrentMP() <= 0)
-	{
-		// 体力耗尽触发破盾（本次仍挡住伤害，但强制收盾并短暂硬直）
-		StopGuard(false);
-		if (const UWorld* World = GetWorld())
-		{
-			GuardBreakRecoveryTime = World->GetTimeSeconds() + GuardBreakRecoverySeconds;
-		}
-		if (GuardBreakMontage)
-		{
-			if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
-			{
-				AnimInst->Montage_Play(GuardBreakMontage);
-			}
-		}
-		return true;
-	}
-
-	if (ParryImpactMontage)
-	{
-		if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
-		{
-			AnimInst->Montage_Play(ParryImpactMontage);
-		}
-	}
-	return true;
 }
 
 bool AHeroCharacter::TryDrinkPotion()
@@ -1230,14 +1241,10 @@ bool AHeroCharacter::TryDrinkPotion()
 	{
 		return false;
 	}
-	if (bIsGuarding)
-	{
-		StopGuard(false);
-	}
-	// 出招、闪避等非举盾震盾动作中不能喝（要先找空档）
+	// 出招、闪避等动作中不能喝（要先找空档）；左臂格挡动作不算
 	if (const UAnimMontage* CurMontage = AnimInst->GetCurrentActiveMontage())
 	{
-		if (CurMontage != ParryImpactMontage)
+		if (CurMontage != BlockArmMontage)
 		{
 			return false;
 		}
@@ -1309,10 +1316,6 @@ void AHeroCharacter::TickPotion(float DeltaTime)
 
 void AHeroCharacter::SelfOnHurt(float Damage, FVector HitLocation, bool bHitReact)
 {
-	if (bIsGuarding && bHitReact)
-	{
-		StopGuard(false);
-	}
 	// 喝药还没喝下就挨打：动作打断，不扣瓶
 	if (bDrinking && !bSipped && bHitReact && DrinkMontage)
 	{

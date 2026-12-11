@@ -15,7 +15,11 @@ fi
 status=$?
 echo "$status" > "$DONE"
 if [[ "$1" == "--reopen" && $status -eq 0 ]]; then
-    # 直接启动编辑器可执行文件（open .uproject 依赖文件关联，从编辑器子进程里调用时会失败）
-    nohup "$UE/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PROJ" >/dev/null 2>&1 &
+    # 直接启动编辑器可执行文件（open .uproject 从编辑器子进程里调用会失败）。
+    # 用 env -i 清掉从旧编辑器继承来的环境变量：12-10 不清时新编辑器能起来，但 MCP 服务（8000 端口）没启动；
+    # 从终端双击 RebuildAndOpen.command 启动的则正常。
+    nohup env -i HOME="$HOME" USER="$USER" LOGNAME="$LOGNAME" TMPDIR="$TMPDIR" LANG="${LANG:-zh_CN.UTF-8}" \
+        PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
+        "$UE/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PROJ" >/dev/null 2>&1 &
     disown
 fi

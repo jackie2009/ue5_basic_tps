@@ -41,11 +41,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
 	FText DodgeHintText = NSLOCTEXT("CombatHUD", "DodgeHint", "闪避");
 
+	/** 闪避键帽文字（跳跃删掉后闪避改到空格） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
-	FText JumpHintText = NSLOCTEXT("CombatHUD", "JumpHint", "跳跃");
+	FText DodgeKeyText = NSLOCTEXT("CombatHUD", "DodgeKey", "Space");
+
+	/** 原“跳跃”那一行现在显示“Shift 加速跑”（控件名仍是 HintJump*） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
+	FText JumpHintText = NSLOCTEXT("CombatHUD", "SprintHint", "加速跑");
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
-	FText JumpKeyText = NSLOCTEXT("CombatHUD", "JumpKey", "Space");
+	FText JumpKeyText = NSLOCTEXT("CombatHUD", "SprintKey", "Shift");
 
 	/** 手动触发一次四段体力条比例刷新（通常每帧自动监测，无需手动调用） */
 	UFUNCTION(BlueprintCallable, Category = "HUD|Stamina")

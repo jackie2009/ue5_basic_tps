@@ -808,22 +808,38 @@ FString USkillProgressionSubsystem::ResolveSkillName(int32 SkillID, const FText&
 FString USkillProgressionSubsystem::ResolveSkillDescription(int32 SkillID, const FText& OverrideDesc, int32 Level) const
 {
 	// 技能表里该等级行的描述优先（每级数值不同），没有再用配置表的描述覆盖
+	FString Desc;
+	const FSkillBaseVo* LevelVo = nullptr;
 	if (UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::Get())
 	{
 		if (const TArray<FSkillBaseVo*>* Levels = Tables->SkillBaseMap.Find(SkillID))
 		{
 			const int32 Index = FMath::Clamp(Level - 1, 0, FMath::Max(0, Levels->Num() - 1));
-			if (Levels->IsValidIndex(Index) && (*Levels)[Index] && !(*Levels)[Index]->desc.TrimStartAndEnd().IsEmpty())
+			if (Levels->IsValidIndex(Index))
 			{
-				return (*Levels)[Index]->desc.TrimStartAndEnd();
+				LevelVo = (*Levels)[Index];
+			}
+			if (LevelVo)
+			{
+				Desc = LevelVo->desc.TrimStartAndEnd();
 			}
 		}
 	}
-	if (!OverrideDesc.IsEmpty())
+	if (Desc.IsEmpty())
 	{
-		return OverrideDesc.ToString();
+		Desc = !OverrideDesc.IsEmpty() ? OverrideDesc.ToString() : FString(TEXT("在三选一中选中即可掌握，再次选中升级。"));
 	}
-	return TEXT("在三选一中选中即可掌握，再次选中升级。");
+
+	// 技能破甲直接取技能逻辑蓝图上的“技能破甲%”自动补在描述后面，不用在表里手写（改数值不会漏改描述）
+	if (const USkillLogicBase* Logic = USkillComponent::LoadSkillLogicCDO(LevelVo))
+	{
+		const int32 Pen = FMath::Clamp(Logic->ArmorPenetrationPercent, 0, 100);
+		if (Pen > 0 && !Desc.Contains(TEXT("破甲")))
+		{
+			Desc += FString::Printf(TEXT("破甲 %d%%：对方护甲和格挡只剩 %d%% 效果（和武器破甲叠乘）。"), Pen, 100 - Pen);
+		}
+	}
+	return Desc;
 }
 
 APlayerController* USkillProgressionSubsystem::GetPlayerController() const

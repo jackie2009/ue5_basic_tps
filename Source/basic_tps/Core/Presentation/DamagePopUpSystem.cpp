@@ -219,7 +219,9 @@ void UDamagePopUpWidget::ApplyStyleVisuals()
 	}
 	else if (Amount == 0)
 	{
-		DamageText->SetText(NSLOCTEXT("CombatDamagePopUp", "Absorbed", "吸收"));
+		DamageText->SetText(Style == EDamagePopUpStyle::Blocked
+			? NSLOCTEXT("CombatDamagePopUp", "Blocked", "格挡")
+			: NSLOCTEXT("CombatDamagePopUp", "Absorbed", "吸收"));
 	}
 	else
 	{
