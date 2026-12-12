@@ -5,7 +5,9 @@ resources=(
     Old_Rome
     Roman_and_Celtic_pack
     Thornfall
-    # RocksBoulders
+    MedievalProps_V02_Meshingun
+    NordicVillage
+    FoliagePack_Meshingun
     # Foliage_Sets
     # OldMines
 )
