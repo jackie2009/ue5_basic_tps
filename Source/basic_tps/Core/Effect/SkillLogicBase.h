@@ -106,6 +106,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "首个目标眩晕秒数"))
 	float StunSeconds = 0.0f;
 
+	/** 眩晕这次施放命中的所有目标（不只第一个；同一目标 6 秒内不重复晕，Boss 改为打断出招） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "眩晕所有命中目标"))
+	bool bStunAllHits = false;
+
 	/** 命中后英雄自己移速 +X%（持续“命中加速秒数”，战纹「追猎」） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "命中加速%"))
 	int32 HitSelfSpeedPercent = 0;

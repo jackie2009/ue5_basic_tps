@@ -197,7 +197,7 @@ void USkillLogicBase::ApplyRunePostHit(FCombatResult& Result)
 		AddTimedBuff(Settings->SlowBuffClass, Victim, Attacker, HitSlowSeconds, FMath::Clamp(HitSlowPercent, 0, 90));
 	}
 
-	if (bFirstHit && StunSeconds > 0.0f && Monster && Monster->IsAlive())
+	if ((bFirstHit || bStunAllHits) && StunSeconds > 0.0f && Monster && Monster->IsAlive())
 	{
 		const bool bBoss = Monster->CharacterDataComp && Monster->CharacterDataComp->bIsBoss;
 		const UWorld* World = Monster->GetWorld();

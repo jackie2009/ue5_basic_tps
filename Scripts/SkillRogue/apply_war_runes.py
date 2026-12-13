@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-写入第一批战纹到 DA_SkillSystemConfig（11 号文档 §4）：6 条专属战纹 + 3 条通用战纹，并写局内战纹经验门槛。
+写入第一批战纹到 DA_SkillSystemConfig（11 号文档 §4）：8 条专属战纹 + 3 条通用战纹，并写局内战纹经验门槛。
 12-13 用户：背击条件太难打出来，破绽重击 / 背跃 / 乘隙改成不要求背击（破招重击 / 破军 / 乘隙）。
 可重复执行（整表覆盖）。编辑器里执行：
   py "/Volumes/SSD_UE_Game/projects/ue5_basic_tps/Scripts/SkillRogue/apply_war_runes.py"
 """
 import unreal
 
-HEAVY, LEAP, THROW = 100004, 100010, 200010
+HEAVY, CHARGE, LEAP, THROW = 100004, 100001, 100010, 200010
 # (ID, 名字, 第 1 级描述, 强化描述, 专属技能, 通用槽位, 第 1 级加成, 强化后加成)
 RUNES = [
     ("HeavyShockwave", "震地余波", "重击命中时向前方放出冲击波，对前方其他敌人造成这一下 50% 的伤害。", "冲击波伤害提高到这一下的 80%。",
@@ -18,6 +18,10 @@ RUNES = [
      LEAP, -1, {"AreaRadiusPercent": 35, "HitSlowSeconds": 3}, {"AreaRadiusPercent": 65, "HitSlowSeconds": 5}),
     ("LeapCrush", "破军", "跳斩落地命中的第一个敌人额外受到 +60% 伤害。", "额外伤害提高到 +100%。",
      LEAP, -1, {"FirstHitBonusPercent": 60}, {"FirstHitBonusPercent": 100}),
+    ("ChargeStun", "震慑冲锋", "盾牌冲锋撞中的敌人眩晕 2 秒（同一目标 6 秒内不重复晕）；Boss 改为打断当前出招。", "眩晕延长到 2.5 秒。",
+     CHARGE, -1, {"StunSeconds": 2, "bStunAllHits": 1}, {"StunSeconds": 2.5, "bStunAllHits": 1}),
+    ("LeapStun", "崩岳", "跳斩落地命中的敌人眩晕 2 秒（同一目标 6 秒内不重复晕）；Boss 改为打断当前出招。", "眩晕延长到 2.5 秒。",
+     LEAP, -1, {"StunSeconds": 2, "bStunAllHits": 1}, {"StunSeconds": 2.5, "bStunAllHits": 1}),
     ("ThrowBounce", "多段弹射", "盾牌投掷额外弹射 2 次。", "盾牌额外弹射 3 次。",
      THROW, -1, {"HitCount": 2}, {"HitCount": 3}),
     ("ThrowStun", "重盾击晕", "盾牌投掷第一个命中的目标眩晕 0.7 秒（同一目标 6 秒内不重复晕）；Boss 改为打断当前出招。", "眩晕延长到 1.2 秒。",
