@@ -113,9 +113,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "命中加速秒数"))
 	float HitSelfSpeedSeconds = 2.0f;
 
-	/** 背击命中正在出招或刚出完招的怪物时，伤害再乘 (1 + X%)（战纹「乘隙」） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "乘隙背击伤害%"))
-	int32 OpeningBackstabBonusPercent = 0;
+	/** 命中正在出招或刚出完招的怪物时，伤害再乘 (1 + X%)，不要求背击（战纹「乘隙」「破招重击」） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "出招破绽伤害%"))
+	int32 OpeningBonusPercent = 0;
+
+	/** 命中正在出招的怪物时打断它的出招（战纹「破招重击」） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "打断出招中的敌人"))
+	bool bInterruptOpening = false;
+
+	/** 这次施放第一个命中的目标伤害再乘 (1 + X%)（战纹「破军」） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "首个目标额外伤害%"))
+	int32 FirstHitBonusPercent = 0;
 
 	/** 这个技能击杀敌人时返还多少怒气（战纹「怒涌」） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "击杀返还怒气"))

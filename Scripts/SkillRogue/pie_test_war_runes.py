@@ -42,7 +42,7 @@ def run():
     sub.equip_skill_to_slot(1, LEAP)
 
     # 1. 经验：战纹进度与技能点各算各的
-    w("加经验 599", sub.add_skill_exp(599), "战纹次数", sub.get_rune_picks_earned(), "有三选一", sub.has_pending_pick())
+    w("加经验 199", sub.add_skill_exp(199), "战纹次数", sub.get_rune_picks_earned(), "有三选一", sub.has_pending_pick())
     w("再 +1", sub.add_skill_exp(1), "战纹次数", sub.get_rune_picks_earned(), "有三选一", sub.has_pending_pick())
     yield 2.0
     w("等球后三选一打开", sub.is_pick_screen_open())
@@ -60,8 +60,9 @@ def run():
     cast(0, "重击 无战纹", ["ShockwavePercent", "bBackstabCrit"]); yield 3.2
     sub.debug_set_rune("HeavyShockwave", 1); cast(0, "重击 震地余波1", ["ShockwavePercent", "bBackstabCrit"]); yield 3.2
     sub.debug_set_rune("HeavyShockwave", 2); sub.debug_set_rune("HeavyOpening", 2)
-    cast(0, "重击 震地2+破绽2", ["ShockwavePercent", "bBackstabCrit", "bBackstabInterrupt", "BackstabBonusPercent"]); yield 3.2
-    cast(1, "跳斩（重击战纹不应生效）", ["ShockwavePercent", "AreaRadiusPercent"]); yield 2.0
+    cast(0, "重击 震地2+破招2", ["ShockwavePercent", "bInterruptOpening", "OpeningBonusPercent", "bBackstabCrit"]); yield 3.2
+    sub.debug_set_rune("LeapCrush", 1)
+    cast(1, "跳斩 破军1（重击战纹不应生效）", ["ShockwavePercent", "AreaRadiusPercent", "FirstHitBonusPercent"]); yield 2.0
 
     # 3. 通用战纹：追猎（Q 槽命中后加速）、乘隙、怒涌 变量
     sub.debug_set_rune("Chase", 2); sub.debug_set_rune("Opening", 1); sub.debug_set_rune("RageSurge", 1)
@@ -76,17 +77,17 @@ def run():
         hero.get_controller().set_control_rotation(unreal.Rotator(0, -15, 0))
         yield 0.5
         w("Q 跳斩前 移速倍率", round(buff(hero).get_effective_move_speed_scale(), 2))
-        cast(1, "跳斩 追猎2", ["HitSelfSpeedPercent", "HitSelfSpeedSeconds", "OpeningBackstabBonusPercent"])
+        cast(1, "跳斩 追猎2", ["HitSelfSpeedPercent", "HitSelfSpeedSeconds", "OpeningBonusPercent"])
         sp = []
         for _ in range(10):
             yield 0.4
             sp.append(round(buff(hero).get_effective_move_speed_scale(), 2))
         w("   移速倍率（每 0.4 秒，命中后约 1.35 持续 2 秒）", sp, "木桩掉血", data(d).get_max_hp() - data(d).get_current_hp())
-    cast(0, "重击（怒涌/乘隙）", ["KillRageRefund", "OpeningBackstabBonusPercent", "HitSelfSpeedPercent"]); yield 3.2
+    cast(0, "重击（怒涌/乘隙）", ["KillRageRefund", "OpeningBonusPercent", "HitSelfSpeedPercent"]); yield 3.2
     w("技能页战纹说明 跳斩:", sub.describe_skill_runes(LEAP) if hasattr(sub, "describe_skill_runes") else "(C++ only)")
 
     # 4. 回营地清空战纹（模拟）：reset_progression 会清；这里只看等级
-    w("战纹等级", {r: sub.get_rune_level(r) for r in ["HeavyShockwave", "HeavyOpening", "Chase", "Opening", "RageSurge", "LeapQuake"]})
+    w("战纹等级", {r: sub.get_rune_level(r) for r in ["HeavyShockwave", "HeavyOpening", "Chase", "Opening", "RageSurge", "LeapQuake", "LeapCrush"]})
 
     # 5. 弹一次三选一停住截图
     sub.debug_add_rune_picks(2)

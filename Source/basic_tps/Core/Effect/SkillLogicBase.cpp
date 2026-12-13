@@ -169,6 +169,12 @@ void USkillLogicBase::ApplyRunePostHit(FCombatResult& Result)
 		Monster->InterruptAttack();
 	}
 
+	// 战纹「破招重击」：打断正在出招的怪物
+	if (bInterruptOpening && Monster && Monster->IsAlive() && Monster->IsInAttackOpening())
+	{
+		Monster->InterruptAttack();
+	}
+
 	// 战纹「追猎」：命中后自己加速（每次命中刷新时间）
 	if (HitSelfSpeedPercent > 0 && HitSelfSpeedSeconds > 0.0f && Cast<AHeroCharacter>(Attacker) && Attacker->BuffComp)
 	{
@@ -273,16 +279,24 @@ void USkillLogicBase::AdjustFinalDamage_Ref(FCombatResult& InOutResult)
 		InOutResult.FinalDamage = FMath::Max(1, FMath::RoundToInt32(InOutResult.FinalDamage * MasteryDamageMultiplier));
 	}
 
-	// 战纹「乘隙」：背击命中正在出招或刚出完招的怪物
-	if (OpeningBackstabBonusPercent > 0 && InOutResult.Calc.bBackstab && !InOutResult.Calc.bIsExtraDamage && InOutResult.FinalDamage > 0)
+	// 战纹「乘隙」「破招重击」：命中正在出招或刚出完招的怪物（不要求背击）
+	if (OpeningBonusPercent > 0 && !InOutResult.Calc.bIsExtraDamage && InOutResult.FinalDamage > 0)
 	{
 		const AMonsterCharacter* OpeningMonster = Cast<AMonsterCharacter>(InOutResult.Victim);
 		if (OpeningMonster && OpeningMonster->IsInAttackOpening())
 		{
-			const float OpeningMult = 1.0f + OpeningBackstabBonusPercent / 100.0f;
+			const float OpeningMult = 1.0f + OpeningBonusPercent / 100.0f;
 			InOutResult.Calc.DamageValue *= OpeningMult;
 			InOutResult.FinalDamage = FMath::Max(1, FMath::RoundToInt32(InOutResult.FinalDamage * OpeningMult));
 		}
+	}
+
+	// 战纹「破军」：这次施放第一个命中的目标（首次命中标记在命中后处理里才置上）
+	if (FirstHitBonusPercent > 0 && !bRuneFirstHitDone && !InOutResult.Calc.bIsExtraDamage && InOutResult.FinalDamage > 0)
+	{
+		const float FirstMult = 1.0f + FirstHitBonusPercent / 100.0f;
+		InOutResult.Calc.DamageValue *= FirstMult;
+		InOutResult.FinalDamage = FMath::Max(1, FMath::RoundToInt32(InOutResult.FinalDamage * FirstMult));
 	}
 
 	// 战纹：背击额外伤害
