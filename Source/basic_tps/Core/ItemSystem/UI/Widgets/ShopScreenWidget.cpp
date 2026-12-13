@@ -1,5 +1,6 @@
 #include "Widgets/ShopScreenWidget.h"
 
+#include "Components/TextBlock.h"
 #include "Data/ItemDatabaseSubsystem.h"
 #include "Engine/LocalPlayer.h"
 #include "Framework/Application/SlateApplication.h"
@@ -20,7 +21,7 @@ namespace ShopScreenStyle
 	const FLinearColor Price(0.89f, 0.76f, 0.44f, 1.f);
 	const FLinearColor TooPoor(0.95f, 0.30f, 0.25f, 1.f);
 	const FLinearColor Note(0.62f, 0.60f, 0.55f, 1.f);
-	const TCHAR* HintText = TEXT("点商人的东西：购买    右键背包物品 / 拿着物品点商人栏：出售    左键拿起放到装备栏：穿戴    F / Tab / Esc：关闭");
+	const TCHAR* HintText = TEXT("左键   购买或拿取          右键   出售背包物品          移至装备栏   穿戴          F  /  Tab  /  Esc   返回");
 }
 
 void UShopScreenWidget::SetupShop(EShopType InType, AActor* InNpc)
@@ -321,29 +322,36 @@ void UShopScreenWidget::HandleHoveredChanged(const FItemInstance& Item)
 	const UShopSubsystem* Shop = UShopSubsystem::Get(this);
 	if (!Shop) return;
 
+	auto ShowTradeLine = [](UTextBlock* Field, const FString& Value, const FLinearColor& Tint)
+	{
+		if (!Field) return;
+		Field->SetText(FText::FromString(Value));
+		Field->SetColorAndOpacity(FSlateColor(Tint));
+		Field->SetVisibility(ESlateVisibility::HitTestInvisible);
+	};
 	const int32 Gold = Bag ? Bag->Gold : 0;
 	if (IsOverShop(FSlateApplication::Get().GetCursorPos()))
 	{
 		const FShopOffer* Offer = FindOffer(Item.InstanceId);
 		if (!Offer) return;
 		const TCHAR* Label = Offer->bBuyback ? TEXT("回购价") : (ShopType == EShopType::Gamble ? TEXT("赌博价") : TEXT("价格"));
-		AddTooltipLine(FString::Printf(TEXT("%s  %d 金币"), Label, Offer->Price),
-			Gold >= Offer->Price ? ShopScreenStyle::Price : ShopScreenStyle::TooPoor, 13, 10.f);
+		ShowTradeLine(TipPrice, FString::Printf(TEXT("%s  %d 金币"), Label, Offer->Price),
+			Gold >= Offer->Price ? ShopScreenStyle::Price : ShopScreenStyle::TooPoor);
 		if (ShopType == EShopType::Gamble && !Offer->bBuyback)
 		{
-			AddTooltipLine(TEXT("买下后随机出魔法 / 稀有 / 暗金"), ShopScreenStyle::Note, 11, 2.f);
+			ShowTradeLine(TipTradeNote, TEXT("买下后随机出魔法 / 稀有 / 暗金"), ShopScreenStyle::Note);
 		}
 		else if (Shop->IsPotionItem(Item.BaseID))
 		{
 			if (const AHeroCharacter* Hero = Cast<AHeroCharacter>(GetOwningPlayerPawn()))
 			{
-				AddTooltipLine(FString::Printf(TEXT("身上 %d / %d 瓶"), Hero->PotionCharges, Hero->PotionMaxCharges), ShopScreenStyle::Note, 11, 2.f);
+				ShowTradeLine(TipTradeNote, FString::Printf(TEXT("身上 %d / %d 瓶"), Hero->PotionCharges, Hero->PotionMaxCharges), ShopScreenStyle::Note);
 			}
 		}
 		return;
 	}
 	if (Shop->CanSell(Item))
 	{
-		AddTooltipLine(FString::Printf(TEXT("出售价  %d 金币"), Shop->GetSellPrice(Item)), ShopScreenStyle::Price, 13, 10.f);
+		ShowTradeLine(TipPrice, FString::Printf(TEXT("出售价  %d 金币"), Shop->GetSellPrice(Item)), ShopScreenStyle::Price);
 	}
 }

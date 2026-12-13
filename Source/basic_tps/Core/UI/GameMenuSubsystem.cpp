@@ -239,7 +239,9 @@ void UGameMenuSubsystem::SyncTabBar()
 	}
 	if (!TabBar)
 	{
-		TabBar = CreateWidget<UGameMenuTabBarWidget>(PC, UGameMenuTabBarWidget::StaticClass());
+		UClass* TabClass = LoadClass<UGameMenuTabBarWidget>(nullptr, TEXT("/Game/UI/Menu/WBP_GameMenuTabBar.WBP_GameMenuTabBar_C"));
+		if (!TabClass) return;
+		TabBar = CreateWidget<UGameMenuTabBarWidget>(PC, TabClass);
 		if (!TabBar)
 		{
 			return;

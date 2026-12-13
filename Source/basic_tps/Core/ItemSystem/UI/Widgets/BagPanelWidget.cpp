@@ -54,7 +54,7 @@ void UBagPanelWidget::RefreshTitle()
 	if (GoldText)
 	{
 		GoldText->SetText(FText::FromString(FString::Printf(TEXT("金币  %s"), *FText::AsNumber(GoldAmount).ToString())));
-		if (TitleText) TitleText->SetText(FText::FromString(TEXT("背  包")));
+		if (TitleText) TitleText->SetText(FText::FromString(TEXT("背包")));
 		return;
 	}
 	if (!TitleText) return;

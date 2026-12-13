@@ -1081,7 +1081,9 @@ void USkillProgressionSubsystem::OpenPickScreen()
 		}
 	}
 
-	PickScreen = CreateWidget<USkillPickWidget>(PC, USkillPickWidget::StaticClass());
+	UClass* PickClass = LoadClass<USkillPickWidget>(nullptr, TEXT("/Game/UI/Skill/WBP_SkillPick.WBP_SkillPick_C"));
+	if (!PickClass) return;
+	PickScreen = CreateWidget<USkillPickWidget>(PC, PickClass);
 	if (!PickScreen)
 	{
 		return;

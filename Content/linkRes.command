@@ -8,6 +8,7 @@ resources=(
     MedievalProps_V02_Meshingun
     NordicVillage
     FoliagePack_Meshingun
+    NPC_Characters_Pack
     # Foliage_Sets
     # OldMines
 )

@@ -8,15 +8,10 @@
 
 namespace SkillCardStyle
 {
-	const FLinearColor EquippedCardTint(1.0f, 0.90f, 0.62f, 1.0f);
-	const FLinearColor SelectedCardTint(0.92f, 0.85f, 0.70f, 1.0f);
-	const FLinearColor UnlockedCardTint(0.80f, 0.77f, 0.72f, 1.0f);
-	const FLinearColor LockedCardTint(0.56f, 0.54f, 0.50f, 1.0f);
-
-	const FLinearColor GoldText(0.95f, 0.82f, 0.44f, 1.0f);
-	const FLinearColor ParchmentText(0.90f, 0.86f, 0.76f, 1.0f);
-	const FLinearColor MutedText(0.52f, 0.49f, 0.44f, 1.0f);
-
+	const FLinearColor GoldText(.94f, .76f, .45f, 1.f);
+	const FLinearColor ParchmentText(.91f, .924f, .88f, 1.f);
+	const FLinearColor MutedText(.43f, .53f, .55f, 1.f);
+	const FLinearColor ReadyText(.336f, .822f, .79f, 1.f);
 }
 
 void USkillNodeCardWidget::NativeConstruct()
@@ -67,20 +62,7 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 
 	if (CardBorder)
 	{
-		FLinearColor Tint = SkillCardStyle::LockedCardTint;
-		if (InState.bIsEquipped)
-		{
-			Tint = SkillCardStyle::EquippedCardTint;
-		}
-		else if (bInSelected)
-		{
-			Tint = SkillCardStyle::SelectedCardTint;
-		}
-		else if (InState.bIsUnlocked)
-		{
-			Tint = SkillCardStyle::UnlockedCardTint;
-		}
-		CardBorder->SetBrushColor(Tint);
+		CardBorder->SetBrushColor(bInSelected ? FLinearColor(.084f, .175f, .19f, 1.f) : FLinearColor(.06f, .105f, .115f, .33f));
 	}
 
 	// 图标或技能首字徽章
@@ -91,7 +73,7 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 		{
 			IconImage->SetBrushFromTexture(LoadedIcon, false);
 			IconImage->SetVisibility(ESlateVisibility::HitTestInvisible);
-			IconImage->SetColorAndOpacity(InState.bIsUnlocked ? FLinearColor::White : FLinearColor(0.55f, 0.55f, 0.55f, 0.9f));
+			IconImage->SetColorAndOpacity(bInSelected ? SkillCardStyle::GoldText : (InState.bIsUnlocked ? SkillCardStyle::ParchmentText : SkillCardStyle::MutedText));
 		}
 		else
 		{
@@ -117,29 +99,25 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 	}
 	if (IconBorder)
 	{
-		IconBorder->SetBrushColor(InState.bIsEquipped
-			? FLinearColor(1.0f, 0.86f, 0.45f, 1.0f)
-			: (InState.bIsUnlocked ? FLinearColor(0.86f, 0.86f, 0.86f, 1.0f) : FLinearColor(0.55f, 0.55f, 0.55f, 1.0f)));
+		IconBorder->SetBrushColor(bInSelected ? FLinearColor(.76f, .65f, .38f, .28f) : FLinearColor(.52f, .75f, .72f, .13f));
 	}
 
 	if (SkillNameText)
 	{
 		SkillNameText->SetText(InState.DisplayName);
-		SkillNameText->SetColorAndOpacity(FSlateColor(
-			InState.bIsEquipped ? SkillCardStyle::GoldText
-			: (InState.bIsUnlocked ? SkillCardStyle::ParchmentText : FLinearColor(0.76f, 0.72f, 0.65f, 1.0f))));
+		SkillNameText->SetColorAndOpacity(FSlateColor(bInSelected ? SkillCardStyle::GoldText : SkillCardStyle::ParchmentText));
 	}
 
 	if (TierText)
 	{
-		FString LevelStr = (InState.Level > 0) ? FString::Printf(TEXT("[Lv%d/%d]"), InState.Level, InState.MaxLevel) : FString(TEXT("[未掌握]"));
+		FString LevelStr = (InState.Level > 0) ? FString::Printf(TEXT("Lv. %d / %d"), InState.Level, InState.MaxLevel) : FString();
 		if (InState.Branch > 0)
 		{
 			LevelStr += InState.Branch == 1 ? TEXT(" 分支A") : TEXT(" 分支B");
 		}
 		TierText->SetText(FText::FromString(LevelStr));
 		TierText->SetColorAndOpacity(FSlateColor(
-			InState.Level >= InState.MaxLevel ? FLinearColor(0.95f, 0.72f, 0.34f, 1.0f) : FLinearColor(0.66f, 0.60f, 0.48f, 1.0f)));
+			InState.Level >= InState.MaxLevel ? SkillCardStyle::GoldText : SkillCardStyle::MutedText));
 	}
 
 	if (MetaText)
@@ -147,11 +125,11 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 		TArray<FString> Parts;
 		if (InState.CooldownSeconds > 0.0f)
 		{
-			Parts.Add(FString::Printf(TEXT("冷却 %.1f秒"), InState.CooldownSeconds));
+			Parts.Add(FString::Printf(TEXT("冷却 %g 秒"), InState.CooldownSeconds));
 		}
 		else
 		{
-			Parts.Add(TEXT("被动 / 无冷却"));
+			Parts.Add(TEXT("无冷却"));
 		}
 		if (InState.RageCost > 0)
 		{
@@ -164,41 +142,16 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 		MetaText->SetText(FText::FromString(FString::Join(Parts, TEXT("  ·  "))));
 	}
 
+	const bool bCanEquip = InState.bIsUnlocked && !InState.bIsEquipped;
 	if (StatusText)
 	{
-		if (InState.bIsEquipped)
-		{
-			StatusText->SetText(FText::FromString(TEXT("当前已装备")));
-			StatusText->SetColorAndOpacity(FSlateColor(SkillCardStyle::GoldText));
-		}
-		else if (InState.bIsUnlocked)
-		{
-			StatusText->SetText(FText::FromString(TEXT("已掌握 · 可切换装备")));
-			StatusText->SetColorAndOpacity(FSlateColor(SkillCardStyle::ParchmentText));
-		}
-		else
-		{
-			StatusText->SetText(FText::FromString(TEXT("未掌握（升级时三选一抽到即可掌握）")));
-			StatusText->SetColorAndOpacity(FSlateColor(SkillCardStyle::MutedText));
-		}
+		StatusText->SetVisibility(bCanEquip ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		StatusText->SetText(FText::FromString(InState.bIsEquipped ? TEXT("已装备") : TEXT("未掌握")));
+		StatusText->SetColorAndOpacity(FSlateColor(InState.bIsEquipped ? SkillCardStyle::ReadyText : SkillCardStyle::MutedText));
 	}
-
 	if (ActionButton && ActionButtonText)
 	{
-		if (InState.bIsEquipped)
-		{
-			ActionButtonText->SetText(FText::FromString(TEXT("使用中")));
-			ActionButton->SetIsEnabled(false);
-		}
-		else if (InState.bIsUnlocked)
-		{
-			ActionButtonText->SetText(FText::FromString(TEXT("装备")));
-			ActionButton->SetIsEnabled(true);
-		}
-		else
-		{
-			ActionButtonText->SetText(FText::FromString(TEXT("未掌握")));
-			ActionButton->SetIsEnabled(false);
-		}
+		ActionButtonText->SetText(FText::FromString(TEXT("装备")));
+		ActionButton->SetVisibility(bCanEquip ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	}
 }

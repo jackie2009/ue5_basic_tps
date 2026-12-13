@@ -6,7 +6,6 @@
 
 class UBorder;
 class UHorizontalBox;
-class UOverlay;
 class UTextBlock;
 class UVerticalBox;
 class UWidget;
@@ -15,7 +14,7 @@ class USkillProgressionSubsystem;
 /**
  * 升级三选一：横排 3 个技能框。
  * 入场依次从下方切入（带回弹），悬停上浮放大、边框变亮，选中放大闪光、其余下沉淡出，
- * 还有次数就换一组再切入，选完整体淡出。界面全部代码搭建，动画在 NativeTick 里插值（游戏暂停时照常播放）。
+ * 还有次数就换一组再切入，选完整体淡出。页面和卡片分别由 WBP_SkillPick、WBP_SkillPickChoice 排版，动画在 NativeTick 里插值（游戏暂停时照常播放）。
  * 配了分支的技能，框下半部分画一棵小树（两个分支节点）：平时是暗的；升 Lv4 的那张框两个节点亮起，
  * 直接点节点就是选择（这张框不响应点框和数字键）；Lv5 的框里已选分支显示“强化”。
  */
@@ -31,7 +30,6 @@ public:
 	void RequestPick(int32 ChoiceIndex);
 
 protected:
-	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
@@ -66,36 +64,30 @@ private:
 		float Hover = 0.0f;
 	};
 
-	void BuildLayout();
 	void RebuildCards();
 	void BuildCard(int32 Index, int32 SkillID);
 	void UpdateCardVisual(int32 Index);
 	void StartPick(int32 Index, int32 Branch = 0);
-	void BuildBranchTree(FCard& Card, class UVerticalBox* VB, const struct FSkillUnlockEntry& Entry, int32 CurrentLevel);
 	void UpdateBranchVisual(FCard& Card);
 	int32 FindNodeAt(const FCard& Card, const FVector2D& ScreenPos) const;
 	void FinishPick();
 	int32 FindCardAt(const FVector2D& ScreenPos) const;
-	UTextBlock* MakeText(const FString& Str, int32 Size, const FLinearColor& Color, bool bBold = false) const;
-	UBorder* MakeRounded(const FLinearColor& Color, float Radius, const FMargin& InPadding) const;
 
 	UPROPERTY(Transient)
 	TObjectPtr<USkillProgressionSubsystem> Subsystem;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UOverlay> RootOverlay;
+	// 升级时复用蓝图中的卡片和分支控件，只更新数据与状态。
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UBorder> PickBackdrop;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UBorder> Backdrop;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UVerticalBox> PickHeader;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UVerticalBox> Header;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> PickSubtitle;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> SubtitleText;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UHorizontalBox> CardRow;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UHorizontalBox> OfferRow;
 
 	TArray<FCard> Cards;
 	EPhase Phase = EPhase::Enter;

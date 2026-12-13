@@ -40,3 +40,6 @@ FileOpenOrder/
 /.idea
 /Plugins/Developer/RiderLink
 Content/SplineLayout/DA_SplineLayout.uasset
+
+# 菜单贴图提交 Content/UI/Menu/Art 下的 UE 资产，PNG 仅供本地重导入
+/SourceArt/UI/Menu/T_*.png

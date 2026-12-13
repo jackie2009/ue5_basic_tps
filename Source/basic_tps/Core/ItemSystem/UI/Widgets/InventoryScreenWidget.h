@@ -7,7 +7,6 @@
 
 class UTextBlock;
 class UBorder;
-class UVerticalBox;
 class UEquipPanelWidget;
 class UBagPanelWidget;
 class UCharacterStatsPanelWidget;
@@ -19,8 +18,7 @@ class UInventoryInteraction;
 /**
  * 背包 + 装备的整屏界面。负责创建交互对象、显示跟随鼠标的物品和物品信息。
  * WBP 需要控件：EquipPanel、BagPanel、CarryIcon（需放在 CanvasPanel 里）、ItemInfoText，可选 StatsPanel（角色属性面板）。
- * 物品信息是跟随鼠标的提示框：运行时把 WBP 里的 ItemInfoBackground（提示框底图）改成浮动框、内容按行重建；
- * ItemInfoText 移到屏幕底部只显示操作说明。
+ * 提示框、词条分组和操作说明由背包与商店蓝图排版，悬停时只更新内容和位置。
  */
 UCLASS(Abstract)
 class BASIC_TPS_API UInventoryScreenWidget : public UUserWidget
@@ -56,10 +54,7 @@ protected:
 	void Apply();
 	void HandleCarryChanged();
 	virtual void HandleHoveredChanged(const FItemInstance& Item);
-	void ApplyCenterClearVignette();
 	float GetCellSize() const;
-	void SetupFloatingTooltip();
-	void AddTooltipLine(const FString& Text, const FLinearColor& Color, int32 FontSize, float TopPadding);
 	void UpdateTooltipPosition(const FGeometry& MyGeometry);
 	/** 鼠标是否在装备栏 / 背包 / 属性面板上（在面板外点击才算丢地上） */
 	virtual bool IsOverPanel(const FVector2D& ScreenPos) const;
@@ -77,16 +72,31 @@ protected:
 	UPROPERTY(Transient)
 	TObjectPtr<UInventoryInteraction> Interaction;
 
-	/** 打开背包时盖在画面上的暗角。中心大面积透明，方便看清换装。 */
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> CenterClearVignette;
+	/** 商店额外填写价格和交易说明。 */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> TipPrice;
 
-	/** 跟随鼠标的物品提示框（WBP 里的 ItemInfoBackground）和它里面的行 */
-	UPROPERTY(Transient)
-	TObjectPtr<UBorder> TooltipBox;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UVerticalBox> TooltipLines;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> TipTradeNote;
 
 	bool bTooltipHasItem = false;
+
+private:
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UBorder> ItemInfoBackground;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> TipItemName;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> TipItemType;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> TipBaseStats;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> TipAffixes;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> TipDescription;
 };

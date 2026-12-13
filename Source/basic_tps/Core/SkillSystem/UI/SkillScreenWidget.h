@@ -7,6 +7,7 @@
 
 class UButton;
 class UHorizontalBox;
+class UImage;
 class UProgressBar;
 class USkillNodeCardWidget;
 class USkillProgressionSubsystem;
@@ -103,6 +104,9 @@ protected:
 	virtual void NativeDestruct() override;
 
 private:
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> DetailIcon;
+
 	void RefreshHeader();
 	void RefreshSlotTabs();
 	void RefreshSkillList();

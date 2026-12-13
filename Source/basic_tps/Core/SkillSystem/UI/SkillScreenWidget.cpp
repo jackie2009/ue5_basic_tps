@@ -7,6 +7,8 @@
 #include "Components/Button.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
+#include "Engine/Texture2D.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -93,7 +95,6 @@ void USkillScreenWidget::RefreshAll()
 
 void USkillScreenWidget::RefreshHeader()
 {
-	const int32 AvailPts = Subsystem->GetAvailableSkillPoints();
 	const int64 TotalExp = Subsystem->GetTotalSkillExp();
 	int32 StepExp = 0;
 	int32 NextReq = 1;
@@ -102,13 +103,12 @@ void USkillScreenWidget::RefreshHeader()
 
 	if (AvailablePointsText)
 	{
-		AvailablePointsText->SetText(FText::FromString(FString::Printf(TEXT("已掌握技能：%d"), Subsystem->GetMasteredSkillCount())));
-		AvailablePointsText->SetColorAndOpacity(FSlateColor(FLinearColor(0.78f, 0.73f, 0.62f, 1.0f)));
+		AvailablePointsText->SetText(FText::FromString(FString::Printf(TEXT("已掌握   %d   项"), Subsystem->GetMasteredSkillCount())));
 	}
 	if (TotalExpText)
 	{
 		TotalExpText->SetText(FText::FromString(FString::Printf(
-			TEXT("本局技能经验：%lld   ·   距下一次三选一：%d / %d   ·   回营地清空"), TotalExp, StepExp, NextReq)));
+			TEXT("本局经验   %lld          下一技能点   %d  /  %d"), TotalExp, StepExp, NextReq)));
 	}
 	if (ExpProgressBar)
 	{
@@ -117,7 +117,7 @@ void USkillScreenWidget::RefreshHeader()
 	if (FooterHintText)
 	{
 		FooterHintText->SetText(FText::FromString(
-			TEXT("[K] / [Esc] 关闭   ·   每得 1 点技能点弹出三选一（首次选中掌握，再次选中升级）   ·   已掌握的同槽技能可随时切换装备   ·   回营地清空")));
+			TEXT("拾取经验球积累经验，升级时从三项技能中选择一项。\n重复选择可提升等级。同槽技能可随时切换，回营地后重置。")));
 	}
 }
 
@@ -167,8 +167,7 @@ void USkillScreenWidget::RefreshSkillList()
 	if (SelectedSlotHeaderText)
 	{
 		const FString SlotTitle = Subsystem->GetSlotTitle(SelectedSlotIndex).ToString();
-		SelectedSlotHeaderText->SetText(FText::FromString(FString::Printf(TEXT("槽位 %d [%s] 可选技能  ·  %s"),
-			SelectedSlotIndex + 1, *SlotDisplayLabel(SelectedSlotIndex), *SlotTitle)));
+		SelectedSlotHeaderText->SetText(FText::FromString(FString::Printf(TEXT("%s    /    %s"), *SlotTitle, *SlotDisplayLabel(SelectedSlotIndex))));
 	}
 
 	if (!SkillListBox)
@@ -227,6 +226,7 @@ void USkillScreenWidget::RefreshDetailPanel()
 	FSkillNodeViewState State;
 	if (SelectedSkillID <= 0 || !Subsystem->BuildSkillViewState(SelectedSkillID, State))
 	{
+		if (DetailIcon) DetailIcon->SetVisibility(ESlateVisibility::Collapsed);
 		if (DetailSkillNameText) DetailSkillNameText->SetText(FText::FromString(TEXT("未选择技能")));
 		if (DetailTierText)      DetailTierText->SetText(FText::GetEmpty());
 		if (DetailMetaText)      DetailMetaText->SetText(FText::GetEmpty());
@@ -239,69 +239,62 @@ void USkillScreenWidget::RefreshDetailPanel()
 	}
 
 	const FString SlotLabel = SlotDisplayLabel(State.SlotIndex);
-	const FLinearColor Gold(0.95f, 0.82f, 0.44f, 1.0f);
-	const FLinearColor Parchment(0.85f, 0.80f, 0.68f, 1.0f);
-
-	if (DetailSkillNameText)
+	if (DetailIcon)
 	{
-		DetailSkillNameText->SetText(State.DisplayName);
+		UTexture2D* IconTexture = State.Icon.LoadSynchronous();
+		DetailIcon->SetBrushFromTexture(IconTexture, false);
+		DetailIcon->SetVisibility(IconTexture ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
+	if (DetailSkillNameText) DetailSkillNameText->SetText(State.DisplayName);
 	if (DetailTierText)
 	{
-		DetailTierText->SetText(FText::FromString(FString::Printf(
-			TEXT("归属：槽位 %d [%s]   ·   等级：%s"), State.SlotIndex + 1, *SlotLabel,
-			State.Level > 0 ? *FString::Printf(TEXT("Lv%d / %d"), State.Level, State.MaxLevel) : TEXT("未掌握"))));
+		const FString Rank = State.Level > 0
+			? FString::Printf(TEXT("等级   %d / %d"), State.Level, State.MaxLevel)
+			: FString::Printf(TEXT("未掌握     ·     等级 %d 预览"), State.ShownLevel);
+		DetailTierText->SetText(FText::FromString(Rank));
 	}
 	if (DetailMetaText)
 	{
-		const FString CdStr = State.CooldownSeconds > 0.0f
-			? FString::Printf(TEXT("%.1f 秒"), State.CooldownSeconds)
-			: TEXT("无 / 被动");
+		const FString Cooldown = State.CooldownSeconds > 0.f
+			? FString::Printf(TEXT("%g 秒"), State.CooldownSeconds)
+			: FString(TEXT("无"));
 		DetailMetaText->SetText(FText::FromString(FString::Printf(
-			TEXT("Lv%d   |   冷却：%s   |   怒气消耗：%d   |   体力消耗：%d"), State.ShownLevel, *CdStr, State.RageCost, State.StaminaCost)));
+			TEXT("冷却   %s            怒气   %d            体力   %d"), *Cooldown, State.RageCost, State.StaminaCost)));
 	}
-	if (DetailDescText)
-	{
-		DetailDescText->SetText(State.Description);
-	}
+	if (DetailDescText) DetailDescText->SetText(State.Description);
 	if (DetailCostText)
 	{
-		FString CostLine = (State.Level > 0)
-			? FString::Printf(TEXT("已掌握 Lv%d / %d"), State.Level, State.MaxLevel)
-			: FString(TEXT("未掌握：升级时三选一抽到即可掌握，再次抽到升级"));
-		if (State.PrerequisiteSkillID > 0 && State.Level == 0)
+		FString Requirement;
+		if (!State.bIsUnlocked)
 		{
-			CostLine += FString::Printf(TEXT("   ·   需先掌握：%s"), *State.PrerequisiteName.ToString());
+			Requirement = State.PrerequisiteSkillID > 0
+				? FString::Printf(TEXT("需先掌握「%s」"), *State.PrerequisiteName.ToString())
+				: TEXT("在升级时选择此技能即可掌握。");
 		}
-		DetailCostText->SetText(FText::FromString(CostLine));
+		DetailCostText->SetText(FText::FromString(Requirement));
 	}
 	if (DetailHintText)
 	{
 		FString Hint;
-		FLinearColor Color = Parchment;
-		if (State.bIsEquipped)
+		if (State.bIsUnlocked)
 		{
-			Hint = FString::Printf(TEXT("当前已装备在槽位 %d [%s]，战斗中即可释放。"), State.SlotIndex + 1, *SlotLabel);
-			Color = Gold;
-		}
-		else if (State.bIsUnlocked)
-		{
-			Hint = FString::Printf(TEXT("点击下方按钮可切换装备到槽位 %d [%s]。"), State.SlotIndex + 1, *SlotLabel);
+			if (State.bMissingRequiredShield) Hint = TEXT("需装备盾牌才能使用。");
+			else if (State.bIsEquipped) Hint = FString::Printf(TEXT("按 %s 施放"), *SlotLabel);
+			else Hint = FString::Printf(TEXT("装备后替换 %s 上的技能。"), *SlotLabel);
 		}
 		DetailHintText->SetText(FText::FromString(Hint));
-		DetailHintText->SetColorAndOpacity(FSlateColor(Color));
 	}
 
 	if (DetailActionButton && DetailActionButtonText)
 	{
 		if (State.bIsEquipped)
 		{
-			DetailActionButtonText->SetText(FText::FromString(FString::Printf(TEXT("已装备在 [%s]"), *SlotLabel)));
+			DetailActionButtonText->SetText(FText::FromString(TEXT("已装备")));
 			DetailActionButton->SetIsEnabled(false);
 		}
 		else if (State.bIsUnlocked)
 		{
-			DetailActionButtonText->SetText(FText::FromString(FString::Printf(TEXT("装备到 [%s]"), *SlotLabel)));
+			DetailActionButtonText->SetText(FText::FromString(FString::Printf(TEXT("装备至   %s"), *SlotLabel)));
 			DetailActionButton->SetIsEnabled(true);
 		}
 		else

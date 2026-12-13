@@ -5,15 +5,10 @@
 #include "GameMenuSubsystem.h"
 #include "GameMenuTabBarWidget.generated.h"
 
-class UBorder;
-class UHorizontalBox;
-class UOverlay;
+class UCanvasPanel;
 class UTextBlock;
 
-/**
- * 菜单顶部页签：「Q ‹  装备  技能  › E    Tab 关闭」，当前页金色加下划线，点页签也能切换。
- * 纯代码搭建，只有页签本身接收鼠标，其余区域不挡下面的界面。
- */
+/** 菜单导航。布局和激活标记由 WBP_GameMenuTabBar 提供，键位来自菜单子系统。 */
 UCLASS()
 class BASIC_TPS_API UGameMenuTabBarWidget : public UUserWidget
 {
@@ -24,26 +19,41 @@ public:
 	void SetCurrentPage(EGameMenuPage Page);
 
 protected:
-	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual void NativeConstruct() override;
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
 private:
-	struct FTab
-	{
-		UBorder* Hit = nullptr;
-		UTextBlock* Label = nullptr;
-		UBorder* Underline = nullptr;
-	};
-
-	void BuildLayout();
-	UTextBlock* MakeText(const FString& Str, int32 Size, const FLinearColor& Color) const;
-	UBorder* MakeKeyCap(const FString& Key) const;
-
 	TWeakObjectPtr<UGameMenuSubsystem> Owner;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UOverlay> RootOverlay;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> PrevKey;
 
-	TArray<FTab> Tabs;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> NextKey;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> CloseKey;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> GearLabel;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> SkillsLabel;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UCanvasPanel> GearHit;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UCanvasPanel> GearActive;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UCanvasPanel> SkillsHit;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UCanvasPanel> SkillsActive;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UCanvasPanel> ExitHit;
+
 	EGameMenuPage Current = EGameMenuPage::Count;
 };

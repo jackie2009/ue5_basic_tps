@@ -2,50 +2,25 @@
 
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 #include "basic_tps/Core/SkillSystem/SkillSystemConfigDataAsset.h"
-#include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/HorizontalBox.h"
-#include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
-#include "Components/Overlay.h"
-#include "Components/OverlaySlot.h"
-#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
-#include "Components/VerticalBoxSlot.h"
 #include "Engine/Texture2D.h"
 #include "Framework/Application/SlateApplication.h"
-#include "Styling/CoreStyle.h"
 
 namespace SkillPickStyle
 {
-	// UMG 颜色是线性空间：深色要填得很小才显示成深棕
-	const FLinearColor FrameDim(0.20f, 0.13f, 0.05f, 1.0f);
-	const FLinearColor FrameHover(1.0f, 0.66f, 0.18f, 1.0f);
-	const FLinearColor FrameFlash(1.0f, 0.95f, 0.80f, 1.0f);
-	const FLinearColor InnerFill(0.010f, 0.008f, 0.006f, 0.96f);
-	const FLinearColor IconFill(0.035f, 0.026f, 0.016f, 1.0f);
-	const FLinearColor Gold(1.0f, 0.66f, 0.20f, 1.0f);
-	const FLinearColor Parchment(0.80f, 0.72f, 0.55f, 1.0f);
-	const FLinearColor Muted(0.35f, 0.30f, 0.22f, 1.0f);
-	const FLinearColor NewGreen(0.35f, 0.90f, 0.35f, 1.0f);
-	const FLinearColor UpOrange(1.0f, 0.45f, 0.08f, 1.0f);
-	const FLinearColor WarnRed(1.0f, 0.18f, 0.14f, 1.0f);
-	const FLinearColor PipOn(1.0f, 0.60f, 0.15f, 1.0f);
-	const FLinearColor PipNext(0.30f, 1.0f, 0.30f, 1.0f);
-	const FLinearColor PipOff(0.05f, 0.04f, 0.03f, 1.0f);
-	const FLinearColor NodeFill(0.018f, 0.014f, 0.009f, 1.0f);
-	const FLinearColor BranchBlue(0.45f, 0.75f, 1.0f, 1.0f);
+	const FLinearColor FrameDim(.19f, .29f, .30f, 1.f);
+	const FLinearColor FrameHover(.94f, .74f, .39f, 1.f);
+	const FLinearColor FrameFlash(1.f, .94f, .77f, 1.f);
+	const FLinearColor Muted(.48f, .59f, .60f, 1.f);
+	const FLinearColor PipNext(.336f, .822f, .79f, 1.f);
 
-	constexpr float CardWidth = 330.0f;
-	constexpr float CardHeight = 640.0f;
-	constexpr float NodeWidth = 132.0f;
-	constexpr float NodeHeight = 50.0f;
-	constexpr float CardGap = 30.0f;
-	constexpr float BackdropOpacity = 0.72f;
 	constexpr float EnterStagger = 0.09f;   // 每张框依次晚多少秒切入
 	constexpr float EnterDuration = 0.40f;
-	constexpr float EnterOffset = 260.0f;   // 从下方多远切入
+	constexpr float EnterOffset = 46.0f;   // 从下方多远切入
 	constexpr float PickDuration = 0.50f;
 	constexpr float LeaveDuration = 0.25f;
 	constexpr float PauseLeadTime = 0.1f;   // 入场动画还剩这么久时暂停游戏（之前游戏照常跑，不会突然卡住）
@@ -69,15 +44,6 @@ void USkillPickWidget::Setup(USkillProgressionSubsystem* InSubsystem)
 	Subsystem = InSubsystem;
 }
 
-TSharedRef<SWidget> USkillPickWidget::RebuildWidget()
-{
-	if (WidgetTree && !RootOverlay)
-	{
-		BuildLayout();
-	}
-	return Super::RebuildWidget();
-}
-
 void USkillPickWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
@@ -86,87 +52,23 @@ void USkillPickWidget::NativeConstruct()
 	RebuildCards();
 }
 
-UTextBlock* USkillPickWidget::MakeText(const FString& Str, int32 Size, const FLinearColor& Color, bool bBold) const
-{
-	UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-	Text->SetText(FText::FromString(Str));
-	Text->SetFont(FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Size));
-	Text->SetColorAndOpacity(FSlateColor(Color));
-	Text->SetJustification(ETextJustify::Center);
-	return Text;
-}
-
-UBorder* USkillPickWidget::MakeRounded(const FLinearColor& Color, float Radius, const FMargin& InPadding) const
-{
-	UBorder* Border = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	FSlateBrush Brush;
-	Brush.DrawAs = ESlateBrushDrawType::RoundedBox;
-	Brush.OutlineSettings.CornerRadii = FVector4(Radius, Radius, Radius, Radius);
-	Brush.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
-	Brush.OutlineSettings.Width = 0.0f;
-	Border->SetBrush(Brush);
-	Border->SetBrushColor(Color);
-	Border->SetPadding(InPadding);
-	return Border;
-}
-
-void USkillPickWidget::BuildLayout()
-{
-	RootOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("SkillPick_Root"));
-	WidgetTree->RootWidget = RootOverlay;
-
-	Backdrop = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SkillPick_Backdrop"));
-	Backdrop->SetBrushColor(FLinearColor::Black);
-	Backdrop->SetRenderOpacity(0.0f);
-	if (UOverlaySlot* BS = RootOverlay->AddChildToOverlay(Backdrop))
-	{
-		BS->SetHorizontalAlignment(HAlign_Fill);
-		BS->SetVerticalAlignment(VAlign_Fill);
-	}
-
-	UVerticalBox* Center = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	if (UOverlaySlot* CS = RootOverlay->AddChildToOverlay(Center))
-	{
-		CS->SetHorizontalAlignment(HAlign_Center);
-		CS->SetVerticalAlignment(VAlign_Center);
-	}
-
-	Header = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	Header->SetRenderOpacity(0.0f);
-	Header->AddChildToVerticalBox(MakeText(TEXT("选择一项技能"), 36, SkillPickStyle::Gold, true))->SetHorizontalAlignment(HAlign_Center);
-	SubtitleText = MakeText(TEXT(""), 16, SkillPickStyle::Parchment);
-	if (UVerticalBoxSlot* SS = Header->AddChildToVerticalBox(SubtitleText))
-	{
-		SS->SetHorizontalAlignment(HAlign_Center);
-		SS->SetPadding(FMargin(0.0f, 6.0f, 0.0f, 0.0f));
-	}
-	if (UVerticalBoxSlot* HS = Center->AddChildToVerticalBox(Header))
-	{
-		HS->SetHorizontalAlignment(HAlign_Center);
-		HS->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 30.0f));
-	}
-
-	CardRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	Center->AddChildToVerticalBox(CardRow)->SetHorizontalAlignment(HAlign_Center);
-}
-
 void USkillPickWidget::RebuildCards()
 {
-	if (!CardRow || !Subsystem)
+	if (!OfferRow || !Subsystem)
 	{
 		return;
 	}
-	CardRow->ClearChildren();
+	for (UWidget* Child : OfferRow->GetAllChildren()) Child->SetVisibility(ESlateVisibility::Collapsed);
 	Cards.Reset();
 	const TArray<int32> Choices = Subsystem->GetPickChoices();
-	for (int32 i = 0; i < Choices.Num(); ++i)
+	for (int32 i = 0; i < Choices.Num() && i < OfferRow->GetChildrenCount(); ++i)
 	{
 		BuildCard(i, Choices[i]);
 	}
-	if (SubtitleText)
+	if (PickSubtitle)
 	{
-		SubtitleText->SetText(FText::FromString(FString::Printf(
-			TEXT("还可以选 %d 次   ·   点击或按 1 / 2 / 3"), Subsystem->GetAvailableSkillPoints())));
+		PickSubtitle->SetText(FText::FromString(FString::Printf(
+			TEXT("剩余 %d 次      ·      点击卡片或按对应数字键"), Subsystem->GetAvailableSkillPoints())));
 	}
 	Phase = EPhase::Enter;
 	PhaseTime = 0.0f;
@@ -180,212 +82,87 @@ void USkillPickWidget::RebuildCards()
 void USkillPickWidget::BuildCard(int32 Index, int32 SkillID)
 {
 	using namespace SkillPickStyle;
+	UUserWidget* View = Cast<UUserWidget>(OfferRow->GetChildAt(Index));
 	FSkillNodeViewState S;
-	if (!Subsystem->BuildSkillViewState(SkillID, S, true))
+	if (!View || !Subsystem->BuildSkillViewState(SkillID, S, true))
 	{
 		return;
 	}
 
 	FCard Card;
+	Card.Root = View;
 	Card.SkillID = SkillID;
-	Card.bNewSkill = (S.Level == 0);
+	Card.bNewSkill = S.Level == 0;
 	Card.NewLevel = S.ShownLevel;
+	Card.Frame = Cast<UBorder>(View->GetWidgetFromName(TEXT("Highlight")));
+	View->SetVisibility(ESlateVisibility::HitTestInvisible);
 
-	USizeBox* Box = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
-	Box->SetWidthOverride(CardWidth);
-	Box->SetHeightOverride(CardHeight);
-	Box->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
-	Box->SetVisibility(ESlateVisibility::HitTestInvisible);
-
-	UBorder* Frame = MakeRounded(FrameDim, 12.0f, FMargin(2.0f));
-	Box->AddChild(Frame);
-	UBorder* Inner = MakeRounded(InnerFill, 11.0f, FMargin(22.0f, 18.0f));
-	Frame->SetContent(Inner);
-	UVerticalBox* VB = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	Inner->SetContent(VB);
-
-	auto Add = [VB](UWidget* W, float Top, bool bFill = false, EHorizontalAlignment H = HAlign_Center)
+	auto SetText = [View](FName Field, const FString& Value)
 	{
-		if (UVerticalBoxSlot* VS = VB->AddChildToVerticalBox(W))
-		{
-			VS->SetHorizontalAlignment(H);
-			VS->SetPadding(FMargin(0.0f, Top, 0.0f, 0.0f));
-			if (bFill)
-			{
-				VS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-			}
-		}
+		UTextBlock* Label = Cast<UTextBlock>(View->GetWidgetFromName(Field));
+		if (Label) Label->SetText(FText::FromString(Value));
+		return Label;
 	};
+	SetText(TEXT("Category"), FString::Printf(TEXT("%s    /    %s"),
+		*Subsystem->GetSlotKeyCapLabel(S.SlotIndex).ToString(), *Subsystem->GetSlotTitle(S.SlotIndex).ToString()));
+	SetText(TEXT("SkillName"), S.DisplayName.ToString());
+	SetText(TEXT("Description"), S.Description.ToString());
 
-	// 槽位
-	Add(MakeText(FString::Printf(TEXT("[%s]  %s"),
-		*Subsystem->GetSlotKeyCapLabel(S.SlotIndex).ToString(), *Subsystem->GetSlotTitle(S.SlotIndex).ToString()), 15, Muted), 0.0f);
-
-	// 图标（没有贴图时显示技能首字）
-	USizeBox* IconBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
-	IconBox->SetWidthOverride(80.0f);
-	IconBox->SetHeightOverride(80.0f);
-	UBorder* IconBg = MakeRounded(IconFill, 40.0f, FMargin(0.0f));
-	IconBg->SetHorizontalAlignment(HAlign_Center);
-	IconBg->SetVerticalAlignment(VAlign_Center);
-	UTexture2D* IconTex = S.Icon.IsNull() ? nullptr : S.Icon.LoadSynchronous();
-	if (IconTex)
+	UTexture2D* Glyph = S.Icon.LoadSynchronous();
+	if (UImage* Image = Cast<UImage>(View->GetWidgetFromName(TEXT("Glyph"))))
 	{
-		UImage* Img = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
-		Img->SetBrushFromTexture(IconTex, true);
-		IconBg->SetContent(Img);
+		Image->SetBrushFromTexture(Glyph, false);
+		Image->SetVisibility(Glyph ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
-	else
+	SetText(TEXT("Fallback"), Glyph ? FString() : S.DisplayName.ToString().Left(1));
+	SetText(TEXT("Requirement"), S.bMissingRequiredShield ? TEXT("需装备盾牌才能使用") : TEXT(""));
+	Card.bBranchPick = Subsystem->IsBranchPick(SkillID);
+	Card.Branch = S.Branch;
+	const FString Rank = FString::Printf(TEXT("%s   %d / %d"),
+		Card.bNewSkill ? TEXT("新技能") : (Card.bBranchPick ? TEXT("分支") : TEXT("升级")), S.ShownLevel, S.MaxLevel);
+	Card.LevelTag = SetText(TEXT("Level"), Rank);
+	if (Card.LevelTag)
 	{
-		const FString NameStr = S.DisplayName.ToString();
-		IconBg->SetContent(MakeText(NameStr.IsEmpty() ? TEXT("技") : NameStr.Left(1), 38, Gold, true));
+		Card.LevelTag->SetColorAndOpacity(FSlateColor(Card.bNewSkill ? PipNext : FrameHover));
 	}
-	IconBox->AddChild(IconBg);
-	Add(IconBox, 16.0f);
 
-	// 名字与等级
-	Add(MakeText(S.DisplayName.ToString(), 28, Gold, true), 14.0f);
-	if (S.bMissingRequiredShield)
-	{
-		Add(MakeText(TEXT("（装备盾牌才能使用）"), 15, WarnRed, true), 4.0f);
-	}
-	Card.LevelTag = MakeText(Card.bNewSkill ? FString(TEXT("新技能"))
-		: FString::Printf(TEXT("Lv%d  →  Lv%d"), S.Level, S.ShownLevel), 17, Card.bNewSkill ? NewGreen : UpOrange, true);
-	Add(Card.LevelTag, 4.0f);
-
-	UHorizontalBox* Pips = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	for (int32 Lv = 1; Lv <= S.MaxLevel; ++Lv)
-	{
-		USizeBox* PipBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
-		PipBox->SetWidthOverride(26.0f);
-		PipBox->SetHeightOverride(7.0f);
-		PipBox->AddChild(MakeRounded(Lv <= S.Level ? PipOn : (Lv == S.ShownLevel ? PipNext : PipOff), 2.0f, FMargin(0.0f)));
-		if (UHorizontalBoxSlot* PS = Pips->AddChildToHorizontalBox(PipBox))
-		{
-			PS->SetPadding(FMargin(3.0f, 0.0f));
-		}
-	}
-	Add(Pips, 10.0f);
-
-	// 分隔线 + 下一级描述 + 消耗
-	USizeBox* Sep = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
-	Sep->SetHeightOverride(1.0f);
-	Sep->AddChild(MakeRounded(FrameDim, 0.0f, FMargin(0.0f)));
-	Add(Sep, 16.0f, false, HAlign_Fill);
-
-	UTextBlock* Desc = MakeText(S.Description.ToString(), 14, Parchment);
-	Desc->SetJustification(ETextJustify::Left);
-	Desc->SetAutoWrapText(true);
-	Add(Desc, 14.0f, true, HAlign_Fill);
-
-	// 分支：说明一行 + 小树（配置了 2 条分支的技能才有）
 	const USkillSystemConfigDataAsset* Config = Subsystem->GetConfig();
 	const FSkillUnlockEntry* Entry = Config ? Config->FindSkillEntry(SkillID) : nullptr;
-	if (Entry && Entry->HasBranches())
+	const bool bBranches = Entry && Entry->HasBranches();
+	if (UWidget* Area = View->GetWidgetFromName(TEXT("BranchArea")))
 	{
-		Card.bBranchPick = Subsystem->IsBranchPick(SkillID);
-		Card.Branch = S.Branch;
-		Card.BranchDesc = MakeText(TEXT(""), 14, BranchBlue);
-		Card.BranchDesc->SetJustification(ETextJustify::Left);
-		Card.BranchDesc->SetAutoWrapText(true);
-		Add(Card.BranchDesc, 8.0f, false, HAlign_Fill);
-		BuildBranchTree(Card, VB, *Entry, S.Level);
-		if (Card.bBranchPick && Card.LevelTag)
+		Area->SetVisibility(bBranches ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	if (bBranches)
+	{
+		Card.BranchDesc = SetText(TEXT("BranchPreview"), FString());
+		if (Card.BranchDesc) Card.BranchDesc->SetColorAndOpacity(FSlateColor(PipNext));
+		for (int32 BranchIndex = 0; BranchIndex < 2; ++BranchIndex)
 		{
-			Card.LevelTag->SetText(FText::FromString(FString::Printf(TEXT("Lv%d  →  Lv%d  ·  选择分支"), S.Level, S.ShownLevel)));
+			const FSkillBranchEntry& BE = Entry->Branches[BranchIndex];
+			const bool bChosen = Card.Branch == BranchIndex + 1;
+			const FString Prefix = FString::Printf(TEXT("Path%d"), BranchIndex);
+			FBranchNode Node;
+			Node.Name = BE.DisplayName.ToString();
+			Node.Desc = (bChosen ? BE.DescLv2 : BE.DescLv1).ToString();
+			Node.Root = View->GetWidgetFromName(FName(*Prefix));
+			Node.Frame = Cast<UBorder>(View->GetWidgetFromName(FName(*(Prefix + TEXT("Line")))));
+			Node.Mark = Cast<UTextBlock>(View->GetWidgetFromName(FName(*(Prefix + TEXT("Cross")))));
+			SetText(FName(*(Prefix + TEXT("Name"))), Node.Name);
+			const int32 BranchRank = bChosen ? FMath::Clamp(S.Level - USkillProgressionSubsystem::BranchUnlockLevel + 1, 0, 2) : 0;
+			SetText(FName(*(Prefix + TEXT("Rank"))), FString::Printf(TEXT("%c    %d / 2"), BranchIndex ? TEXT('B') : TEXT('A'), BranchRank));
+			Card.Nodes.Add(MoveTemp(Node));
 		}
 	}
 
 	TArray<FString> Parts;
-	Parts.Add(S.CooldownSeconds > 0.0f ? FString::Printf(TEXT("冷却 %g 秒"), FMath::RoundToFloat(S.CooldownSeconds * 100.0f) / 100.0f) : FString(TEXT("无冷却")));
+	Parts.Add(S.CooldownSeconds > 0.f ? FString::Printf(TEXT("冷却 %g 秒"), S.CooldownSeconds) : FString(TEXT("无冷却")));
 	if (S.StaminaCost > 0) Parts.Add(FString::Printf(TEXT("体力 %d"), S.StaminaCost));
 	if (S.RageCost > 0) Parts.Add(FString::Printf(TEXT("怒气 %d"), S.RageCost));
-	Add(MakeText(FString::Join(Parts, TEXT("   ·   ")), 14, Muted), 8.0f);
-	Add(MakeText(Card.bBranchPick ? FString(TEXT("点击一个分支选择")) : FString::Printf(TEXT("按 %d 选择"), Index + 1), 13, Muted), 8.0f);
-
-	if (UHorizontalBoxSlot* HS = CardRow->AddChildToHorizontalBox(Box))
-	{
-		HS->SetPadding(FMargin(Index > 0 ? CardGap : 0.0f, 0.0f, 0.0f, 0.0f));
-		HS->SetVerticalAlignment(VAlign_Center);
-	}
-	Card.Root = Box;
-	Card.Frame = Frame;
+	SetText(TEXT("Meta"), FString::Join(Parts, TEXT("     ·     ")));
+	SetText(TEXT("Pick"), Card.bBranchPick ? FString(TEXT("点击分支选择")) : FString::Printf(TEXT("%d    选择"), Index + 1));
 	UpdateBranchVisual(Card);
-	Cards.Add(Card);
-}
-
-void USkillPickWidget::BuildBranchTree(FCard& Card, UVerticalBox* VB, const FSkillUnlockEntry& Entry, int32 CurrentLevel)
-{
-	using namespace SkillPickStyle;
-	auto Line = [this](float W, float H)
-	{
-		USizeBox* SB = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
-		SB->SetWidthOverride(W);
-		SB->SetHeightOverride(H);
-		SB->AddChild(MakeRounded(FrameDim, 0.0f, FMargin(0.0f)));
-		return SB;
-	};
-
-	UVerticalBox* Tree = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	Tree->AddChildToVerticalBox(Line(2.0f, 10.0f))->SetHorizontalAlignment(HAlign_Center);
-	Tree->AddChildToVerticalBox(Line(NodeWidth + 14.0f, 2.0f))->SetHorizontalAlignment(HAlign_Center);
-	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	Tree->AddChildToVerticalBox(Row)->SetHorizontalAlignment(HAlign_Center);
-
-	// 分支等级：已选分支当前 0/1，选中后 +1
-	const int32 BranchLvNow = Card.Branch > 0 ? FMath::Clamp(CurrentLevel - USkillProgressionSubsystem::BranchUnlockLevel + 1, 0, 2) : 0;
-	for (int32 b = 0; b < 2; ++b)
-	{
-		const FSkillBranchEntry& BE = Entry.Branches[b];
-		const bool bChosen = (Card.Branch == b + 1);
-		FBranchNode Node;
-		Node.Name = BE.DisplayName.ToString();
-		Node.Desc = (bChosen ? BE.DescLv2 : BE.DescLv1).ToString();
-
-		UVerticalBox* Col = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-		Col->AddChildToVerticalBox(Line(2.0f, 8.0f))->SetHorizontalAlignment(HAlign_Center);
-
-		USizeBox* NodeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
-		NodeBox->SetWidthOverride(NodeWidth);
-		NodeBox->SetHeightOverride(NodeHeight);
-		NodeBox->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
-		UBorder* NodeFrame = MakeRounded(FrameDim, 7.0f, FMargin(2.0f));
-		NodeBox->AddChild(NodeFrame);
-		UBorder* NodeInner = MakeRounded(NodeFill, 6.0f, FMargin(4.0f, 2.0f));
-		NodeFrame->SetContent(NodeInner);
-		UOverlay* Ov = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
-		NodeInner->SetContent(Ov);
-		UVerticalBox* Txt = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-		Txt->AddChildToVerticalBox(MakeText(Node.Name, 14, Gold, true))->SetHorizontalAlignment(HAlign_Center);
-		const int32 Shown = bChosen ? BranchLvNow : 0;
-		Txt->AddChildToVerticalBox(MakeText(FString::Printf(TEXT("%c  %d/2"), b == 0 ? TEXT('A') : TEXT('B'), Shown), 12, Muted))->SetHorizontalAlignment(HAlign_Center);
-		if (UOverlaySlot* TS = Ov->AddChildToOverlay(Txt))
-		{
-			TS->SetHorizontalAlignment(HAlign_Center);
-			TS->SetVerticalAlignment(VAlign_Center);
-		}
-		Node.Mark = MakeText(TEXT("×"), 34, FLinearColor(0.55f, 0.12f, 0.08f, 1.0f), true);
-		Node.Mark->SetVisibility(ESlateVisibility::Collapsed);
-		if (UOverlaySlot* MS = Ov->AddChildToOverlay(Node.Mark))
-		{
-			MS->SetHorizontalAlignment(HAlign_Center);
-			MS->SetVerticalAlignment(VAlign_Center);
-		}
-		Col->AddChildToVerticalBox(NodeBox)->SetHorizontalAlignment(HAlign_Center);
-		if (UHorizontalBoxSlot* HS = Row->AddChildToHorizontalBox(Col))
-		{
-			HS->SetPadding(FMargin(b == 0 ? 0.0f : 14.0f, 0.0f, 0.0f, 0.0f));
-		}
-		Node.Root = NodeBox;
-		Node.Frame = NodeFrame;
-		Card.Nodes.Add(Node);
-	}
-
-	if (UVerticalBoxSlot* VS = VB->AddChildToVerticalBox(Tree))
-	{
-		VS->SetHorizontalAlignment(HAlign_Center);
-		VS->SetPadding(FMargin(0.0f, 4.0f, 0.0f, 0.0f));
-	}
+	Cards.Add(MoveTemp(Card));
 }
 
 void USkillPickWidget::UpdateBranchVisual(FCard& Card)
@@ -400,7 +177,7 @@ void USkillPickWidget::UpdateBranchVisual(FCard& Card)
 	{
 		FBranchNode& N = Card.Nodes[b];
 		const int32 BranchId = b + 1;
-		float Opacity = 0.45f;
+		float Opacity = 0.68f;
 		float Scale = 1.0f;
 		FLinearColor Color = FrameDim;
 		bool bCross = false;
@@ -408,7 +185,7 @@ void USkillPickWidget::UpdateBranchVisual(FCard& Card)
 		{
 			// 可选：两个都亮，悬停更亮；点中后被点的闪、另一条变暗打叉
 			Opacity = 1.0f;
-			Color = FMath::Lerp(FLinearColor(0.55f, 0.36f, 0.10f, 1.0f), FrameHover, N.Hover);
+			Color = FMath::Lerp(PipNext, FrameHover, N.Hover);
 			Scale = 1.0f + 0.06f * N.Hover;
 			if (bPicking)
 			{
@@ -457,7 +234,7 @@ void USkillPickWidget::UpdateBranchVisual(FCard& Card)
 			const int32 Show = bPicking ? Card.PickedBranch - 1 : Card.HoveredNode;
 			Text = Card.Nodes.IsValidIndex(Show)
 				? FString::Printf(TEXT("【%s】%s"), *Card.Nodes[Show].Name, *Card.Nodes[Show].Desc)
-				: FString(TEXT("第 4 级：选择一条分支（另一条本局关闭）。悬停查看效果。"));
+				: FString(TEXT("悬停预览效果，选定后本局无法更换分支。"));
 		}
 		else if (Card.Nodes.IsValidIndex(Card.Branch - 1))
 		{
@@ -466,7 +243,7 @@ void USkillPickWidget::UpdateBranchVisual(FCard& Card)
 		}
 		else
 		{
-			Text = FString::Printf(TEXT("第 %d 级可选分支：%s / %s"), USkillProgressionSubsystem::BranchUnlockLevel, *Card.Nodes[0].Name, *Card.Nodes[1].Name);
+			Text = FString::Printf(TEXT("达到 %d 级时选择分支"), USkillProgressionSubsystem::BranchUnlockLevel);
 			Card.BranchDesc->SetColorAndOpacity(FSlateColor(Muted));
 		}
 		Card.BranchDesc->SetText(FText::FromString(Text));
@@ -504,14 +281,14 @@ void USkillPickWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	const float Fade = (Phase == EPhase::Leave)
 		? 1.0f - FMath::Clamp(PhaseTime / LeaveDuration, 0.0f, 1.0f)
 		: FMath::Clamp(OpenTime / 0.2f, 0.0f, 1.0f);
-	if (Backdrop)
+	if (PickBackdrop)
 	{
-		Backdrop->SetRenderOpacity(Fade * BackdropOpacity);
+		PickBackdrop->SetRenderOpacity(Fade);
 	}
-	if (Header)
+	if (PickHeader)
 	{
-		Header->SetRenderOpacity(Fade);
-		Header->SetRenderTranslation(FVector2D(0.0f, -24.0f * (1.0f - EaseOutCubic(FMath::Clamp(OpenTime / 0.3f, 0.0f, 1.0f)))));
+		PickHeader->SetRenderOpacity(Fade);
+		PickHeader->SetRenderTranslation(FVector2D(0.0f, -24.0f * (1.0f - EaseOutCubic(FMath::Clamp(OpenTime / 0.3f, 0.0f, 1.0f)))));
 	}
 
 	const bool bCanHover = (Phase == EPhase::Enter || Phase == EPhase::Idle) && FSlateApplication::IsInitialized();
@@ -562,7 +339,7 @@ void USkillPickWidget::UpdateCardVisual(int32 Index)
 		? FMath::Clamp((PhaseTime - Index * EnterStagger) / EnterDuration, 0.0f, 1.0f) : 1.0f;
 	const float E = EaseOutBack(EnterT);
 	float OffsetY = (1.0f - E) * EnterOffset - 14.0f * C.Hover;
-	float Scale = (0.86f + 0.14f * E) * (1.0f + 0.05f * C.Hover);
+	float Scale = (0.97f + 0.03f * E) * (1.0f + 0.022f * C.Hover);
 	float Opacity = FMath::Clamp(EnterT * 1.8f, 0.0f, 1.0f);
 	FLinearColor FrameColor = FMath::Lerp(FrameDim, FrameHover, C.Hover);
 
@@ -574,7 +351,7 @@ void USkillPickWidget::UpdateCardVisual(int32 Index)
 			// 选中：先放大闪光，再回落；离场时上移淡出
 			const float Up = FMath::Clamp(T / 0.12f, 0.0f, 1.0f);
 			const float Down = EaseOutCubic(FMath::Clamp((T - 0.12f) / 0.30f, 0.0f, 1.0f));
-			Scale = 1.05f + 0.12f * Up - 0.10f * Down;
+			Scale = 1.02f + 0.044f * Up - 0.038f * Down;
 			FrameColor = FMath::Lerp(FrameHover, FrameFlash, 1.0f - FMath::Clamp((T - 0.05f) / 0.35f, 0.0f, 1.0f));
 			OffsetY = -14.0f;
 			Opacity = 1.0f;
@@ -589,7 +366,7 @@ void USkillPickWidget::UpdateCardVisual(int32 Index)
 		{
 			// 没选中的：下沉淡出
 			const float Q = FMath::Clamp(T / 0.28f, 0.0f, 1.0f);
-			OffsetY = 120.0f * Q * Q;
+			OffsetY = 62.0f * Q * Q;
 			Opacity = 1.0f - Q;
 			Scale = 1.0f - 0.06f * Q;
 		}

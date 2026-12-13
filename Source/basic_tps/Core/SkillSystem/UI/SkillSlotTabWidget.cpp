@@ -46,12 +46,12 @@ void USkillSlotTabWidget::RefreshDisplay(int32 InSlotIndex, const FText& InKeyCa
 	if (EquippedSkillText)
 	{
 		const bool bHasEquipped = !InEquippedName.IsEmpty();
-		EquippedSkillText->SetText(FText::FromString(bHasEquipped ? InEquippedName : TEXT("未配置技能")));
+		EquippedSkillText->SetText(FText::FromString(bHasEquipped ? InEquippedName : TEXT("未装备")));
 		EquippedSkillText->SetColorAndOpacity(FSlateColor(
-			bHasEquipped ? FLinearColor(0.95f, 0.84f, 0.48f, 1.0f) : FLinearColor(0.48f, 0.44f, 0.38f, 1.0f)));
+			bHasEquipped ? FLinearColor(.92f, .92f, .85f, 1.f) : FLinearColor(.49f, .57f, .58f, 1.f)));
 	}
 	if (UnlockCountText)
 	{
-		UnlockCountText->SetText(FText::FromString(FString::Printf(TEXT("已学 %d / %d"), InUnlockedCount, InTotalCount)));
+		UnlockCountText->SetText(FText::FromString(FString::Printf(TEXT("%d  /  %d"), InUnlockedCount, InTotalCount)));
 	}
 }
