@@ -9,7 +9,7 @@
 UENUM(BlueprintType)
 enum class EStaminaZone : uint8
 {
-	/** 0 - 无力区：严重疲劳，不能攻击/跳跃/闪避，仅可普通移动 */
+	/** 0 - 无力区：严重疲劳，不能攻击或闪避，仍可移动和跳跃 */
 	Exhausted = 0 UMETA(DisplayName = "无力区 (Exhausted)"),
 	/** 1 - 疲劳区：可以作战但受影响，攻击收益约为正常七成 */
 	Fatigued = 1 UMETA(DisplayName = "疲劳区 (Fatigued)"),

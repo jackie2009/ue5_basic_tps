@@ -10,6 +10,7 @@
 #include "basic_tps/Core/Presentation/TargetOutlineComponent.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/Data/HeroDataComponent.h"
+#include "basic_tps/Core/NotifyState/ANS_CombatActionLock.h"
 #include "basic_tps/Core/NotifyState/CombatGameplayTags.h"
 #include "basic_tps/Core/TableData/SkillBaseVo.h"
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
@@ -344,12 +345,12 @@ bool AHeroCharacter::CanHeroAttack() const
 
 bool AHeroCharacter::CanHeroJump() const
 {
-	if (!IsAlive() || bDrinking || GetCurrentStaminaZone() == EStaminaZone::Exhausted)
+	if (!IsAlive() || bDrinking)
 	{
 		return false;
 	}
-	// 出招判定段、受击等锁移动时不能跳
-	return !(CharacterDataComp && CharacterDataComp->ActionTags.HasTag(FCombatTags::State_LockMove));
+	// 技能锁结束就允许起跳，移动锁可以持续到更晚的收招阶段。
+	return !(CharacterDataComp && CharacterDataComp->ActionTags.HasTag(FCombatTags::State_LockSkill));
 }
 
 bool AHeroCharacter::CanJumpInternal_Implementation() const
@@ -360,10 +361,24 @@ bool AHeroCharacter::CanJumpInternal_Implementation() const
 void AHeroCharacter::OnJumped_Implementation()
 {
 	Super::OnJumped_Implementation();
+	// 实际离地后才淡出已解锁的出招动作，保留举盾等无技能锁的蒙太奇。
+	if (UAnimMontage* Montage = GetCurrentMontage())
+	{
+		const bool bHasSkillLock = Montage->Notifies.ContainsByPredicate([](const FAnimNotifyEvent& Event)
+		{
+			const auto* Lock = Cast<UANS_CombatActionLock>(Event.NotifyStateClass);
+			return Lock && Lock->LockTag == FCombatTags::State_LockSkill;
+		});
+		if (bHasSkillLock)
+		{
+			GetMesh()->GetAnimInstance()->Montage_Stop(0.08f, Montage);
+		}
+	}
+
 	const int32 JumpCost = GetAdjustedJumpStaminaCost();
 	if (JumpCost > 0)
 	{
-		ConsumeStamina(JumpCost, false);
+		ConsumeStamina(JumpCost, true);
 	}
 	// 按着方向起跳：水平速度设成 JumpHorizontalSpeed，空中不减速（跳得远、落点在起跳时就定了）
 	UCharacterMovementComponent* Move = GetCharacterMovement();

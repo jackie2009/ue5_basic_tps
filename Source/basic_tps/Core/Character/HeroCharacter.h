@@ -91,9 +91,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0"))
 	int32 DefaultAttackStaminaCost = 10;
 
-	/** 跳跃消耗的体力（无力区不能跳；装备“跳跃体力消耗降低%”可降低，最多 75%） */
+	/** 跳跃在无力区也可使用，体力不足时扣至零。装备可降低消耗，最多 75%。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0"))
-	int32 JumpStaminaCost = 15;
+	int32 JumpStaminaCost = 10;
 
 	/** 站立与普通移动时的自然体力恢复速率（点/秒） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0.0"))

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-第一关 Boss（腐朽骷髅王 BP_SkeletonKing / 1119）全面重做脚本（可重复执行）：
+骷髅王共用蓝图 BP_SkeletonKing 重建脚本（可重复执行）：
 参考第一关小怪重做（build_skeleton_army_mobs.py + AMonsterAIController）：
   1. 彻底清理废弃的半圈攻击（BossMidSweep / 200012）特效、蒙太奇、SKLG、技能表行与旧 AIC_SkeletonKing
   2. 基于 SkeletonArmy/Warlord（双手巨剑骷髅领主）构建：
@@ -10,12 +10,10 @@
   3. 改造 BP_SkeletonKing：
      - 换装 SK_SkeletonWarlord + 双手巨剑 SM_SkeletonSword（死亡脱落）
      - 改用 AMonsterAIController，高战斗欲望 + 多招式连招 + 全招霸体 + bUninterruptibleAttack=True（攻击绝不被打断）
-     - 仅配 2 个 Boss 专属技能：
-         * 200011 震地冲击波（外扩圆弧，bUnblockable=True，必须跳跃应对）
-         * 200013 幽冥裂斩波（线性攻击，bUnblockable=False，必须举盾应对）
+     - 默认只配 4 招基础近战。各关 Boss 的专属技能由关卡实例配置。
   4. 同步调整 Map01_01~03 中已摆放 Boss 的胶囊体贴地高度（Z = hh * scale + 2）
 
-注意：执行前请先执行 build_boss_ground_wave_skill.py 与 build_boss_linear_wave_skill.py（或用 --all 串行全建）。
+Lvl_Map01_01_Thornfall 的崩地和霜弧由该关实例单独持有。
 """
 import csv
 import io
@@ -449,7 +447,7 @@ def rebuild_boss_bp(abp):
     cap.set_editor_property("capsule_radius", 40.0)
     cap.set_editor_property("capsule_half_height", 96.0)
 
-    # 招式表：4 个双手巨剑近战动作/连招/突进 + 2 个 Boss 专属技能（全部霸体 super_armor=True）
+    # 共用招式只包含四招近战。关卡实例可独立覆盖 AttackMoves。
     boss_moves = [
         # [0] 巨剑横斩 -> 65% 接 [1] 反手回斩
         make_move(200131, 0, 290, 3.2, cd=0.0, lunge=95, ls=0.18, le=0.44, track=0.28, trate=230, nxt=1, chance=0.65, ctime=0.72, counter=True, armor=True),
@@ -459,10 +457,6 @@ def rebuild_boss_bp(abp):
         make_move(200133, 0, 280, 1.8, cd=2.2, lunge=80, ls=0.20, le=0.46, track=0.30, trate=200, armor=True),
         # [3] 中距离突刺（带前冲位移追击）
         make_move(200134, 260, 560, 2.4, cd=4.0, lunge=280, ls=0.18, le=0.48, track=0.32, trate=240, armor=True),
-        # [4] 专属技能 1：震地冲击波（外扩圆弧，不可举盾，必须跳跃应对）
-        make_move(200011, 0, 950, 2.4, cd=9.5, lunge=0, track=0.25, trate=160, armor=True),
-        # [5] 专属技能 2：幽冥裂斩波（高墙线性攻击，不可跳过，需举盾应对；前 0.34 动画秒≈0.65 实秒追踪，临发锁定）
-        make_move(200013, 0, 1100, 2.8, cd=8.0, lunge=0, track=0.34, trate=180, armor=True),
     ]
 
     props = dict(
