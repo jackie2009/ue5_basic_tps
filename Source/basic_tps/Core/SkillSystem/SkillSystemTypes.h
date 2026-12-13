@@ -5,25 +5,7 @@
 
 class UTexture2D;
 
-/** 技能分支（第 4 次选中这个技能时二选一，第 5 次强化所选分支）。效果数值在技能逻辑蓝图的“分支 A / B 加成”里 */
-USTRUCT(BlueprintType)
-struct BASIC_TPS_API FSkillBranchEntry
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Branch")
-	FText DisplayName;
-
-	/** 分支 Lv1 效果描述（第 4 次选中时） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Branch", meta = (MultiLine = "true"))
-	FText DescLv1;
-
-	/** 分支 Lv2 效果描述（第 5 次选中时） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Branch", meta = (MultiLine = "true"))
-	FText DescLv2;
-};
-
-/** 单个技能的配置条目（三选一抽到即掌握，再抽到升级；最高等级 = SkillBaseVo 里该技能的等级行数） */
+/** 单个技能的配置条目（用技能点永久学会，技能本身没有等级；强度来自所在槽位的精通等级） */
 USTRUCT(BlueprintType)
 struct BASIC_TPS_API FSkillUnlockEntry
 {
@@ -49,19 +31,13 @@ struct BASIC_TPS_API FSkillUnlockEntry
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill", meta = (ClampMin = "1", ClampMax = "4"))
 	int32 Tier = 1;
 
-	/** 可选前置技能 ID（0 = 无前置；掌握前置技能后才会出现在三选一里） */
+	/** 可选前置技能 ID（0 = 无前置；学会前置技能后才能学） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill")
 	int32 PrerequisiteSkillID = 0;
 
-	/** 每局开始时是否已掌握（1 级） */
+	/** 开局就会（不花技能点） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill")
 	bool bUnlockedByDefault = false;
-
-	/** 两条分支 [A, B]；不足 2 条 = 这个技能没有分支，Lv4、Lv5 只升数值 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill", meta = (DisplayName = "分支 A / B"))
-	TArray<FSkillBranchEntry> Branches;
-
-	bool HasBranches() const { return Branches.Num() >= 2; }
 };
 
 /** 单个技能槽位下的技能池（槽位由数组下标 SlotIndex = 0, 1, 2, ... 标识，不绑定具体按键） */
@@ -77,10 +53,6 @@ struct BASIC_TPS_API FSkillSlotCatalog
 	/** 槽位当前快捷键展示文案（纯展示配置，例如 "右键" / "Q" / "E" / "C"，C++ 逻辑不依赖此值） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Slot")
 	FText KeyCapLabel;
-
-	/** 已掌握技能数达到这个值后，本槽位的技能才进入三选一（如 R 槽终极技填 2） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Slot", meta = (ClampMin = "0", DisplayName = "进池需已掌握技能数"))
-	int32 RequiredMasteredSkills = 0;
 
 	/** 该槽位下允许学习与切换装备的多个技能 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Slot")
@@ -118,17 +90,11 @@ struct BASIC_TPS_API FSkillNodeViewState
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	FText PrerequisiteName;
 
-	/** 当前等级（0 = 未掌握） */
+	/** 所在槽位的精通等级（0 = 未精通） */
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	int32 Level = 0;
+	int32 MasteryLevel = 0;
 
-	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	int32 MaxLevel = 1;
-
-	/** 冷却 / 体力 / 描述对应的等级（三选一里显示选中后的下一级） */
-	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	int32 ShownLevel = 1;
-
+	/** 冷却已按槽位精通缩短 */
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	float CooldownSeconds = 0.0f;
 
@@ -144,12 +110,55 @@ struct BASIC_TPS_API FSkillNodeViewState
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	bool bIsEquipped = false;
 
-	/** 已选分支（0 = 未选，1 = A，2 = B） */
+	/** 还没学会，并且现在就能学（技能点够、前置已学） */
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	int32 Branch = 0;
+	bool bCanLearn = false;
 
 	/** 需要盾牌且当前未装备盾牌 */
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	bool bMissingRequiredShield = false;
 
+};
+
+/** 三选一里一张框要显示的内容（战纹三选一用；界面只认这个，不关心背后是什么） */
+USTRUCT(BlueprintType)
+struct BASIC_TPS_API FSkillPickCardView
+{
+	GENERATED_BODY()
+
+	/** 顶部小字，例如 "专属战纹    /    Q  跳斩" */
+	UPROPERTY(BlueprintReadOnly, Category = "Pick")
+	FText Category;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Pick")
+	FText Title;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Pick")
+	FText Description;
+
+	/** 例如 "新战纹" / "强化   2 / 2" */
+	UPROPERTY(BlueprintReadOnly, Category = "Pick")
+	FText Tag;
+
+	/** 选中时 Tag 换成这句，例如 "获得！" */
+	UPROPERTY(BlueprintReadOnly, Category = "Pick")
+	FText PickedTag;
+
+	/** 红字提示，例如 "需在菜单把 Q 槽切换为 跳斩" */
+	UPROPERTY(BlueprintReadOnly, Category = "Pick")
+	FText Requirement;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Pick")
+	FText Meta;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Pick")
+	TSoftObjectPtr<UTexture2D> Icon;
+
+	/** 图标缺省时显示的字 */
+	UPROPERTY(BlueprintReadOnly, Category = "Pick")
+	FText Fallback;
+
+	/** 强化（不是第一次拿到） */
+	UPROPERTY(BlueprintReadOnly, Category = "Pick")
+	bool bUpgrade = false;
 };

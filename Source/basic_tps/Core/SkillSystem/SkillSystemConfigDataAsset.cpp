@@ -21,7 +21,7 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 			E.DisplayNameOverride = FText::FromString(TEXT("重击"));
 			E.DescriptionOverride = FText::FromString(TEXT("消耗 1 点怒气，高举武器全力下劈造成 300% 纯物理伤害（不触发元素效果）。"));
 			E.Tier = 1;
-			E.bUnlockedByDefault = false;
+			E.bUnlockedByDefault = true;
 		}
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
@@ -61,7 +61,7 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 			E.DisplayNameOverride = FText::FromString(TEXT("盾牌冲锋"));
 			E.DescriptionOverride = FText::FromString(TEXT("举盾向前猛烈冲撞，击退并重创前方敌人。"));
 			E.Tier = 1;
-			E.bUnlockedByDefault = false;
+			E.bUnlockedByDefault = true;
 		}
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
@@ -130,9 +130,9 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 		}
 	}
 
-	// 经验转技能点单级增量表（每得 1 点弹一次三选一；回营地清零，按一关的经验产出：1-1 约 5 次、1-2 约 10 次、1-3 约 15 次）
-	ExpThresholdsPerPoint = { 300, 400, 500, 650, 800, 950, 1100, 1250, 1400, 1600, 1800, 2000, 2200, 2400, 2600, 2800, 3000, 3200, 3400, 3600, 3800, 4000, 4200, 4400, 4600 };
-	OverflowGrowthMultiplier = 1.25f;
+	// 永久技能经验转技能点（累计 1,500 / 4,000 / 7,000 / 11,000 / 16,000 / 22,000 / 29,000：打通第一章学完 7 个技能；之后每点 ×1.06，用来升槽位精通）
+	ExpThresholdsPerPoint = { 1500, 2500, 3000, 4000, 5000, 6000, 7000 };
+	OverflowGrowthMultiplier = 1.06f;
 	StartingSkillPoints = 0;
 }
 
@@ -156,6 +156,17 @@ int32 USkillSystemConfigDataAsset::GetExpRequiredForPointIndex(int32 PointIndex)
 	const float Growth = FMath::Max(1.0f, OverflowGrowthMultiplier);
 	const double Scaled = static_cast<double>(LastBase) * FMath::Pow(static_cast<double>(Growth), static_cast<double>(ExtraSteps));
 	return FMath::Clamp(static_cast<int32>(FMath::RoundToDouble(Scaled)), 1, MAX_int32 / 2);
+}
+
+float USkillSystemConfigDataAsset::GetMasteryDamageMultiplier(int32 MasteryLevel) const
+{
+	return 1.0f + FMath::Max(0, MasteryLevel) * FMath::Max(0.0f, MasteryDamagePercentPerLevel) / 100.0f;
+}
+
+float USkillSystemConfigDataAsset::GetMasteryCooldownMultiplier(int32 MasteryLevel) const
+{
+	const float Reduce = FMath::Max(0, MasteryLevel) * FMath::Max(0.0f, MasteryCooldownPercentPerLevel) / 100.0f;
+	return FMath::Clamp(1.0f - Reduce, 0.4f, 1.0f);
 }
 
 const FSkillSlotCatalog* USkillSystemConfigDataAsset::FindSlotCatalog(int32 SlotIndex) const

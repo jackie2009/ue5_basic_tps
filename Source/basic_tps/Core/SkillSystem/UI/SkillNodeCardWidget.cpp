@@ -110,14 +110,11 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 
 	if (TierText)
 	{
-		FString LevelStr = (InState.Level > 0) ? FString::Printf(TEXT("Lv. %d / %d"), InState.Level, InState.MaxLevel) : FString();
-		if (InState.Branch > 0)
-		{
-			LevelStr += InState.Branch == 1 ? TEXT(" 分支A") : TEXT(" 分支B");
-		}
-		TierText->SetText(FText::FromString(LevelStr));
-		TierText->SetColorAndOpacity(FSlateColor(
-			InState.Level >= InState.MaxLevel ? SkillCardStyle::GoldText : SkillCardStyle::MutedText));
+		const FString StateStr = InState.bIsUnlocked
+			? (InState.MasteryLevel > 0 ? FString::Printf(TEXT("精通 Lv%d"), InState.MasteryLevel) : FString())
+			: FString(TEXT("未学会"));
+		TierText->SetText(FText::FromString(StateStr));
+		TierText->SetColorAndOpacity(FSlateColor(InState.bIsUnlocked ? SkillCardStyle::GoldText : SkillCardStyle::MutedText));
 	}
 
 	if (MetaText)
@@ -143,15 +140,16 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 	}
 
 	const bool bCanEquip = InState.bIsUnlocked && !InState.bIsEquipped;
+	const bool bShowButton = bCanEquip || InState.bCanLearn;
 	if (StatusText)
 	{
-		StatusText->SetVisibility(bCanEquip ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
-		StatusText->SetText(FText::FromString(InState.bIsEquipped ? TEXT("已装备") : TEXT("未掌握")));
+		StatusText->SetVisibility(bShowButton ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		StatusText->SetText(FText::FromString(InState.bIsEquipped ? TEXT("已装备") : TEXT("未学会")));
 		StatusText->SetColorAndOpacity(FSlateColor(InState.bIsEquipped ? SkillCardStyle::ReadyText : SkillCardStyle::MutedText));
 	}
 	if (ActionButton && ActionButtonText)
 	{
-		ActionButtonText->SetText(FText::FromString(TEXT("装备")));
-		ActionButton->SetVisibility(bCanEquip ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		ActionButtonText->SetText(FText::FromString(bCanEquip ? TEXT("装备") : TEXT("学习（1 点）")));
+		ActionButton->SetVisibility(bShowButton ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	}
 }

@@ -28,7 +28,7 @@ void USkillSlotTabWidget::HandleClicked()
 }
 
 void USkillSlotTabWidget::RefreshDisplay(int32 InSlotIndex, const FText& InKeyCap, const FText& InSlotTitle, const FString& InEquippedName,
-	int32 InUnlockedCount, int32 InTotalCount, bool bInSelected)
+	int32 InUnlockedCount, int32 InTotalCount, bool bInSelected, int32 InMasteryLevel)
 {
 	SlotIndex = InSlotIndex;
 	if (RootBorder)
@@ -52,6 +52,12 @@ void USkillSlotTabWidget::RefreshDisplay(int32 InSlotIndex, const FText& InKeyCa
 	}
 	if (UnlockCountText)
 	{
-		UnlockCountText->SetText(FText::FromString(FString::Printf(TEXT("%d  /  %d"), InUnlockedCount, InTotalCount)));
+		// 已学 / 总数，后面跟槽位精通等级
+		FString CountStr = FString::Printf(TEXT("%d  /  %d"), InUnlockedCount, InTotalCount);
+		if (InMasteryLevel > 0)
+		{
+			CountStr += FString::Printf(TEXT("    精通 Lv%d"), InMasteryLevel);
+		}
+		UnlockCountText->SetText(FText::FromString(CountStr));
 	}
 }

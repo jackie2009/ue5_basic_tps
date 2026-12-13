@@ -22,7 +22,7 @@ public:
 	TArray<FSkillSlotCatalog> SlotCatalogs;
 
 	/**
-	 * 每转化 1 点技能点所需的【单级经验增量】表。
+	 * 永久技能经验：每转化 1 点技能点所需的【单级经验增量】表（不随回营地清空）。
 	 * 索引 0 = 第 1 点所需经验，索引 1 = 第 2 点所需经验……
 	 * 超出表长度后按上一级增量 × OverflowGrowthMultiplier 自动递增。
 	 */
@@ -36,6 +36,26 @@ public:
 	/** 新建角色初始附带的技能点数（默认 0，全靠打怪获取经验转化；测试时可临时调大） */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Progression", meta = (ClampMin = "0"))
 	int32 StartingSkillPoints = 0;
+
+	/** 学会一个技能花多少技能点 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mastery", meta = (ClampMin = "0", DisplayName = "学技能花费"))
+	int32 SkillLearnCost = 1;
+
+	/** 槽位精通最高等级（每级花 1 点） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mastery", meta = (ClampMin = "0", ClampMax = "20", DisplayName = "槽位精通最高等级"))
+	int32 MasteryMaxLevel = 5;
+
+	/** 槽位精通每级：这个槽所有技能直接伤害 +X% */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mastery", meta = (ClampMin = "0", DisplayName = "精通每级伤害%"))
+	float MasteryDamagePercentPerLevel = 8.0f;
+
+	/** 槽位精通每级：这个槽所有技能冷却 −X%（总量最多 −60%） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mastery", meta = (ClampMin = "0", ClampMax = "12", DisplayName = "精通每级冷却缩短%"))
+	float MasteryCooldownPercentPerLevel = 4.0f;
+
+	/** 精通 Lv 时的伤害倍率 / 冷却倍率 */
+	float GetMasteryDamageMultiplier(int32 MasteryLevel) const;
+	float GetMasteryCooldownMultiplier(int32 MasteryLevel) const;
 
 	/** 填充默认的 4 槽位技能池与第一章经验曲线配置 */
 	void PopulateDefaults();

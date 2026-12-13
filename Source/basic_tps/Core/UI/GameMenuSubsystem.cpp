@@ -131,7 +131,7 @@ void UGameMenuSubsystem::OpenPage(EGameMenuPage Page)
 		if (UItemSystemUISubsystem* Inv = GetInventory()) Inv->OpenInventory();
 		break;
 	case EGameMenuPage::Skills:
-		if (USkillProgressionSubsystem* Skills = GetSkills()) Skills->OpenSkillScreen();  // 有没选的点时会改开三选一
+		if (USkillProgressionSubsystem* Skills = GetSkills()) Skills->OpenSkillScreen();  // 有没选的战纹时会改开三选一
 		break;
 	default:
 		return;
@@ -153,7 +153,7 @@ void UGameMenuSubsystem::ToggleMenu()
 		return;
 	}
 	const USkillProgressionSubsystem* Skills = GetSkills();
-	const bool bPendingPick = Skills && (Skills->HasPendingPick() || Skills->GetAvailableSkillPoints() > 0);
+	const bool bPendingPick = Skills && Skills->HasPendingPick();
 	OpenPage(bPendingPick ? EGameMenuPage::Skills : LastPage);
 }
 

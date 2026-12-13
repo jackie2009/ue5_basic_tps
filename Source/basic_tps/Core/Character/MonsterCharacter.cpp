@@ -614,7 +614,7 @@ bool AMonsterCharacter::StartAttackMove(int32 MoveIndex, AActor* Target)
 		return false;
 	}
 	const FMonsterAttackMove& Move = AttackMoves[MoveIndex];
-	if (!SkillComp->UseSkill(Move.SkillID, 1, 1, Cast<ACombatCharacter>(Target)))
+	if (!SkillComp->UseSkill(Move.SkillID, 1, 0, Cast<ACombatCharacter>(Target)))
 	{
 		return false;
 	}

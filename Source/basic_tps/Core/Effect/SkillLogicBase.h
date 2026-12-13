@@ -12,19 +12,6 @@ class UAnimMontage;
 class UBuffLogicBase;
 struct FEffectContext;
 
-/** 一条技能分支的加成：选了这条分支后，给本技能变量加多少（变量名 → 值）。Lv1、Lv2 各填总量；布尔变量填非 0 = 打开 */
-USTRUCT(BlueprintType)
-struct FSkillBranchBonus
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Branch", meta = (DisplayName = "分支 Lv1"))
-	TMap<FName, float> Lv1;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Branch", meta = (DisplayName = "分支 Lv2"))
-	TMap<FName, float> Lv2;
-};
- 
 UCLASS(Blueprintable, Abstract, EditInlineNew, DefaultToInstanced)
 class USkillLogicBase : public UObject
 {
@@ -67,68 +54,56 @@ public:
 		meta = (ToolTip = "施放条件检查（在扣除资源/进入冷却前及 HUD 可用状态刷新时调用），默认检查需要持有盾牌等通用条件。"))
 	bool CanCastSkill(ACombatCharacter* InOwner) const;
 
-	/** 本次施放的技能等级（1 起，UseSkill 按已学等级写入） */
-	UPROPERTY(BlueprintReadOnly, Category = "Level")
-	int32 SkillLevel = 1;
+	/** 本次施放时所在槽位的精通等级（0 = 未精通，英雄技能由 UseSkill 写入） */
+	UPROPERTY(BlueprintReadOnly, Category = "Mastery")
+	int32 MasteryLevel = 0;
+
+	/** 精通带来的直接伤害倍率（只乘这个技能的直接命中，附加伤害不乘） */
+	UPROPERTY(BlueprintReadOnly, Category = "Mastery")
+	float MasteryDamageMultiplier = 1.0f;
 
 	/**
-	 * 每升一级给本技能变量加多少（变量名 → 每级增量），例如 DamagePercent → 40、BannerDuration → 2。
-	 * 施放时按 (等级 - 1) 倍加到这次的技能实例上；只支持整数 / 浮点变量。
+	 * 槽位精通每级给本技能变量加多少（变量名 → 每级增量），只用于伤害以外的效果，例如护盾吸收量、战旗持续时间。
+	 * 伤害和冷却由精通统一加，不要在这里填伤害。施放时按精通等级倍加到这次的技能实例上；只支持整数 / 浮点变量。
 	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Level", meta = (DisplayName = "每级加成"))
-	TMap<FName, float> LevelBonus;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mastery", meta = (DisplayName = "精通每级效果加成"))
+	TMap<FName, float> MasteryBonus;
 
-	void ApplySkillLevel(int32 InSkillLevel);
+	void ApplyMastery(int32 InMasteryLevel, float InDamageMultiplier);
 
-	// ---------------- 技能分支（技能 Lv4 二选一，Lv5 强化，见 11 号文档第 5 节） ----------------
+	/** 把一组 变量名 → 增量 加到这次的技能实例上（战纹加成用；布尔变量填非 0 = 打开） */
+	void ApplyVariableBonus(const TMap<FName, float>& Values, const TCHAR* Source);
 
-	/** 本次施放的分支：0 = 未选，1 = A，2 = B（蓝图按它走不同逻辑） */
-	UPROPERTY(BlueprintReadOnly, Category = "Branch")
-	int32 SkillBranch = 0;
-
-	/** 分支等级：0 = 未选，1 = 技能 Lv4，2 = 技能 Lv5 */
-	UPROPERTY(BlueprintReadOnly, Category = "Branch")
-	int32 SkillBranchLevel = 0;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Branch", meta = (DisplayName = "分支 A 加成"))
-	FSkillBranchBonus BranchABonus;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Branch", meta = (DisplayName = "分支 B 加成"))
-	FSkillBranchBonus BranchBBonus;
-
-	/** 在 ApplySkillLevel 之后调用：记下分支，并把对应的分支加成加到这次的技能实例上 */
-	void ApplySkillBranch(int32 InBranch, int32 InBranchLevel);
-
-	// 分支效果：默认全关，一般只靠“分支加成”打开；由 C++ 伤害流程统一处理，只对直接命中生效（附加伤害不触发）
+	// 战纹效果：默认全关，一般只靠战纹的变量加成打开；由 C++ 伤害流程统一处理，只对直接命中生效（附加伤害不触发）
 
 	/** 背击命中时伤害再乘 (1 + X%)（在背击 ×1.6 之后） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Branch|Effect", meta = (DisplayName = "背击额外伤害%"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "背击额外伤害%"))
 	int32 BackstabBonusPercent = 0;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Branch|Effect", meta = (DisplayName = "背击必定暴击"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "背击必定暴击"))
 	bool bBackstabCrit = false;
 
 	/** 背击命中时打断怪物当前出招（没有受击动作的怪物也会被打断） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Branch|Effect", meta = (DisplayName = "背击打断出招"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "背击打断出招"))
 	bool bBackstabInterrupt = false;
 
 	/** “技能范围命中”通知（跳斩落地等）的半径加成 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Branch|Effect", meta = (DisplayName = "范围命中半径加成%"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "范围命中半径加成%"))
 	int32 AreaRadiusPercent = 0;
 
 	/** 命中后减速（Project Settings > Skill System 的减速 Buff），0 = 不减速 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Branch|Effect", meta = (DisplayName = "命中减速秒数"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "命中减速秒数"))
 	float HitSlowSeconds = 0.0f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Branch|Effect", meta = (DisplayName = "命中减速%"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "命中减速%"))
 	int32 HitSlowPercent = 30;
 
 	/** 这次施放第一次命中时，向前方放出冲击波：对前方其他敌人造成这一下伤害的 X%（附加伤害，不打断） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Branch|Effect", meta = (DisplayName = "冲击波伤害%"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "冲击波伤害%"))
 	int32 ShockwavePercent = 0;
 
 	/** 这次施放第一个命中的目标眩晕 X 秒；同一目标 6 秒内不重复晕；Boss 改为打断出招 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Branch|Effect", meta = (DisplayName = "首个目标眩晕秒数"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "首个目标眩晕秒数"))
 	float StunSeconds = 0.0f;
 
 	UFUNCTION(BlueprintImplementableEvent ,meta=(ToolTip="技能被创建出来时 这时还没碰撞到目标"))
@@ -213,10 +188,10 @@ public:
 private:
 	/** 给本技能实例的数值变量加 Add（int / float / double；bool 在 Add ≠ 0 时打开） */
 	void AddToVariable(FName VarName, double Add, const TCHAR* Source);
-	void ApplyBranchPostHit(FCombatResult& Result);
+	void ApplyRunePostHit(FCombatResult& Result);
 
 	/** 这次施放是否已经命中过（冲击波、眩晕只对第一次命中） */
-	bool bBranchFirstHitDone = false;
+	bool bRuneFirstHitDone = false;
 	
 
 	

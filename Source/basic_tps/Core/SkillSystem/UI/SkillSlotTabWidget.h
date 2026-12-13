@@ -51,7 +51,7 @@ public:
 	FOnSkillSlotTabClicked OnTabClicked;
 
 	void RefreshDisplay(int32 InSlotIndex, const FText& InKeyCap, const FText& InSlotTitle, const FString& InEquippedName,
-		int32 InUnlockedCount, int32 InTotalCount, bool bInSelected);
+		int32 InUnlockedCount, int32 InTotalCount, bool bInSelected, int32 InMasteryLevel = 0);
 
 protected:
 	virtual void NativeConstruct() override;

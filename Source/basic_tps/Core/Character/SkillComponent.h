@@ -52,7 +52,8 @@ public:
 
 
 	UFUNCTION(BlueprintCallable, Category = "Combat",meta=(ExpandBoolAsExecs="ReturnValue"))
-    bool  UseSkill(   int32 SkillID,int32 CurrentWeaponType,int32 SkillLevel=1,ACombatCharacter* TryToTarget=nullptr);
+    /** MasteryLevel：英雄技能所在槽位的精通等级（怪物填 0） */
+    bool  UseSkill(   int32 SkillID,int32 CurrentWeaponType,int32 MasteryLevel=0,ACombatCharacter* TryToTarget=nullptr);
  
 
 

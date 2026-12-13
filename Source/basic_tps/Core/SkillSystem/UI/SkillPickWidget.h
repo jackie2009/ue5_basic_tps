@@ -12,11 +12,10 @@ class UWidget;
 class USkillProgressionSubsystem;
 
 /**
- * 升级三选一：横排 3 个技能框。
+ * 战纹三选一：横排 3 个框。
  * 入场依次从下方切入（带回弹），悬停上浮放大、边框变亮，选中放大闪光、其余下沉淡出，
  * 还有次数就换一组再切入，选完整体淡出。页面和卡片分别由 WBP_SkillPick、WBP_SkillPickChoice 排版，动画在 NativeTick 里插值（游戏暂停时照常播放）。
- * 配了分支的技能，框下半部分画一棵小树（两个分支节点）：平时是暗的；升 Lv4 的那张框两个节点亮起，
- * 直接点节点就是选择（这张框不响应点框和数字键）；Lv5 的框里已选分支显示“强化”。
+ * 框里显示什么由子系统的 BuildPickCardViews 决定，这里只管排版和动画。
  */
 UCLASS()
 class BASIC_TPS_API USkillPickWidget : public UUserWidget
@@ -37,46 +36,26 @@ protected:
 private:
 	enum class EPhase : uint8 { Enter, Idle, Picking, Leave };
 
-	struct FBranchNode
-	{
-		UWidget* Root = nullptr;
-		UBorder* Frame = nullptr;
-		UTextBlock* Mark = nullptr;   // 没选的那条分支打叉
-		FString Name;
-		FString Desc;                 // 这次选中后生效的那一级描述
-		float Hover = 0.0f;
-	};
-
 	struct FCard
 	{
-		int32 SkillID = 0;
-		bool bNewSkill = true;
-		int32 NewLevel = 1;
-		bool bBranchPick = false;     // 这次要在两个分支里选一个
-		int32 Branch = 0;             // 已选分支（Lv5 的框）
-		int32 PickedBranch = 0;       // 这次点中的分支节点
-		int32 HoveredNode = INDEX_NONE;
 		UWidget* Root = nullptr;
 		UBorder* Frame = nullptr;
 		UTextBlock* LevelTag = nullptr;
-		UTextBlock* BranchDesc = nullptr;
-		TArray<FBranchNode> Nodes;
+		FText PickedTag;
 		float Hover = 0.0f;
 	};
 
 	void RebuildCards();
-	void BuildCard(int32 Index, int32 SkillID);
+	void BuildCard(int32 Index, const struct FSkillPickCardView& View);
 	void UpdateCardVisual(int32 Index);
-	void StartPick(int32 Index, int32 Branch = 0);
-	void UpdateBranchVisual(FCard& Card);
-	int32 FindNodeAt(const FCard& Card, const FVector2D& ScreenPos) const;
+	void StartPick(int32 Index);
 	void FinishPick();
 	int32 FindCardAt(const FVector2D& ScreenPos) const;
 
 	UPROPERTY(Transient)
 	TObjectPtr<USkillProgressionSubsystem> Subsystem;
 
-	// 升级时复用蓝图中的卡片和分支控件，只更新数据与状态。
+	// 复用蓝图中的卡片控件，只更新数据与状态。
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UBorder> PickBackdrop;
 

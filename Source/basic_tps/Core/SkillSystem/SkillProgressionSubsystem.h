@@ -18,9 +18,10 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnSkillPointsEarned, int32, Points
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnSkillSlotEquippedChanged, int32, SlotIndex, int32, NewSkillID);
 
 /**
- * 技能成长与槽位数组（SlotIndex = 0, 1, 2, ...）管理子系统。
- * 肉鸽式成长：每得 1 点技能点就暂停并弹出三选一界面（USkillPickWidget），首次选中 = 掌握（1 级），再选中 = 升级（最高 = 技能表等级行数）。
- * 切战斗关卡保留；进入营地关卡（USkillSystemSettings::CampLevel）时清空。
+ * 技能成长与槽位数组（SlotIndex = 0, 1, 2, ...）管理子系统（规则见 游戏设计/11_技能与战纹.md）。
+ * 永久部分：技能经验 → 技能点；技能点用来学技能（每个 1 点）和升槽位精通（每级 1 点，同槽所有技能伤害↑、冷却↓）。技能本身没有等级。
+ * 永久部分和装备一样在这次运行里一直保留（切关卡、回营地都不清），以后做存档时一起存。
+ * 局内部分（战纹三选一）进入营地关卡（USkillSystemSettings::CampLevel）时清空。
  */
 UCLASS()
 class BASIC_TPS_API USkillProgressionSubsystem : public ULocalPlayerSubsystem
@@ -48,9 +49,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Progression")
 	int32 AddSkillExp(int32 RawExpAmount);
 
-	/** 调试/测试用：直接把技能设为某一级（0 = 未掌握）并装备到所属槽；Lv4 起按 Branch（1 = A，2 = B，0 = 默认 A）记录分支 */
+	/** 调试/测试用：直接学会（bLearn = false 则忘掉）并装备到所属槽，不花点 */
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Progression")
-	bool DebugSetSkill(int32 SkillID, int32 Level, int32 Branch = 0);
+	bool DebugSetLearned(int32 SkillID, bool bLearn = true);
+
+	/** 调试/测试用：直接设槽位精通等级，不花点 */
+	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Progression")
+	bool DebugSetSlotMastery(int32 SlotIndex, int32 Level);
 
 	/** 调试/测试用：直接增加可用技能点 */
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Progression")
@@ -76,47 +81,56 @@ public:
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Progression")
 	void GetNextPointExpProgress(int32& OutExpInCurrentStep, int32& OutExpRequiredForNext, float& OutPercent) const;
 
-	// ==================== 三选一：掌握与升级 ====================
-
-	/** 技能当前等级（0 = 未掌握） */
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
-	int32 GetSkillLevel(int32 SkillID) const;
-
-	/** 技能最高等级 = SkillBaseVo 里该技能的等级行数 */
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
-	int32 GetSkillMaxLevel(int32 SkillID) const;
+	// ==================== 学技能与槽位精通 ====================
 
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
-	int32 GetMasteredSkillCount() const;
+	int32 GetLearnedSkillCount() const { return LearnedSkills.Num(); }
 
-	/** 当前三选一的候选技能（空 = 没有待选） */
+	/** 学会这个技能要花的点数 */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
-	const TArray<int32>& GetPickChoices() const { return PickChoices; }
+	int32 GetSkillLearnCost() const;
+
+	/** 还没学会、点数够、前置已学 */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
+	bool CanLearnSkill(int32 SkillID) const;
+
+	/** 花点学会技能；所属槽位为空时自动装备 */
+	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Skills")
+	bool LearnSkill(int32 SkillID);
 
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
+	int32 GetSlotMastery(int32 SlotIndex) const;
+
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
+	int32 GetMasteryMaxLevel() const;
+
+	/** 技能所在槽位的精通等级（技能不在配置里 = 0） */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
+	int32 GetSkillMastery(int32 SkillID) const;
+
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
+	bool CanUpgradeSlotMastery(int32 SlotIndex) const;
+
+	/** 花 1 点把槽位精通升 1 级 */
+	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Skills")
+	bool UpgradeSlotMastery(int32 SlotIndex);
+
+	/** 精通 Lv 的效果说明，例如 "伤害 +16%  ·  冷却 −8%"（Lv0 返回空） */
+	FString DescribeMastery(int32 MasteryLevel) const;
+
+	// ==================== 三选一（战纹） ====================
+
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Pick")
 	bool HasPendingPick() const { return PickChoices.Num() > 0; }
 
-	/**
-	 * 选中一个候选：未掌握则掌握（所属槽位为空时自动装备），已掌握则升 1 级。
-	 * 升到 Lv4 的那一次（IsBranchPick）必须带分支 Branch = 1（A）或 2（B），另一条本局关闭；其他时候 Branch 被忽略。
-	 */
-	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Skills")
-	bool PickSkill(int32 SkillID, int32 Branch = 0);
+	/** 当前这一组三选一每张框要显示的内容 */
+	TArray<FSkillPickCardView> BuildPickCardViews() const;
 
-	/** 技能升到这一级时选分支（之后再升 1 级 = 分支 Lv2） */
-	static constexpr int32 BranchUnlockLevel = 4;
+	/** 剩余还要选几次（含当前这一组） */
+	int32 GetPendingPickCount() const;
 
-	/** 这个技能下一次被选中时是否要选分支（配置了 2 条分支、当前 Lv3、还没选过） */
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
-	bool IsBranchPick(int32 SkillID) const;
-
-	/** 已选分支：0 = 未选，1 = A，2 = B */
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
-	int32 GetSkillBranch(int32 SkillID) const;
-
-	/** 分支等级：0 = 未选，1 = 技能 Lv4，2 = 技能 Lv5 */
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
-	int32 GetSkillBranchLevel(int32 SkillID) const;
+	/** 选中当前这一组的第 Index 张 */
+	bool PickChoice(int32 Index);
 
 	// ==================== 槽位数组管理 ====================
 
@@ -157,9 +171,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|UI")
 	TArray<FSkillNodeViewState> BuildSlotSkillStates(int32 SlotIndex) const;
 
-	/** 构造单个技能的 UI 视图详情（bPreviewNextLevel：冷却 / 体力 / 描述显示选中后的下一级） */
+	/** 构造单个技能的 UI 视图详情 */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|UI")
-	bool BuildSkillViewState(int32 SkillID, FSkillNodeViewState& OutState, bool bPreviewNextLevel = false) const;
+	bool BuildSkillViewState(int32 SkillID, FSkillNodeViewState& OutState) const;
 
 	/** 查询某槽位下已学数量 / 总配置数量 */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|UI")
@@ -220,7 +234,8 @@ private:
 	bool TickPickDelay(float DeltaTime);
 	void StopPickDelay();
 	FString ResolveSkillName(int32 SkillID, const FText& OverrideName) const;
-	FString ResolveSkillDescription(int32 SkillID, const FText& OverrideDesc, int32 Level = 1) const;
+	FString ResolveSkillDescription(int32 SkillID, const FText& OverrideDesc) const;
+	void ResetRun();
 
 	UPROPERTY(Transient)
 	mutable TObjectPtr<USkillSystemConfigDataAsset> CachedConfig;
@@ -250,13 +265,14 @@ private:
 	int32 BonusSkillPoints = 0;
 	int32 SpentSkillPoints = 0;
 
-	/** 已掌握技能的等级（SkillID → 1..最高等级） */
-	TMap<int32, int32> SkillLevels;
+	/** 已学会的技能（永久） */
+	TSet<int32> LearnedSkills;
 
-	/** 已选分支（SkillID → 1 / 2） */
-	TMap<int32, int32> SkillBranches;
+	/** 各槽位精通等级（下标即 SlotIndex，永久） */
+	TArray<int32> SlotMastery;
 
-	TArray<int32> PickChoices;
+	/** 当前这一组三选一的候选（战纹 ID；空 = 没有待选） */
+	TArray<FName> PickChoices;
 
 	/** 各槽位当前装备的技能 ID 数组（下标即 SlotIndex，0 = 空槽） */
 	TArray<int32> EquippedSkillSlots;

@@ -14,6 +14,10 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Components/Widget.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/PanelWidget.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 
 void USkillScreenWidget::Setup(USkillProgressionSubsystem* InSubsystem)
 {
@@ -44,6 +48,7 @@ void USkillScreenWidget::NativeConstruct()
 	{
 		CloseButton->OnClicked.AddUniqueDynamic(this, &USkillScreenWidget::HandleCloseClicked);
 	}
+	EnsureMasteryRow();
 
 	if (Subsystem)
 	{
@@ -90,7 +95,123 @@ void USkillScreenWidget::RefreshAll()
 	RefreshHeader();
 	RefreshSlotTabs();
 	RefreshSkillList();
+	RefreshMasteryRow();
 	RefreshDetailPanel();
+}
+
+void USkillScreenWidget::EnsureMasteryRow()
+{
+	if (MasteryRow || !WidgetTree || !SelectedSlotHeaderText)
+	{
+		return;
+	}
+	UPanelWidget* ParentPanel = SelectedSlotHeaderText->GetParent();
+	if (!ParentPanel)
+	{
+		return;
+	}
+	MasteryRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("MasteryRow"));
+	MasteryText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("MasteryText"));
+	MasteryButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("MasteryButton"));
+	MasteryButtonText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("MasteryButtonText"));
+
+	// 字体、按钮样式照抄蓝图里现有的控件，保证中文字体和整体风格一致
+	FSlateFontInfo Font = SelectedSlotHeaderText->GetFont();
+	Font.Size = FMath::Clamp(Font.Size - 4, 12, 16);
+	MasteryText->SetFont(Font);
+	MasteryText->SetColorAndOpacity(FSlateColor(FLinearColor(.94f, .74f, .39f, 1.f)));
+	if (DetailActionButtonText)
+	{
+		FSlateFontInfo ButtonFont = DetailActionButtonText->GetFont();
+		ButtonFont.Size = FMath::Clamp(ButtonFont.Size - 4, 12, 15);
+		MasteryButtonText->SetFont(ButtonFont);
+		MasteryButtonText->SetColorAndOpacity(DetailActionButtonText->GetColorAndOpacity());
+	}
+	if (DetailActionButton)
+	{
+		MasteryButton->SetStyle(DetailActionButton->GetStyle());
+	}
+	MasteryButton->SetContent(MasteryButtonText);
+	MasteryButton->OnClicked.AddUniqueDynamic(this, &USkillScreenWidget::HandleMasteryClicked);
+
+	if (UHorizontalBoxSlot* TextSlot = MasteryRow->AddChildToHorizontalBox(MasteryText))
+	{
+		TextSlot->SetVerticalAlignment(VAlign_Center);
+		TextSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	}
+	if (UHorizontalBoxSlot* ButtonSlot = MasteryRow->AddChildToHorizontalBox(MasteryButton))
+	{
+		ButtonSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	if (UCanvasPanel* Canvas = Cast<UCanvasPanel>(ParentPanel))
+	{
+		// WBP 里技能列表区是画布：标题 0~40、分隔线 52、列表从 79 开始。精通行放在分隔线下面，列表整体下移让出位置
+		constexpr float RowTop = 62.0f;
+		constexpr float RowHeight = 34.0f;
+		constexpr float ListShift = 44.0f;
+		const UCanvasPanelSlot* HeaderSlot = Cast<UCanvasPanelSlot>(SelectedSlotHeaderText->Slot);
+		const float RowWidth = HeaderSlot ? HeaderSlot->GetSize().X : 550.0f;
+		if (UCanvasPanelSlot* RowSlot = Canvas->AddChildToCanvas(MasteryRow))
+		{
+			RowSlot->SetPosition(FVector2D(0.0f, RowTop));
+			RowSlot->SetSize(FVector2D(RowWidth, RowHeight));
+		}
+		if (UWidget* ListScroll = WidgetTree->FindWidget(TEXT("SkillListScroll")))
+		{
+			if (UCanvasPanelSlot* ListSlot = Cast<UCanvasPanelSlot>(ListScroll->Slot))
+			{
+				const FVector2D Pos = ListSlot->GetPosition();
+				const FVector2D Size = ListSlot->GetSize();
+				ListSlot->SetPosition(FVector2D(Pos.X, Pos.Y + ListShift));
+				ListSlot->SetSize(FVector2D(Size.X, FMath::Max(100.0f, Size.Y - ListShift)));
+			}
+		}
+	}
+	else
+	{
+		const int32 HeaderIndex = ParentPanel->GetChildIndex(SelectedSlotHeaderText);
+		if (UVerticalBoxSlot* VSlot = Cast<UVerticalBoxSlot>(ParentPanel->InsertChildAt(HeaderIndex + 1, MasteryRow)))
+		{
+			VSlot->SetHorizontalAlignment(HAlign_Fill);
+			VSlot->SetPadding(FMargin(0.0f, 6.0f, 0.0f, 12.0f));
+		}
+	}
+}
+
+void USkillScreenWidget::RefreshMasteryRow()
+{
+	if (!MasteryRow || !Subsystem)
+	{
+		return;
+	}
+	const int32 Level = Subsystem->GetSlotMastery(SelectedSlotIndex);
+	const int32 MaxLevel = Subsystem->GetMasteryMaxLevel();
+	const FString Effect = Subsystem->DescribeMastery(Level);
+	FString Line = FString::Printf(TEXT("槽位精通  Lv %d / %d"), Level, MaxLevel);
+	if (!Effect.IsEmpty())
+	{
+		Line += FString::Printf(TEXT("     %s"), *Effect);
+	}
+	const bool bMax = Level >= MaxLevel;
+	if (bMax)
+	{
+		Line += TEXT("     （已满）");
+	}
+	MasteryText->SetText(FText::FromString(Line));
+	MasteryButtonText->SetText(FText::FromString(TEXT("  +  升级（1 点）  ")));
+	MasteryButton->SetVisibility(bMax ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+	MasteryButton->SetIsEnabled(Subsystem->CanUpgradeSlotMastery(SelectedSlotIndex));
+	MasteryButton->SetToolTipText(bMax ? FText::GetEmpty()
+		: FText::FromString(FString::Printf(TEXT("下一级：%s（本槽所有技能）"), *Subsystem->DescribeMastery(Level + 1))));
+}
+
+void USkillScreenWidget::HandleMasteryClicked()
+{
+	if (Subsystem)
+	{
+		Subsystem->UpgradeSlotMastery(SelectedSlotIndex);
+	}
 }
 
 void USkillScreenWidget::RefreshHeader()
@@ -103,12 +224,12 @@ void USkillScreenWidget::RefreshHeader()
 
 	if (AvailablePointsText)
 	{
-		AvailablePointsText->SetText(FText::FromString(FString::Printf(TEXT("已掌握   %d   项"), Subsystem->GetMasteredSkillCount())));
+		AvailablePointsText->SetText(FText::FromString(FString::Printf(TEXT("可用技能点   %d"), Subsystem->GetAvailableSkillPoints())));
 	}
 	if (TotalExpText)
 	{
 		TotalExpText->SetText(FText::FromString(FString::Printf(
-			TEXT("本局经验   %lld          下一技能点   %d  /  %d"), TotalExp, StepExp, NextReq)));
+			TEXT("技能经验   %lld          下一技能点   %d  /  %d"), TotalExp, StepExp, NextReq)));
 	}
 	if (ExpProgressBar)
 	{
@@ -117,7 +238,7 @@ void USkillScreenWidget::RefreshHeader()
 	if (FooterHintText)
 	{
 		FooterHintText->SetText(FText::FromString(
-			TEXT("拾取经验球积累经验，升级时从三项技能中选择一项。\n重复选择可提升等级。同槽技能可随时切换，回营地后重置。")));
+			TEXT("拾取经验球积累技能经验得到技能点：学会技能花 1 点，升级槽位精通每级 1 点（本槽所有技能都变强）。\n学会的技能永久保留，同槽技能随时免费切换。")));
 	}
 }
 
@@ -158,7 +279,8 @@ void USkillScreenWidget::RefreshSlotTabs()
 		int32 UnlockedCount = 0;
 		int32 TotalCount = 0;
 		Subsystem->GetSlotUnlockCount(SlotIdx, UnlockedCount, TotalCount);
-		Tab->RefreshDisplay(SlotIdx, KeyCap, Title, EquippedName, UnlockedCount, TotalCount, SelectedSlotIndex == SlotIdx);
+		Tab->RefreshDisplay(SlotIdx, KeyCap, Title, EquippedName, UnlockedCount, TotalCount, SelectedSlotIndex == SlotIdx,
+			Subsystem->GetSlotMastery(SlotIdx));
 	}
 }
 
@@ -248,9 +370,11 @@ void USkillScreenWidget::RefreshDetailPanel()
 	if (DetailSkillNameText) DetailSkillNameText->SetText(State.DisplayName);
 	if (DetailTierText)
 	{
-		const FString Rank = State.Level > 0
-			? FString::Printf(TEXT("等级   %d / %d"), State.Level, State.MaxLevel)
-			: FString::Printf(TEXT("未掌握     ·     等级 %d 预览"), State.ShownLevel);
+		FString Rank = State.bIsUnlocked ? FString(TEXT("已学会")) : FString(TEXT("未学会"));
+		if (State.MasteryLevel > 0)
+		{
+			Rank += FString::Printf(TEXT("     ·     槽位精通 Lv%d：%s"), State.MasteryLevel, *Subsystem->DescribeMastery(State.MasteryLevel));
+		}
 		DetailTierText->SetText(FText::FromString(Rank));
 	}
 	if (DetailMetaText)
@@ -267,9 +391,15 @@ void USkillScreenWidget::RefreshDetailPanel()
 		FString Requirement;
 		if (!State.bIsUnlocked)
 		{
-			Requirement = State.PrerequisiteSkillID > 0
-				? FString::Printf(TEXT("需先掌握「%s」"), *State.PrerequisiteName.ToString())
-				: TEXT("在升级时选择此技能即可掌握。");
+			const int32 Cost = Subsystem->GetSkillLearnCost();
+			if (State.PrerequisiteSkillID > 0 && !Subsystem->IsSkillUnlocked(State.PrerequisiteSkillID))
+			{
+				Requirement = FString::Printf(TEXT("需先学会「%s」"), *State.PrerequisiteName.ToString());
+			}
+			else
+			{
+				Requirement = FString::Printf(TEXT("学习需要 %d 技能点（当前 %d）"), Cost, Subsystem->GetAvailableSkillPoints());
+			}
 		}
 		DetailCostText->SetText(FText::FromString(Requirement));
 	}
@@ -299,8 +429,8 @@ void USkillScreenWidget::RefreshDetailPanel()
 		}
 		else
 		{
-			DetailActionButtonText->SetText(FText::FromString(TEXT("未掌握")));
-			DetailActionButton->SetIsEnabled(false);
+			DetailActionButtonText->SetText(FText::FromString(FString::Printf(TEXT("学习（%d 点）"), Subsystem->GetSkillLearnCost())));
+			DetailActionButton->SetIsEnabled(State.bCanLearn);
 		}
 	}
 }
@@ -337,6 +467,10 @@ void USkillScreenWidget::HandleSkillCardAction(int32 SkillID)
 	if (Subsystem->IsSkillUnlocked(SkillID))
 	{
 		Subsystem->EquipSkillToSlot(SelectedSlotIndex, SkillID);
+	}
+	else if (Subsystem->LearnSkill(SkillID))
+	{
+		Subsystem->EquipSkillToSlot(SelectedSlotIndex, SkillID);  // 学会就直接换上，马上能试
 	}
 }
 

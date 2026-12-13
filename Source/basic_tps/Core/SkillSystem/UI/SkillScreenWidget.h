@@ -107,6 +107,8 @@ private:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UImage> DetailIcon;
 
+	void EnsureMasteryRow();
+	void RefreshMasteryRow();
 	void RefreshHeader();
 	void RefreshSlotTabs();
 	void RefreshSkillList();
@@ -130,6 +132,22 @@ private:
 
 	UFUNCTION()
 	void HandleCloseClicked();
+
+	UFUNCTION()
+	void HandleMasteryClicked();
+
+	/** 选中槽位标题下面的「精通 LvN  [+ 升级]」一行（代码生成，插在 SelectedSlotHeaderText 后面） */
+	UPROPERTY(Transient)
+	TObjectPtr<UHorizontalBox> MasteryRow;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> MasteryText;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> MasteryButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> MasteryButtonText;
 
 	UPROPERTY(Transient)
 	TObjectPtr<USkillProgressionSubsystem> Subsystem;

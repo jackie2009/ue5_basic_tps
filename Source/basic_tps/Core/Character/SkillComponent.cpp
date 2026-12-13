@@ -12,6 +12,7 @@
 #include "basic_tps/Core/Effect/SkillLogicBase.h"
 #include "basic_tps/Core/NotifyState/CombatGameplayTags.h"
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
+#include "basic_tps/Core/SkillSystem/SkillSystemConfigDataAsset.h"
 #include "basic_tps/Core/TableData/SkillBaseVo.h"
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 #include "basic_tps/Core/Utils/CombatCalculator.h"
@@ -37,16 +38,16 @@ void USkillComponent::BeginPlay()
 	
 }
 
-bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 SkillLevel, ACombatCharacter* TryToTarget)
+bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 MasteryLevel, ACombatCharacter* TryToTarget)
 {
     auto* Attacker = Cast<ACombatCharacter>(GetOwner());
     auto* Tables = UTableDataManagerSubsystem::Get();
     if (!IsValid(Attacker) || !IsValid(Attacker->CharacterDataComp) || !Tables || !GetWorld()) return false;
 
-    const auto* SkillLevels = Tables->SkillBaseMap.Find(SkillID);
-    const int32 SkillLevelIndex = SkillLevel - 1;
-    if (!SkillLevels || !SkillLevels->IsValidIndex(SkillLevelIndex)) return false;
-    auto* SkillVo = (*SkillLevels)[SkillLevelIndex];
+    // 技能没有等级：只用技能表里的第一行
+    const auto* SkillRows = Tables->SkillBaseMap.Find(SkillID);
+    if (!SkillRows || SkillRows->Num() == 0) return false;
+    auto* SkillVo = (*SkillRows)[0];
     if (!SkillVo || !IsSkillReady(SkillID)) return false;
     if (SkillVo->CD > 0 && Attacker->CharacterDataComp->ActionTags.HasTag(FCombatTags::State_LockSkill)) return false;
 
@@ -100,13 +101,15 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Ski
     if (IsValid(SkillLogicData) && SkillLogicData->HasAnyFlags(RF_ClassDefaultObject))
     {
         SkillLogicData = NewObject<USkillLogicBase>(Attacker, SkillLogicData->GetClass());
-        SkillLogicData->ApplySkillLevel(SkillLevel);
-        // 英雄技能：按三选一选定的分支加上分支加成（Lv4 / Lv5）
-        if (HeroAttacker)
+        // 英雄技能：槽位精通（伤害倍率 + 伤害以外的效果加成）
+        if (HeroAttacker && MasteryLevel > 0)
         {
             if (const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(HeroAttacker))
             {
-                SkillLogicData->ApplySkillBranch(SkillSub->GetSkillBranch(SkillID), SkillSub->GetSkillBranchLevel(SkillID));
+                if (const USkillSystemConfigDataAsset* SkillConfig = SkillSub->GetConfig())
+                {
+                    SkillLogicData->ApplyMastery(MasteryLevel, SkillConfig->GetMasteryDamageMultiplier(MasteryLevel));
+                }
             }
         }
     }
@@ -139,6 +142,17 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Ski
     FSkillChargeState& State = SkillChargeStateMap.FindOrAdd(SkillID);
     State.MaxCharges = FMath::Max(1, SkillVo->MaxCharges);
     State.RechargeDuration = SkillVo->CD * 0.001f;
+    if (HeroAttacker && MasteryLevel > 0)
+    {
+        // 槽位精通缩短冷却
+        if (const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(HeroAttacker))
+        {
+            if (const USkillSystemConfigDataAsset* SkillConfig = SkillSub->GetConfig())
+            {
+                State.RechargeDuration *= SkillConfig->GetMasteryCooldownMultiplier(MasteryLevel);
+            }
+        }
+    }
     const float CurrentTime = GetWorld()->GetTimeSeconds();
     if (State.LastRechargeStartTime <= 0.0f)
     {

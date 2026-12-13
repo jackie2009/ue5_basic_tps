@@ -1248,86 +1248,49 @@ bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 	USkillProgressionSubsystem* Sub = NewObject<USkillProgressionSubsystem>(TestLocalPlayer);
 	USkillSystemConfigDataAsset* Config = NewObject<USkillSystemConfigDataAsset>(GetTransientPackage());
 	Config->PopulateDefaults();
-
-	const int32 LastSlot = Config->SlotCatalogs.Num() - 1;
-	Config->SlotCatalogs[LastSlot].RequiredMasteredSkills = 2;
-	// 重击配两条分支：升 Lv4 那次必须选分支
-	const int32 BranchSkillID = 100004;
-	Config->SlotCatalogs[0].Skills[0].Branches.SetNum(2);
+	Config->ExpThresholdsPerPoint = { 300, 400 };
 	Sub->OverrideConfigForTest(Config);
 
-	// 1. 初始：没有技能、没有点数、没有三选一
+	// 1. 初始：只会开局技能，没有点数，没有三选一
 	TestEqual(TEXT("Initial available points is 0"), Sub->GetAvailableSkillPoints(), 0);
 	TestFalse(TEXT("No pick pending at start"), Sub->HasPendingPick());
-	TestEqual(TEXT("Nothing mastered"), Sub->GetMasteredSkillCount(), 0);
-	TestFalse(TEXT("Cannot equip unmastered 100001"), Sub->EquipSkillToSlot(1, 100001));
+	TestTrue(TEXT("Default skill learned"), Sub->IsSkillUnlocked(100004));
+	TestEqual(TEXT("Default skill equipped"), Sub->GetEquippedSkill(0), 100004);
+	TestFalse(TEXT("Cannot equip unlearned 100010"), Sub->EquipSkillToSlot(1, 100010));
+	TestFalse(TEXT("Cannot learn without points"), Sub->LearnSkill(100010));
 
-	// 2. 经验够 1 点就出三选一（默认第 1 点 300）
+	// 2. 经验够了得技能点（不弹三选一）
 	TestEqual(TEXT("299 XP not enough"), Sub->AddSkillExp(299), 0);
 	TestEqual(TEXT("1 more XP -> 1 point"), Sub->AddSkillExp(1), 1);
-	TestTrue(TEXT("Pick pending after earning a point"), Sub->HasPendingPick());
-	TestTrue(TEXT("At most 3 choices"), Sub->GetPickChoices().Num() <= 3);
-	TestFalse(TEXT("Cannot pick a skill that is not offered"), Sub->PickSkill(-1));
+	TestFalse(TEXT("Points do not open a pick"), Sub->HasPendingPick());
 
-	// 3. 一直选第一个候选：首次 = 掌握（1 级），再次 = 升级，不超过最高等级；R 槽要先掌握 2 个技能才出现
-	Sub->AddBonusSkillPoints(60);
-	int32 Picks = 0;
-	while (Sub->HasPendingPick() && Picks < 80)
-	{
-		const int32 Mastered = Sub->GetMasteredSkillCount();
-		for (const int32 ChoiceID : Sub->GetPickChoices())
-		{
-			int32 ChoiceSlot = INDEX_NONE;
-			Config->FindSkillEntry(ChoiceID, &ChoiceSlot);
-			if (ChoiceSlot == LastSlot)
-			{
-				TestTrue(TEXT("Last slot offered only after 2 mastered"), Mastered >= 2);
-			}
-		}
-		const int32 ID = Sub->GetPickChoices().Contains(BranchSkillID) ? BranchSkillID : Sub->GetPickChoices()[0];
-		const int32 Before = Sub->GetSkillLevel(ID);
-		int32 Branch = 0;
-		if (Sub->IsBranchPick(ID))
-		{
-			TestEqual(TEXT("Branch pick happens at Lv3"), Before, USkillProgressionSubsystem::BranchUnlockLevel - 1);
-			TestFalse(TEXT("Branch pick needs a branch"), Sub->PickSkill(ID, 0));
-			Branch = 2;
-		}
-		TestTrue(TEXT("Pick offered skill"), Sub->PickSkill(ID, Branch));
-		if (Branch > 0)
-		{
-			TestEqual(TEXT("Branch recorded"), Sub->GetSkillBranch(ID), 2);
-			TestEqual(TEXT("Branch level 1 at Lv4"), Sub->GetSkillBranchLevel(ID), 1);
-		}
-		TestEqual(TEXT("Pick raises level by 1"), Sub->GetSkillLevel(ID), Before + 1);
-		TestTrue(TEXT("Level within max"), Sub->GetSkillLevel(ID) <= Sub->GetSkillMaxLevel(ID));
-		++Picks;
-	}
-	TestTrue(TEXT("Picked at least once"), Picks > 0);
-	if (Sub->GetSkillLevel(BranchSkillID) >= USkillProgressionSubsystem::BranchUnlockLevel + 1)
-	{
-		TestEqual(TEXT("Branch kept at Lv5"), Sub->GetSkillBranch(BranchSkillID), 2);
-		TestEqual(TEXT("Branch level 2 at Lv5"), Sub->GetSkillBranchLevel(BranchSkillID), 2);
-	}
+	// 3. 花 1 点学技能，学会后同槽可切换，不能装到别的槽，不能重复学
+	TestTrue(TEXT("Learn 100010"), Sub->LearnSkill(100010));
+	TestEqual(TEXT("Point spent"), Sub->GetAvailableSkillPoints(), 0);
+	TestFalse(TEXT("Cannot learn twice"), Sub->CanLearnSkill(100010));
+	TestTrue(TEXT("Equip learned skill"), Sub->EquipSkillToSlot(1, 100010));
+	TestFalse(TEXT("Cannot equip into another slot"), Sub->EquipSkillToSlot(0, 100010));
 
-	// 4. 已掌握的同槽技能可以切换装备，不能装到别的槽
-	for (int32 SlotIdx = 0; SlotIdx <= LastSlot; ++SlotIdx)
+	// 4. 槽位精通：每级 1 点，最高 MasteryMaxLevel，同槽技能共享
+	TestFalse(TEXT("Mastery needs a point"), Sub->UpgradeSlotMastery(1));
+	Sub->AddBonusSkillPoints(10);
+	for (int32 i = 0; i < Config->MasteryMaxLevel; ++i)
 	{
-		for (const FSkillUnlockEntry& Entry : Config->SlotCatalogs[SlotIdx].Skills)
-		{
-			if (Sub->IsSkillUnlocked(Entry.SkillID))
-			{
-				TestTrue(TEXT("Equip mastered skill to its slot"), Sub->EquipSkillToSlot(SlotIdx, Entry.SkillID));
-				TestFalse(TEXT("Cannot equip into another slot"), Sub->EquipSkillToSlot((SlotIdx + 1) % (LastSlot + 1), Entry.SkillID));
-			}
-		}
+		TestTrue(TEXT("Upgrade mastery"), Sub->UpgradeSlotMastery(1));
 	}
+	TestFalse(TEXT("Mastery capped"), Sub->UpgradeSlotMastery(1));
+	TestEqual(TEXT("Slot mastery max"), Sub->GetSlotMastery(1), Config->MasteryMaxLevel);
+	TestEqual(TEXT("Skill uses slot mastery"), Sub->GetSkillMastery(100010), Config->MasteryMaxLevel);
+	TestEqual(TEXT("Other slot untouched"), Sub->GetSkillMastery(100004), 0);
+	TestTrue(TEXT("Damage multiplier grows"), Config->GetMasteryDamageMultiplier(5) > 1.3f);
+	TestTrue(TEXT("Cooldown multiplier shrinks"), Config->GetMasteryCooldownMultiplier(5) < 0.85f);
 
-	// 5. 重置后全部清空
+	// 5. 重置回开局
 	Sub->ResetProgression();
-	TestEqual(TEXT("Reset clears mastered skills"), Sub->GetMasteredSkillCount(), 0);
-	TestEqual(TEXT("Reset clears branches"), Sub->GetSkillBranch(BranchSkillID), 0);
-	TestFalse(TEXT("Reset clears pending pick"), Sub->HasPendingPick());
+	TestFalse(TEXT("Reset forgets learned skills"), Sub->IsSkillUnlocked(100010));
+	TestTrue(TEXT("Reset keeps default skills"), Sub->IsSkillUnlocked(100004));
+	TestEqual(TEXT("Reset clears mastery"), Sub->GetSlotMastery(1), 0);
+	TestEqual(TEXT("Reset clears points"), Sub->GetAvailableSkillPoints(), 0);
 	return true;
 }
 

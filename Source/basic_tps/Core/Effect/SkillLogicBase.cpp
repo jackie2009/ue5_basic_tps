@@ -16,13 +16,13 @@
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 
-namespace SkillBranchEffect
+namespace SkillRuneEffect
 {
 	constexpr float StunRepeatCooldown = 6.0f;   // 同一目标多久内不重复眩晕
 	constexpr float ShockwaveForward = 300.0f;   // 冲击波圆心在攻击者前方多远
 	constexpr float ShockwaveRadius = 300.0f;
 
-	/** 各目标上次被分支眩晕的时间（只在当局内有意义，弱引用，目标死了自动失效） */
+	/** 各目标上次被战纹眩晕的时间（只在当局内有意义，弱引用，目标死了自动失效） */
 	static TMap<TWeakObjectPtr<const AActor>, double> LastStunTime;
 
 	static void AddTimedBuff(const TSoftClassPtr<UBuffLogicBase>& BuffClassPtr, ACombatCharacter* Victim, ACombatCharacter* From, float Seconds, int32 Value)
@@ -127,47 +127,39 @@ void USkillLogicBase::AddToVariable(FName VarName, double Add, const TCHAR* Sour
 	}
 }
 
-void USkillLogicBase::ApplySkillLevel(int32 InSkillLevel)
+void USkillLogicBase::ApplyMastery(int32 InMasteryLevel, float InDamageMultiplier)
 {
-	SkillLevel = FMath::Max(1, InSkillLevel);
-	const int32 Steps = SkillLevel - 1;
-	if (Steps <= 0)
+	MasteryLevel = FMath::Max(0, InMasteryLevel);
+	MasteryDamageMultiplier = FMath::Max(0.0f, InDamageMultiplier);
+	if (MasteryLevel <= 0)
 	{
 		return;
 	}
-	for (const TPair<FName, float>& Bonus : LevelBonus)
+	for (const TPair<FName, float>& Bonus : MasteryBonus)
 	{
-		AddToVariable(Bonus.Key, static_cast<double>(Bonus.Value) * Steps, TEXT("每级加成"));
+		AddToVariable(Bonus.Key, static_cast<double>(Bonus.Value) * MasteryLevel, TEXT("精通每级效果加成"));
 	}
 }
 
-void USkillLogicBase::ApplySkillBranch(int32 InBranch, int32 InBranchLevel)
+void USkillLogicBase::ApplyVariableBonus(const TMap<FName, float>& Values, const TCHAR* Source)
 {
-	SkillBranch = (InBranch == 1 || InBranch == 2) ? InBranch : 0;
-	SkillBranchLevel = SkillBranch > 0 ? FMath::Clamp(InBranchLevel, 1, 2) : 0;
-	if (SkillBranch == 0)
-	{
-		return;
-	}
-	const FSkillBranchBonus& Bonus = (SkillBranch == 1) ? BranchABonus : BranchBBonus;
-	const TMap<FName, float>& Values = (SkillBranchLevel >= 2 && Bonus.Lv2.Num() > 0) ? Bonus.Lv2 : Bonus.Lv1;
 	for (const TPair<FName, float>& Pair : Values)
 	{
-		AddToVariable(Pair.Key, Pair.Value, TEXT("分支加成"));
+		AddToVariable(Pair.Key, Pair.Value, Source);
 	}
 }
 
-void USkillLogicBase::ApplyBranchPostHit(FCombatResult& Result)
+void USkillLogicBase::ApplyRunePostHit(FCombatResult& Result)
 {
-	using namespace SkillBranchEffect;
+	using namespace SkillRuneEffect;
 	ACombatCharacter* Attacker = Result.Attacker;
 	ACombatCharacter* Victim = Result.Victim;
 	if (Result.Calc.bIsExtraDamage || !IsValid(Attacker) || !IsValid(Victim))
 	{
 		return;
 	}
-	const bool bFirstHit = !bBranchFirstHitDone;
-	bBranchFirstHitDone = true;
+	const bool bFirstHit = !bRuneFirstHitDone;
+	bRuneFirstHitDone = true;
 	const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
 	AMonsterCharacter* Monster = Cast<AMonsterCharacter>(Victim);
 
@@ -236,7 +228,7 @@ void USkillLogicBase::PreDamageProcess_Ref(FCombatResult& InOutResult)
 	this->PreDamageProcess();
 	InOutResult = this->CombatResult;
 
-	// 分支：背击必定暴击（背击倍率在后面的 AdjustFinalDamage 里乘）
+	// 战纹：背击必定暴击（背击倍率在后面的 AdjustFinalDamage 里乘）
 	if (bBackstabCrit && !InOutResult.Calc.bIsExtraDamage && Cast<AHeroCharacter>(InOutResult.Attacker))
 	{
 		if (const AMonsterCharacter* Monster = Cast<AMonsterCharacter>(InOutResult.Victim))
@@ -256,7 +248,14 @@ void USkillLogicBase::AdjustFinalDamage_Ref(FCombatResult& InOutResult)
 	this->AdjustFinalDamage();
 	InOutResult = this->CombatResult;
 
-	// 分支：背击额外伤害
+	// 槽位精通：直接命中伤害加成
+	if (MasteryDamageMultiplier > 1.0f && !InOutResult.Calc.bIsExtraDamage && InOutResult.FinalDamage > 0)
+	{
+		InOutResult.Calc.DamageValue *= MasteryDamageMultiplier;
+		InOutResult.FinalDamage = FMath::Max(1, FMath::RoundToInt32(InOutResult.FinalDamage * MasteryDamageMultiplier));
+	}
+
+	// 战纹：背击额外伤害
 	if (BackstabBonusPercent > 0 && InOutResult.Calc.bBackstab && InOutResult.FinalDamage > 0)
 	{
 		const float Mult = 1.0f + BackstabBonusPercent / 100.0f;
@@ -271,7 +270,7 @@ void USkillLogicBase::PostDamageProcess_Ref(FCombatResult& InOutResult)
 	this->CombatResult = InOutResult;
 	this->PostDamageProcess();
 	InOutResult = this->CombatResult;
-	ApplyBranchPostHit(InOutResult);
+	ApplyRunePostHit(InOutResult);
 }
 
 
