@@ -404,9 +404,17 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Monster|Backstab")
 	bool IsAttackFromBehind(const AActor* Attacker) const;
 
-	/** 打断当前出招：停掉除受击动作外的蒙太奇，取消正在等待的出手（技能分支“背击打断”“重盾击晕”用） */
+	/** 打断当前出招：停掉除受击动作外的蒙太奇，取消正在等待的出手（战纹“破绽重击”“重盾击晕”用） */
 	UFUNCTION(BlueprintCallable, Category = "Monster|Combat")
 	void InterruptAttack();
+
+	/** 出手后多少秒内算「正在出招或刚出完招」（战纹「乘隙」用） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Combat", meta = (DisplayName = "出招破绽时长（秒）", ClampMin = "0.0"))
+	float AttackOpeningSeconds = 1.8f;
+
+	/** 正在出招或刚出完招（出手后 AttackOpeningSeconds 秒内） */
+	UFUNCTION(BlueprintPure, Category = "Monster|Combat")
+	bool IsInAttackOpening() const;
 
 	/** 当前 Blackboard 里的攻击目标（死了的目标视为没有） */
 	UFUNCTION(BlueprintPure, Category = "Monster|AI")
@@ -482,6 +490,8 @@ private:
 	void CancelPendingAttack();
 
 	bool bPendingAttack = false;
+	/** 上次真正出手的时间（世界秒） */
+	double LastAttackStartTime = -1000.0;
 	float PendingAttackElapsed = 0.0f;
 	double AttackReadyTime = -1.0;
 	/** 当前转身角速度（度/秒，带正负） */

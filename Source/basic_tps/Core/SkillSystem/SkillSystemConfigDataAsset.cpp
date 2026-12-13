@@ -134,6 +134,31 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 	ExpThresholdsPerPoint = { 1500, 2500, 3000, 4000, 5000, 6000, 7000 };
 	OverflowGrowthMultiplier = 1.06f;
 	StartingSkillPoints = 0;
+
+	// 局内战纹：原来每局约 18 次的经验曲线门槛翻倍，约 9 次
+	RuneExpThresholds = { 600, 800, 1000, 1300, 1600, 1900, 2200, 2500, 2800, 3200, 3600, 4000 };
+	RuneOverflowGrowthMultiplier = 1.15f;
+}
+
+int32 USkillSystemConfigDataAsset::GetRuneExpRequired(int32 PickIndex) const
+{
+	if (RuneExpThresholds.Num() == 0)
+	{
+		return 1000;
+	}
+	if (PickIndex < RuneExpThresholds.Num())
+	{
+		return FMath::Max(1, RuneExpThresholds[FMath::Max(0, PickIndex)]);
+	}
+	const int32 LastBase = FMath::Max(1, RuneExpThresholds.Last());
+	const int32 ExtraSteps = PickIndex - (RuneExpThresholds.Num() - 1);
+	const double Scaled = static_cast<double>(LastBase) * FMath::Pow(static_cast<double>(FMath::Max(1.0f, RuneOverflowGrowthMultiplier)), static_cast<double>(ExtraSteps));
+	return FMath::Clamp(static_cast<int32>(FMath::RoundToDouble(Scaled)), 1, MAX_int32 / 2);
+}
+
+const FWarRuneEntry* USkillSystemConfigDataAsset::FindRune(FName RuneID) const
+{
+	return WarRunes.FindByPredicate([RuneID](const FWarRuneEntry& R) { return R.RuneID == RuneID; });
 }
 
 int32 USkillSystemConfigDataAsset::GetExpRequiredForPointIndex(int32 PointIndex) const

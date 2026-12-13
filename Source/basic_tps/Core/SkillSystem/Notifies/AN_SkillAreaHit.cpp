@@ -13,7 +13,7 @@ void UAN_SkillAreaHit::Notify(USkeletalMeshComponent* MeshComp, UAnimSequenceBas
 	if (!Owner || !Owner->GetWorld() || !Owner->GetWorld()->IsGameWorld()) return;
 
 	const FVector Center = Owner->GetActorLocation() + Owner->GetActorForwardVector() * ForwardOffset;
-	// 技能分支可以放大范围（“范围命中半径加成%”）
+	// 战纹可以放大范围（“范围命中半径加成%”）
 	const USkillLogicBase* Logic = Owner->SkillComp ? Owner->SkillComp->ActiveSkillLogic.Get() : nullptr;
 	const float RadiusScale = 1.0f + (IsValid(Logic) ? FMath::Max(0, Logic->AreaRadiusPercent) : 0) / 100.0f;
 	const int32 Hits = SkillAreaHit::HitAround(Owner, Center, Radius * RadiusScale);

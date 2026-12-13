@@ -238,7 +238,7 @@ void USkillScreenWidget::RefreshHeader()
 	if (FooterHintText)
 	{
 		FooterHintText->SetText(FText::FromString(
-			TEXT("拾取经验球积累技能经验得到技能点：学会技能花 1 点，升级槽位精通每级 1 点（本槽所有技能都变强）。\n学会的技能永久保留，同槽技能随时免费切换。")));
+			TEXT("经验球同时积累技能点（永久）和战纹（本局，回营地清空）。学技能 1 点，槽位精通每级 1 点。\n拿到某个技能的战纹后，可在这里把同槽技能免费切换过去。")));
 	}
 }
 
@@ -385,7 +385,16 @@ void USkillScreenWidget::RefreshDetailPanel()
 		DetailMetaText->SetText(FText::FromString(FString::Printf(
 			TEXT("冷却   %s            怒气   %d            体力   %d"), *Cooldown, State.RageCost, State.StaminaCost)));
 	}
-	if (DetailDescText) DetailDescText->SetText(State.Description);
+	if (DetailDescText)
+	{
+		FString Desc = State.Description.ToString();
+		const FString Runes = Subsystem->DescribeSkillRunes(State.SkillID);
+		if (!Runes.IsEmpty())
+		{
+			Desc += FString::Printf(TEXT("\n\n本局战纹：%s"), *Runes);
+		}
+		DetailDescText->SetText(FText::FromString(Desc));
+	}
 	if (DetailCostText)
 	{
 		FString Requirement;

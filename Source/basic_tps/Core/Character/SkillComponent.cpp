@@ -101,14 +101,25 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Mas
     if (IsValid(SkillLogicData) && SkillLogicData->HasAnyFlags(RF_ClassDefaultObject))
     {
         SkillLogicData = NewObject<USkillLogicBase>(Attacker, SkillLogicData->GetClass());
-        // 英雄技能：槽位精通（伤害倍率 + 伤害以外的效果加成）
-        if (HeroAttacker && MasteryLevel > 0)
+        // 英雄技能：槽位精通（伤害倍率 + 伤害以外的效果加成），再加上本局战纹
+        if (HeroAttacker)
         {
             if (const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(HeroAttacker))
             {
                 if (const USkillSystemConfigDataAsset* SkillConfig = SkillSub->GetConfig())
                 {
-                    SkillLogicData->ApplyMastery(MasteryLevel, SkillConfig->GetMasteryDamageMultiplier(MasteryLevel));
+                    if (MasteryLevel > 0)
+                    {
+                        SkillLogicData->ApplyMastery(MasteryLevel, SkillConfig->GetMasteryDamageMultiplier(MasteryLevel));
+                    }
+                    int32 OwningSlot = INDEX_NONE;
+                    SkillConfig->FindSkillEntry(SkillID, &OwningSlot);
+                    TArray<const TMap<FName, float>*> RuneBonuses;
+                    SkillSub->CollectRuneBonuses(SkillID, OwningSlot, RuneBonuses);
+                    for (const TMap<FName, float>* Bonus : RuneBonuses)
+                    {
+                        SkillLogicData->ApplyVariableBonus(*Bonus, TEXT("战纹加成"));
+                    }
                 }
             }
         }

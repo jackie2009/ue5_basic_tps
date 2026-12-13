@@ -132,6 +132,43 @@ namespace SkillConsoleCommands
 				bOk ? TEXT("成功") : TEXT("失败")), bOk ? FColor(140, 235, 140) : FColor::Red);
 		}));
 
+	static FAutoConsoleCommandWithWorldAndArgs CmdSetRune(
+		TEXT("Skill.Rune"),
+		TEXT("直接给本局战纹。用法: Skill.Rune <战纹ID> [等级 0~2，默认 1]，例如 Skill.Rune HeavyShockwave 2；不带参数列出全部战纹"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			USkillProgressionSubsystem* Sub = ResolveSubsystem(World);
+			const USkillSystemConfigDataAsset* Config = Sub ? Sub->GetConfig() : nullptr;
+			if (!Config)
+			{
+				NotifyScreenAndLog(TEXT("Skill.Rune 失败：请在 PIE 中使用"), FColor::Red);
+				return;
+			}
+			if (Args.Num() < 1)
+			{
+				for (const FWarRuneEntry& Rune : Config->WarRunes)
+				{
+					NotifyScreenAndLog(FString::Printf(TEXT("%s  %s  Lv%d"), *Rune.RuneID.ToString(), *Rune.DisplayName.ToString(), Sub->GetRuneLevel(Rune.RuneID)));
+				}
+				return;
+			}
+			const int32 Level = (Args.Num() > 1 && Args[1].IsNumeric()) ? FCString::Atoi(*Args[1]) : 1;
+			const bool bOk = Sub->DebugSetRune(FName(*Args[0]), Level);
+			NotifyScreenAndLog(FString::Printf(TEXT("Skill.Rune %s → Lv%d：%s"), *Args[0], Level, bOk ? TEXT("成功") : TEXT("失败（没有这个战纹）")),
+				bOk ? FColor(140, 235, 140) : FColor::Red);
+		}));
+
+	static FAutoConsoleCommandWithWorldAndArgs CmdRunePick(
+		TEXT("Skill.RunePick"),
+		TEXT("直接弹战纹三选一。用法: Skill.RunePick [次数，默认 1]"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (USkillProgressionSubsystem* Sub = ResolveSubsystem(World))
+			{
+				Sub->DebugAddRunePicks((Args.Num() > 0 && Args[0].IsNumeric()) ? FMath::Max(1, FCString::Atoi(*Args[0])) : 1);
+			}
+		}));
+
 	static FAutoConsoleCommandWithWorldAndArgs CmdResetSkills(
 		TEXT("Skill.Reset"),
 		TEXT("重置技能经验、技能点、已学技能与槽位精通（回到开局状态）"),
@@ -309,6 +346,11 @@ void USkillProgressionSubsystem::ResetRun()
 	StopPickDelay();
 	ClosePickScreen();
 	PickChoices.Reset();
+	RuneLevels.Reset();
+	RunExp = 0;
+	RunExpConsumed = 0;
+	RunePicksEarned = 0;
+	RunePicksUsed = 0;
 }
 
 void USkillProgressionSubsystem::ResetProgression()
@@ -364,10 +406,29 @@ int32 USkillProgressionSubsystem::AddSkillExp(int32 RawExpAmount)
 		++GainedPoints;
 	}
 
+	// 同一份经验也算进本局战纹进度
+	RunExp += FinalExp;
+	int32 GainedPicks = 0;
+	while (true)
+	{
+		const int32 RuneRequired = Config->GetRuneExpRequired(RunePicksEarned);
+		if (RunExp - RunExpConsumed < RuneRequired)
+		{
+			break;
+		}
+		RunExpConsumed += RuneRequired;
+		++RunePicksEarned;
+		++GainedPicks;
+	}
+
 	OnSkillProgressionChanged.Broadcast();
 	if (GainedPoints > 0)
 	{
 		OnSkillPointsEarned.Broadcast(GainedPoints, GetAvailableSkillPoints());
+	}
+	if (GainedPicks > 0)
+	{
+		OfferPickIfNeeded();
 	}
 	return GainedPoints;
 }
@@ -558,10 +619,206 @@ FString USkillProgressionSubsystem::DescribeMastery(int32 MasteryLevel) const
 	return FString::Printf(TEXT("伤害 +%d%%  ·  冷却 −%d%%"), DamagePct, CooldownPct);
 }
 
+int32 USkillProgressionSubsystem::GetRuneLevel(FName RuneID) const
+{
+	const int32* Level = RuneLevels.Find(RuneID);
+	return Level ? *Level : 0;
+}
+
+void USkillProgressionSubsystem::GetRuneExpProgress(int32& OutExpInCurrentStep, int32& OutExpRequiredForNext, float& OutPercent) const
+{
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	OutExpRequiredForNext = Config ? Config->GetRuneExpRequired(RunePicksEarned) : 1000;
+	OutExpInCurrentStep = static_cast<int32>(FMath::Max<int64>(0, RunExp - RunExpConsumed));
+	OutPercent = OutExpRequiredForNext > 0
+		? FMath::Clamp(static_cast<float>(OutExpInCurrentStep) / static_cast<float>(OutExpRequiredForNext), 0.0f, 1.0f)
+		: 0.0f;
+}
+
+bool USkillProgressionSubsystem::DoesRuneApplyTo(const FWarRuneEntry& Rune, int32 SkillID, int32 SlotIndex) const
+{
+	if (Rune.IsExclusive())
+	{
+		return Rune.SkillID == SkillID;
+	}
+	return Rune.SlotIndex < 0 || Rune.SlotIndex == SlotIndex;
+}
+
+bool USkillProgressionSubsystem::IsRuneRelevantToEquipped(const FWarRuneEntry& Rune) const
+{
+	if (Rune.IsExclusive())
+	{
+		const USkillSystemConfigDataAsset* Config = GetConfig();
+		int32 SlotIndex = INDEX_NONE;
+		return Config && Config->FindSkillEntry(Rune.SkillID, &SlotIndex) && GetEquippedSkill(SlotIndex) == Rune.SkillID;
+	}
+	if (Rune.SlotIndex >= 0)
+	{
+		return GetEquippedSkill(Rune.SlotIndex) > 0;
+	}
+	for (const int32 Equipped : EquippedSkillSlots)
+	{
+		if (Equipped > 0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void USkillProgressionSubsystem::CollectRuneBonuses(int32 SkillID, int32 SlotIndex, TArray<const TMap<FName, float>*>& OutBonuses) const
+{
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	if (!Config)
+	{
+		return;
+	}
+	for (const FWarRuneEntry& Rune : Config->WarRunes)
+	{
+		const int32 Level = GetRuneLevel(Rune.RuneID);
+		if (Level > 0 && DoesRuneApplyTo(Rune, SkillID, SlotIndex))
+		{
+			OutBonuses.Add(&Rune.GetBonus(Level));
+		}
+	}
+}
+
+FString USkillProgressionSubsystem::DescribeSkillRunes(int32 SkillID) const
+{
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	int32 SlotIndex = INDEX_NONE;
+	if (!Config || !Config->FindSkillEntry(SkillID, &SlotIndex))
+	{
+		return FString();
+	}
+	TArray<FString> Names;
+	for (const FWarRuneEntry& Rune : Config->WarRunes)
+	{
+		const int32 Level = GetRuneLevel(Rune.RuneID);
+		if (Level > 0 && DoesRuneApplyTo(Rune, SkillID, SlotIndex))
+		{
+			Names.Add(Rune.DisplayName.ToString() + (Level >= 2 ? TEXT("（强化）") : TEXT("")));
+		}
+	}
+	return FString::Join(Names, TEXT("、"));
+}
+
+FString USkillProgressionSubsystem::DescribeRuneTarget(const FWarRuneEntry& Rune) const
+{
+	if (Rune.IsExclusive())
+	{
+		const USkillSystemConfigDataAsset* Config = GetConfig();
+		int32 SlotIndex = INDEX_NONE;
+		const FSkillUnlockEntry* Entry = Config ? Config->FindSkillEntry(Rune.SkillID, &SlotIndex) : nullptr;
+		return FString::Printf(TEXT("%s  %s"), *GetSlotKeyCapLabel(SlotIndex).ToString(),
+			*ResolveSkillName(Rune.SkillID, Entry ? Entry->DisplayNameOverride : FText::GetEmpty()));
+	}
+	return Rune.SlotIndex >= 0 ? FString::Printf(TEXT("%s 槽技能"), *GetSlotKeyCapLabel(Rune.SlotIndex).ToString()) : FString(TEXT("所有技能"));
+}
+
+bool USkillProgressionSubsystem::DebugSetRune(FName RuneID, int32 Level)
+{
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	if (!Config || !Config->FindRune(RuneID))
+	{
+		return false;
+	}
+	if (Level <= 0)
+	{
+		RuneLevels.Remove(RuneID);
+	}
+	else
+	{
+		RuneLevels.Add(RuneID, FMath::Min(Level, 2));
+	}
+	OnSkillProgressionChanged.Broadcast();
+	return true;
+}
+
+void USkillProgressionSubsystem::DebugAddRunePicks(int32 Count)
+{
+	if (Count <= 0)
+	{
+		return;
+	}
+	RunePicksEarned += Count;
+	OnSkillProgressionChanged.Broadcast();
+	OfferPickIfNeeded();
+}
+
 void USkillProgressionSubsystem::RollPickChoices()
 {
-	// 战纹池还没做：先不出三选一
+	static constexpr int32 ChoiceCount = 3;
 	PickChoices.Reset();
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	if (!Config || RunePicksUsed >= RunePicksEarned)
+	{
+		return;
+	}
+
+	// 候选：没强化满；专属战纹要已学会该技能。权重：专属 已装备 ×3 / 已学会 ×1，通用 ×2
+	struct FCandidate
+	{
+		FName RuneID;
+		float Weight = 0.0f;
+		bool bRelevant = false;
+	};
+	TArray<FCandidate> Pool;
+	for (const FWarRuneEntry& Rune : Config->WarRunes)
+	{
+		if (Rune.RuneID.IsNone() || GetRuneLevel(Rune.RuneID) >= 2 || (Rune.IsExclusive() && !IsSkillUnlocked(Rune.SkillID)))
+		{
+			continue;
+		}
+		const bool bRelevant = IsRuneRelevantToEquipped(Rune);
+		const float Mult = Rune.IsExclusive() ? (bRelevant ? 3.0f : 1.0f) : 2.0f;
+		const float W = FMath::Max(0.0f, Rune.Weight) * Mult;
+		if (W > 0.0f)
+		{
+			Pool.Add({ Rune.RuneID, W, bRelevant });
+		}
+	}
+
+	bool bHasRelevant = false;
+	while (PickChoices.Num() < ChoiceCount && Pool.Num() > 0)
+	{
+		float Total = 0.0f;
+		for (const FCandidate& C : Pool)
+		{
+			Total += C.Weight;
+		}
+		float Roll = FMath::FRandRange(0.0f, Total);
+		int32 Chosen = Pool.Num() - 1;
+		for (int32 i = 0; i < Pool.Num(); ++i)
+		{
+			Roll -= Pool[i].Weight;
+			if (Roll <= 0.0f)
+			{
+				Chosen = i;
+				break;
+			}
+		}
+		PickChoices.Add(Pool[Chosen].RuneID);
+		bHasRelevant |= Pool[Chosen].bRelevant;
+		Pool.RemoveAtSwap(Chosen);
+	}
+
+	// 保底：至少 1 张作用于当前已装备的技能
+	if (!bHasRelevant && PickChoices.Num() > 0)
+	{
+		TArray<FName> Relevant;
+		for (const FCandidate& C : Pool)
+		{
+			if (C.bRelevant)
+			{
+				Relevant.Add(C.RuneID);
+			}
+		}
+		if (Relevant.Num() > 0)
+		{
+			PickChoices.Last() = Relevant[FMath::RandRange(0, Relevant.Num() - 1)];
+		}
+	}
 }
 
 void USkillProgressionSubsystem::OfferPickIfNeeded()
@@ -569,6 +826,10 @@ void USkillProgressionSubsystem::OfferPickIfNeeded()
 	if (!HasPendingPick())
 	{
 		RollPickChoices();
+		if (!HasPendingPick())
+		{
+			RunePicksUsed = RunePicksEarned;  // 战纹池抽空了（全部强化满）：这次作废
+		}
 	}
 	// 不马上弹：等附近会自己飞过来的球都吸完（TickPickDelay），吸收特效播完再弹，不打断拾取
 	if (HasPendingPick() && !IsPickScreenOpen() && !PickDelayTicker.IsValid())
@@ -662,12 +923,56 @@ void USkillProgressionSubsystem::UpdatePickPause()
 TArray<FSkillPickCardView> USkillProgressionSubsystem::BuildPickCardViews() const
 {
 	TArray<FSkillPickCardView> Views;
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	if (!Config)
+	{
+		return Views;
+	}
+	for (const FName& RuneID : PickChoices)
+	{
+		const FWarRuneEntry* Rune = Config->FindRune(RuneID);
+		if (!Rune)
+		{
+			continue;
+		}
+		const int32 Level = GetRuneLevel(RuneID);
+		FSkillPickCardView& V = Views.AddDefaulted_GetRef();
+		V.Category = FText::FromString(FString::Printf(TEXT("%s    /    %s"),
+			Rune->IsExclusive() ? TEXT("专属战纹") : TEXT("通用战纹"), *DescribeRuneTarget(*Rune)));
+		V.Title = Rune->DisplayName;
+		V.Description = Level >= 1 && !Rune->DescLv2.IsEmpty() ? Rune->DescLv2 : Rune->DescLv1;
+		V.bUpgrade = Level >= 1;
+		V.Tag = FText::FromString(V.bUpgrade ? TEXT("强化    2 / 2") : TEXT("新战纹"));
+		V.PickedTag = FText::FromString(V.bUpgrade ? TEXT("已强化！") : TEXT("获得！"));
+		V.Fallback = FText::FromString(Rune->DisplayName.ToString().Left(1));
+
+		int32 SlotIndex = Rune->SlotIndex;
+		if (Rune->IsExclusive())
+		{
+			const FSkillUnlockEntry* Entry = Config->FindSkillEntry(Rune->SkillID, &SlotIndex);
+			V.Icon = Entry ? Entry->Icon : TSoftObjectPtr<UTexture2D>();
+			if (GetEquippedSkill(SlotIndex) != Rune->SkillID)
+			{
+				V.Requirement = FText::FromString(FString::Printf(TEXT("需在菜单把 %s 槽切换为 %s"),
+					*GetSlotKeyCapLabel(SlotIndex).ToString(), *ResolveSkillName(Rune->SkillID, Entry ? Entry->DisplayNameOverride : FText::GetEmpty())));
+			}
+		}
+		else if (SlotIndex >= 0)
+		{
+			const FString Equipped = GetEquippedSkillDisplayName(SlotIndex);
+			V.Meta = FText::FromString(Equipped.IsEmpty() ? FString(TEXT("这个槽还没有装备技能")) : FString::Printf(TEXT("当前：%s"), *Equipped));
+			if (const FSkillUnlockEntry* Entry = Config->FindSkillEntry(GetEquippedSkill(SlotIndex)))
+			{
+				V.Icon = Entry->Icon;
+			}
+		}
+	}
 	return Views;
 }
 
 int32 USkillProgressionSubsystem::GetPendingPickCount() const
 {
-	return HasPendingPick() ? 1 : 0;
+	return FMath::Max(0, RunePicksEarned - RunePicksUsed);
 }
 
 bool USkillProgressionSubsystem::PickChoice(int32 Index)
@@ -676,6 +981,9 @@ bool USkillProgressionSubsystem::PickChoice(int32 Index)
 	{
 		return false;
 	}
+	int32& Level = RuneLevels.FindOrAdd(PickChoices[Index]);
+	Level = FMath::Min(Level + 1, 2);
+	++RunePicksUsed;
 	PickChoices.Reset();
 	RollPickChoices();
 	OnSkillProgressionChanged.Broadcast();

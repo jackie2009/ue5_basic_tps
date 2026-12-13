@@ -120,6 +120,34 @@ public:
 
 	// ==================== 三选一（战纹） ====================
 
+	/** 战纹等级（0 = 本局没拿到，1 = 第 1 级，2 = 强化） */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
+	int32 GetRuneLevel(FName RuneID) const;
+
+	/** 本局战纹进度：当前档内已累计 / 本档所需 / 0~1 */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
+	void GetRuneExpProgress(int32& OutExpInCurrentStep, int32& OutExpRequiredForNext, float& OutPercent) const;
+
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
+	int32 GetRunePicksEarned() const { return RunePicksEarned; }
+
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
+	int64 GetRunExp() const { return RunExp; }
+
+	/** 这个技能（在 SlotIndex 槽）施放时要加上的所有战纹加成 */
+	void CollectRuneBonuses(int32 SkillID, int32 SlotIndex, TArray<const TMap<FName, float>*>& OutBonuses) const;
+
+	/** 作用到这个技能的本局战纹，例如 "震地余波（强化）、追猎"；没有返回空 */
+	FString DescribeSkillRunes(int32 SkillID) const;
+
+	/** 调试/测试用：直接给战纹（Level 0 = 去掉） */
+	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Rune")
+	bool DebugSetRune(FName RuneID, int32 Level);
+
+	/** 调试/测试用：直接加一次战纹三选一 */
+	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Rune")
+	void DebugAddRunePicks(int32 Count);
+
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Pick")
 	bool HasPendingPick() const { return PickChoices.Num() > 0; }
 
@@ -273,6 +301,19 @@ private:
 
 	/** 当前这一组三选一的候选（战纹 ID；空 = 没有待选） */
 	TArray<FName> PickChoices;
+
+	/** 本局战纹（RuneID → 1 / 2），回营地清空 */
+	TMap<FName, int32> RuneLevels;
+
+	/** 本局战纹经验与次数，回营地清空 */
+	int64 RunExp = 0;
+	int64 RunExpConsumed = 0;
+	int32 RunePicksEarned = 0;
+	int32 RunePicksUsed = 0;
+
+	bool DoesRuneApplyTo(const FWarRuneEntry& Rune, int32 SkillID, int32 SlotIndex) const;
+	bool IsRuneRelevantToEquipped(const FWarRuneEntry& Rune) const;
+	FString DescribeRuneTarget(const FWarRuneEntry& Rune) const;
 
 	/** 各槽位当前装备的技能 ID 数组（下标即 SlotIndex，0 = 空槽） */
 	TArray<int32> EquippedSkillSlots;

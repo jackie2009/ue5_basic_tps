@@ -40,6 +40,54 @@ struct BASIC_TPS_API FSkillUnlockEntry
 	bool bUnlockedByDefault = false;
 };
 
+/**
+ * 一条战纹（局内三选一拿到，回营地清空；规则见 游戏设计/11_技能与战纹.md 第 3、4 节）。
+ * 效果 = 施放时给技能逻辑实例加一组变量（和精通加成同一套反射写法），第 1 级 / 强化后各填总量。
+ */
+USTRUCT(BlueprintType)
+struct BASIC_TPS_API FWarRuneEntry
+{
+	GENERATED_BODY()
+
+	/** 唯一 ID（英文，不要改，局内记录按它存） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune")
+	FName RuneID;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune")
+	FText DisplayName;
+
+	/** 第 1 级效果描述 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (MultiLine = "true"))
+	FText DescLv1;
+
+	/** 强化（第 2 级）效果描述 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (MultiLine = "true"))
+	FText DescLv2;
+
+	/** 专属战纹：只作用于这个技能（> 0）。填了就忽略 SlotIndex */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "专属技能 ID"))
+	int32 SkillID = 0;
+
+	/** 通用战纹：只作用于这个槽位的技能（0 右键 1 Q 2 E 3 R）；-1 = 所有技能 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "通用：槽位（-1 全部）"))
+	int32 SlotIndex = -1;
+
+	/** 第 1 级：施放时给技能变量加多少（变量名 → 值；布尔变量填非 0 = 打开） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "第 1 级加成"))
+	TMap<FName, float> BonusLv1;
+
+	/** 强化后：填总量（不是增量）；留空 = 和第 1 级一样 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "强化后加成"))
+	TMap<FName, float> BonusLv2;
+
+	/** 出现权重（再乘上「已装备 ×3 / 已学会 ×1 / 通用 ×2」） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (ClampMin = "0.0"))
+	float Weight = 1.0f;
+
+	bool IsExclusive() const { return SkillID > 0; }
+	const TMap<FName, float>& GetBonus(int32 Level) const { return (Level >= 2 && BonusLv2.Num() > 0) ? BonusLv2 : BonusLv1; }
+};
+
 /** 单个技能槽位下的技能池（槽位由数组下标 SlotIndex = 0, 1, 2, ... 标识，不绑定具体按键） */
 USTRUCT(BlueprintType)
 struct BASIC_TPS_API FSkillSlotCatalog

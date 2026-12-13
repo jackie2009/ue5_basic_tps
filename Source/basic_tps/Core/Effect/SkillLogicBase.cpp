@@ -3,6 +3,7 @@
 #include "Animation/AnimInstance.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "BuffLogicBase.h"
+#include "BuffLogic_RuneHaste.h"
 #include "MagicEffect.h"
 #include "basic_tps/Core/Character/BuffComponent.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
@@ -168,6 +169,23 @@ void USkillLogicBase::ApplyRunePostHit(FCombatResult& Result)
 		Monster->InterruptAttack();
 	}
 
+	// 战纹「追猎」：命中后自己加速（每次命中刷新时间）
+	if (HitSelfSpeedPercent > 0 && HitSelfSpeedSeconds > 0.0f && Cast<AHeroCharacter>(Attacker) && Attacker->BuffComp)
+	{
+		UBuffLogicBase* Haste = NewObject<UBuffLogic_RuneHaste>(Attacker);
+		Haste->InitBaseData(Attacker, Attacker, HitSelfSpeedSeconds, HitSelfSpeedPercent);
+		Attacker->BuffComp->AddBuff(Haste);
+	}
+
+	// 战纹「怒涌」：这一下打死了敌人，返还怒气
+	if (KillRageRefund > 0.0f && !Victim->IsAlive())
+	{
+		if (AHeroCharacter* HeroAttacker = Cast<AHeroCharacter>(Attacker))
+		{
+			HeroAttacker->AddRage(KillRageRefund);
+		}
+	}
+
 	if (HitSlowSeconds > 0.0f && Settings)
 	{
 		AddTimedBuff(Settings->SlowBuffClass, Victim, Attacker, HitSlowSeconds, FMath::Clamp(HitSlowPercent, 0, 90));
@@ -253,6 +271,18 @@ void USkillLogicBase::AdjustFinalDamage_Ref(FCombatResult& InOutResult)
 	{
 		InOutResult.Calc.DamageValue *= MasteryDamageMultiplier;
 		InOutResult.FinalDamage = FMath::Max(1, FMath::RoundToInt32(InOutResult.FinalDamage * MasteryDamageMultiplier));
+	}
+
+	// 战纹「乘隙」：背击命中正在出招或刚出完招的怪物
+	if (OpeningBackstabBonusPercent > 0 && InOutResult.Calc.bBackstab && !InOutResult.Calc.bIsExtraDamage && InOutResult.FinalDamage > 0)
+	{
+		const AMonsterCharacter* OpeningMonster = Cast<AMonsterCharacter>(InOutResult.Victim);
+		if (OpeningMonster && OpeningMonster->IsInAttackOpening())
+		{
+			const float OpeningMult = 1.0f + OpeningBackstabBonusPercent / 100.0f;
+			InOutResult.Calc.DamageValue *= OpeningMult;
+			InOutResult.FinalDamage = FMath::Max(1, FMath::RoundToInt32(InOutResult.FinalDamage * OpeningMult));
+		}
 	}
 
 	// 战纹：背击额外伤害

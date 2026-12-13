@@ -117,7 +117,10 @@ void AMonsterCharacter::Attack_Implementation()
 	// 没有目标（测试或蓝图直接调用）：保持原来的立刻出手
 	if (!GetAttackTargetActor())
 	{
-		SkillComp->UseSkill(AttackSkillID, 1);
+		if (SkillComp->UseSkill(AttackSkillID, 1))
+		{
+			LastAttackStartTime = GetWorld()->GetTimeSeconds();
+		}
 		return;
 	}
 	// 有目标：先记下“要出手”，等转身对准目标、再随机延迟后才真正出手（见 UpdateFacingAndPendingAttack）
@@ -148,6 +151,12 @@ bool AMonsterCharacter::IsFacingLocked() const
 	const USkeletalMeshComponent* MeshComp = GetMesh();
 	const UAnimInstance* AnimInst = MeshComp ? MeshComp->GetAnimInstance() : nullptr;
 	return AnimInst && AnimInst->IsAnyMontagePlaying();
+}
+
+bool AMonsterCharacter::IsInAttackOpening() const
+{
+	const UWorld* World = GetWorld();
+	return World && (bInAttackRound || World->GetTimeSeconds() - LastAttackStartTime <= AttackOpeningSeconds);
 }
 
 void AMonsterCharacter::InterruptAttack()
@@ -295,7 +304,10 @@ void AMonsterCharacter::UpdateFacingAndPendingAttack(float DeltaTime)
 	if (Now >= AttackReadyTime)
 	{
 		CancelPendingAttack();
-		SkillComp->UseSkill(AttackSkillID, 1);
+		if (SkillComp->UseSkill(AttackSkillID, 1))
+		{
+			LastAttackStartTime = Now;
+		}
 	}
 }
 
@@ -619,6 +631,7 @@ bool AMonsterCharacter::StartAttackMove(int32 MoveIndex, AActor* Target)
 		return false;
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
+	LastAttackStartTime = Now;
 	MoveReadyTime.SetNum(AttackMoves.Num());
 	MoveReadyTime[MoveIndex] = Now + Move.Cooldown;
 

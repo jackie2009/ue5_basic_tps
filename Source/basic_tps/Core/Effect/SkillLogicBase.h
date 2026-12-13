@@ -106,6 +106,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "首个目标眩晕秒数"))
 	float StunSeconds = 0.0f;
 
+	/** 命中后英雄自己移速 +X%（持续“命中加速秒数”，战纹「追猎」） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "命中加速%"))
+	int32 HitSelfSpeedPercent = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "命中加速秒数"))
+	float HitSelfSpeedSeconds = 2.0f;
+
+	/** 背击命中正在出招或刚出完招的怪物时，伤害再乘 (1 + X%)（战纹「乘隙」） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "乘隙背击伤害%"))
+	int32 OpeningBackstabBonusPercent = 0;
+
+	/** 这个技能击杀敌人时返还多少怒气（战纹「怒涌」） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "击杀返还怒气"))
+	float KillRageRefund = 0.0f;
+
 	UFUNCTION(BlueprintImplementableEvent ,meta=(ToolTip="技能被创建出来时 这时还没碰撞到目标"))
 	void ExecuteOnStart();
 	
