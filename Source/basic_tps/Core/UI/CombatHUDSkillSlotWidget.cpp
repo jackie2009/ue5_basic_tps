@@ -4,21 +4,17 @@
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 
-namespace CombatHUDSkillSlotColors
+namespace CombatHUDSkillSlotStyle
 {
-	const FLinearColor KeyUsable(0.95f, 0.68f, 0.25f, 1.0f);
-	const FLinearColor KeyDisabled(0.45f, 0.42f, 0.38f, 0.75f);
-	const FLinearColor NameUsable(0.28f, 1.0f, 0.36f, 1.0f);
-	const FLinearColor NameDisabled(0.55f, 0.55f, 0.54f, 0.72f);
 	constexpr float FlashDuration = 0.35f;
-	constexpr float FlashPeak = 0.45f;
+	constexpr float FlashPeak = 0.65f;
 }
 
 void UCombatHUDSkillSlotWidget::SetKeyLabel(const FString& InKeyCap)
 {
 	if (IsValid(KeyText))
 	{
-		KeyText->SetText(FText::FromString(InKeyCap.IsEmpty() ? FString() : FString::Printf(TEXT("[%s]"), *InKeyCap)));
+		KeyText->SetText(FText::FromString(InKeyCap));
 	}
 }
 
@@ -26,18 +22,16 @@ void UCombatHUDSkillSlotWidget::RefreshSlotDisplay(const FString& InSkillName, b
 {
 	SetVisibility(bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 
+	// 保留蓝图的文字配色，只调暗不可用的文字，冷却进度仍清晰可见。
+	const float TextOpacity = bUsable ? 1.0f : 0.62f;
 	if (IsValid(LabelText))
 	{
 		LabelText->SetText(FText::FromString(InSkillName));
-		LabelText->SetColorAndOpacity(FSlateColor(bUsable
-			? CombatHUDSkillSlotColors::NameUsable
-			: CombatHUDSkillSlotColors::NameDisabled));
+		LabelText->SetRenderOpacity(TextOpacity);
 	}
 	if (IsValid(KeyText))
 	{
-		KeyText->SetColorAndOpacity(FSlateColor(bUsable
-			? CombatHUDSkillSlotColors::KeyUsable
-			: CombatHUDSkillSlotColors::KeyDisabled));
+		KeyText->SetRenderOpacity(TextOpacity);
 	}
 }
 
@@ -58,15 +52,15 @@ void UCombatHUDSkillSlotWidget::UpdateCooldownVisual(float CooldownFraction, boo
 
 	if (LastCooldown > 0.0f && CooldownFraction <= 0.0f && bHasValidSkill)
 	{
-		FlashTimer = CombatHUDSkillSlotColors::FlashDuration;
+		FlashTimer = CombatHUDSkillSlotStyle::FlashDuration;
 	}
 	LastCooldown = CooldownFraction;
 
 	if (IsValid(ReadyFlashBorder))
 	{
 		FlashTimer = FMath::Max(0.0f, FlashTimer - DeltaTime);
-		const float A = FlashTimer / CombatHUDSkillSlotColors::FlashDuration;
-		ReadyFlashBorder->SetRenderOpacity(CombatHUDSkillSlotColors::FlashPeak * A * A);
+		const float A = FlashTimer / CombatHUDSkillSlotStyle::FlashDuration;
+		ReadyFlashBorder->SetRenderOpacity(CombatHUDSkillSlotStyle::FlashPeak * A * A);
 	}
 }
 

@@ -18,6 +18,7 @@
 
 #include "basic_tps/Core/Character/CombatCharacter.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
+#include "basic_tps/Core/Character/MonsterCharacter.h"
 #include "basic_tps/Core/Character/SkillComponent.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/ItemSystem/UI/Subsystem/ItemSystemUISettings.h"
@@ -31,13 +32,8 @@
 
 namespace CombatHUDRuntimeStyle
 {
-	constexpr float HintsSmallKeyW = 42.0f;
-	constexpr float HintsWideKeyW = 74.0f;
 	constexpr float SkillSlotGap = 6.0f;
-	constexpr float RageFlamePadX = 3.0f;
-
-	const FLinearColor PotionKeyUsable(0.95f, 0.68f, 0.25f, 1.0f);
-	const FLinearColor PotionKeyDisabled(0.45f, 0.45f, 0.45f, 1.0f);
+	constexpr float RageFlamePadX = 1.5f;
 
 	constexpr float ExpCatchupDelay = 0.12f;
 	constexpr float ExpCatchupSpeed = 7.0f;
@@ -165,19 +161,9 @@ void UCombatHUDWidget::SyncHintKeyLabels()
 	{
 		HintSkillMenuRow->SetVisibility(ESlateVisibility::Collapsed);
 	}
+	if (IsValid(HintInventoryKeyText))
 	{
-		const FText ToggleInvKey = UGameMenuSubsystem::MenuKey().GetDisplayName(false);
-		if (IsValid(HintInventoryKeyText))
-		{
-			HintInventoryKeyText->SetText(ToggleInvKey);
-		}
-		if (IsValid(HintInventoryKeySize))
-		{
-			const float KeyW = (ToggleInvKey.ToString().Len() > 1)
-				? CombatHUDRuntimeStyle::HintsWideKeyW
-				: CombatHUDRuntimeStyle::HintsSmallKeyW;
-			HintInventoryKeySize->SetWidthOverride(KeyW);
-		}
+		HintInventoryKeyText->SetText(UGameMenuSubsystem::MenuKey().GetDisplayName(false));
 	}
 }
 
@@ -590,8 +576,7 @@ void UCombatHUDWidget::ApplyDesignTimePreview()
 		const int32 VigorousBonusPct = DefaultHero
 			? FMath::RoundToInt(FMath::Max(0.0f, DefaultHero->VigorousAttackDamageMultiplier - 1.0f) * 100.0f)
 			: 15;
-		StaminaStatusText->SetText(FText::FromString(FString::Printf(TEXT("活力:攻击收益有额外加成%d%%"), VigorousBonusPct)));
-		StaminaStatusText->SetColorAndOpacity(FSlateColor(FLinearColor(0.32f, 0.96f, 0.48f, 1.0f)));
+		StaminaStatusText->SetText(FText::FromString(FString::Printf(TEXT("活力  攻击伤害 +%d%%"), VigorousBonusPct)));
 	}
 
 	if (IsValid(ExpBarContainer))
@@ -642,36 +627,35 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 		}
 	}
 
-	// 3.5 体力条上方状态说明
+	// 正常体力只显示分段条，有惩罚或增益时才补充文字。
 	const EStaminaZone CurrentStaminaZone = InHero->GetCurrentStaminaZone();
 	if (IsValid(StaminaStatusText))
 	{
 		switch (CurrentStaminaZone)
 		{
 		case EStaminaZone::Exhausted:
-			StaminaStatusText->SetText(FText::FromString(TEXT("无力:大量行为不可执行")));
-			StaminaStatusText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.36f, 0.32f, 1.0f)));
+			StaminaStatusText->SetText(FText::FromString(TEXT("无力  行动受限")));
+			StaminaStatusText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.44f, 0.36f, 1.0f)));
 			break;
 		case EStaminaZone::Fatigued:
 		{
 			const float FatiguedMult = InHero->GetAttackDamageMultiplierForZone(EStaminaZone::Fatigued);
 			const int32 ReducePct = FMath::RoundToInt(FMath::Max(0.0f, 1.0f - FatiguedMult) * 100.0f);
-			StaminaStatusText->SetText(FText::FromString(FString::Printf(TEXT("疲劳:攻击输出会减弱%d%%"), ReducePct)));
-			StaminaStatusText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.72f, 0.25f, 1.0f)));
+			StaminaStatusText->SetText(FText::FromString(FString::Printf(TEXT("疲劳  攻击伤害 -%d%%"), ReducePct)));
+			StaminaStatusText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.72f, 0.39f, 1.0f)));
 			break;
 		}
 		case EStaminaZone::Vigorous:
 		{
 			const float VigorousMult = InHero->GetAttackDamageMultiplierForZone(EStaminaZone::Vigorous);
 			const int32 BonusPct = FMath::RoundToInt(FMath::Max(0.0f, VigorousMult - 1.0f) * 100.0f);
-			StaminaStatusText->SetText(FText::FromString(FString::Printf(TEXT("活力:攻击收益有额外加成%d%%"), BonusPct)));
-			StaminaStatusText->SetColorAndOpacity(FSlateColor(FLinearColor(0.32f, 0.96f, 0.48f, 1.0f)));
+			StaminaStatusText->SetText(FText::FromString(FString::Printf(TEXT("活力  攻击伤害 +%d%%"), BonusPct)));
+			StaminaStatusText->SetColorAndOpacity(FSlateColor(FLinearColor(0.52f, 0.90f, 0.75f, 1.0f)));
 			break;
 		}
 		case EStaminaZone::Normal:
 		default:
-			StaminaStatusText->SetText(FText::FromString(TEXT("正常")));
-			StaminaStatusText->SetColorAndOpacity(FSlateColor(FLinearColor(0.92f, 0.90f, 0.82f, 1.0f)));
+			StaminaStatusText->SetText(FText::GetEmpty());
 			break;
 		}
 	}
@@ -720,11 +704,11 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 	}
 	if (IsValid(HintDodgeRow))
 	{
-		HintDodgeRow->SetRenderOpacity(InHero->HasSprintStamina() ? 1.0f : 0.42f);
+		HintDodgeRow->SetRenderOpacity(InHero->HasSprintStamina() ? 1.0f : 0.56f);
 	}
 	if (IsValid(HintJumpRow))
 	{
-		HintJumpRow->SetRenderOpacity(InHero->CanHeroJump() ? 1.0f : 0.42f);
+		HintJumpRow->SetRenderOpacity(InHero->CanHeroJump() ? 1.0f : 0.56f);
 	}
 
 	const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(InHero);
@@ -759,7 +743,11 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 			}
 			if (IsValid(EnemyNameText))
 			{
-				EnemyNameText->SetText(FText::FromString(Enemy->CharacterDataComp->displayName));
+				// 怪物表有些行用自身编号占位，只显示血条，避免把内部编号当作名字。
+				const FString& TargetName = Enemy->CharacterDataComp->displayName;
+				const AMonsterCharacter* MonsterTarget = Cast<AMonsterCharacter>(Enemy);
+				const bool bIsPlaceholder = MonsterTarget && TargetName == FString::FromInt(MonsterTarget->MonsterBaseID);
+				EnemyNameText->SetText(bIsPlaceholder ? FText::GetEmpty() : FText::FromString(TargetName));
 			}
 		}
 		else
@@ -803,9 +791,7 @@ void UCombatHUDWidget::UpdatePotionSlot(AHeroCharacter* InHero)
 	if (IsValid(PotionHotkeyText))
 	{
 		const bool bUsable = InHero->PotionCharges > 0 && Remain <= 0.0f;
-		PotionHotkeyText->SetColorAndOpacity(FSlateColor(bUsable
-			? CombatHUDRuntimeStyle::PotionKeyUsable
-			: CombatHUDRuntimeStyle::PotionKeyDisabled));
+		PotionHotkeyText->SetRenderOpacity(bUsable ? 1.0f : 0.58f);
 	}
 }
 
