@@ -37,9 +37,6 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Equip")
 	FLinearColor CanDropColor = FLinearColor(0.2f, 0.7f, 0.3f, 0.6f);
 
-	UPROPERTY(EditAnywhere, Category = "Equip")
-	FLinearColor HoverColor = FLinearColor(0.25f, 0.25f, 0.28f, 0.95f);
-
 	/** 已装备时边框向品质色靠拢的比例（0=不变色，1=完全品质色） */
 	UPROPERTY(EditAnywhere, Category = "Equip", meta = (ClampMin = "0", ClampMax = "1"))
 	float QualityTintStrength = 0.35f;

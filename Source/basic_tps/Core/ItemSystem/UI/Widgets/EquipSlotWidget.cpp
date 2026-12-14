@@ -143,22 +143,25 @@ void UEquipSlotWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
 	if (!Frame) return;
-	FLinearColor Color = NormalColor;
 	if (Interaction && Interaction->CanCarriedEquipTo(EquipSlot))
 	{
-		Color = CanDropColor;
+		Frame->SetBrushColor(CanDropColor);
+		return;
 	}
-	else if (bMouseOver)
-	{
-		Color = HoverColor;
-	}
-	else if (Equipment)
+
+	FLinearColor Color = NormalColor;
+	if (Equipment)
 	{
 		const FItemInstance Equipped = Equipment->GetItem(EquipSlot);
 		if (Equipped.IsValid() && Equipped.Quality > 0)
 		{
 			Color = FMath::Lerp(NormalColor, UItemDatabaseSubsystem::GetQualityColor(Equipped.Quality), QualityTintStrength);
 		}
+	}
+	if (bMouseOver)
+	{
+		// 在品质底色上等比例提亮 RGB，保留原来的色调和透明度。
+		Color *= FLinearColor(1.5f, 1.5f, 1.5f, 1.f);
 	}
 	Frame->SetBrushColor(Color);
 }

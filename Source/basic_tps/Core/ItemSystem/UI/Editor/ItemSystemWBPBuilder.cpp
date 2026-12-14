@@ -436,7 +436,6 @@ bool UItemSystemWBPBuilder::BuildAllInventoryWidgetBlueprints()
 		if (UEquipSlotWidget* CDO = Cast<UEquipSlotWidget>(WBP_EquipSlot->GeneratedClass->GetDefaultObject()))
 		{
 			CDO->NormalColor = FLinearColor(0.86f, 0.86f, 0.86f, 1.f);
-			CDO->HoverColor = FLinearColor(1.f, 0.94f, 0.78f, 1.f);
 			CDO->CanDropColor = FLinearColor(0.55f, 1.f, 0.55f, 1.f);
 			CDO->QualityTintStrength = 0.55f;
 			CDO->SilhouetteTint = SilhouetteTint;
