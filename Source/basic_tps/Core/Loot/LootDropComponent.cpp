@@ -1,6 +1,7 @@
 #include "basic_tps/Core/Loot/LootDropComponent.h"
 
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Loot/LootGeneratorSubsystem.h"
 #include "basic_tps/Core/Character/CombatCharacter.h"
 #include "basic_tps/Core/Character/MonsterCharacter.h"
@@ -24,6 +25,39 @@ ULootDropComponent::ULootDropComponent()
 TArray<FString> ULootDropComponent::GetAvailableLootProfileIds()
 {
 	return ULootGeneratorSubsystem::GetAvailableProfileIdsFromDisk();
+}
+
+void ULootDropComponent::AssignLevelGuarantees(UWorld& World)
+{
+	const ULootGeneratorSubsystem* LootSub = ULootGeneratorSubsystem::Get(&World);
+	if (!LootSub) return;
+
+	TMap<FName, TArray<ULootDropComponent*>> Groups;
+	for (TActorIterator<AMonsterCharacter> It(&World); It; ++It)
+	{
+		ULootDropComponent* Drop = It->LootDropComp;
+		if (!Drop || !Drop->bEnableDrop || Drop->bHasDropped) continue;
+		FLootContext Ctx;
+		int32 DropId = 0;
+		Drop->BuildLootContext(0.f, false, Ctx, DropId, 0.f);
+		const FName ProfileId = LootSub->ResolveProfileId(Drop->LootProfileId, DropId, Ctx.MonsterTier);
+		const FMonsterLootProfileConfig* Profile = LootSub->FindProfile(ProfileId);
+		if (Profile && Profile->RandomMonsterGuarantee.Count > 0)
+		{
+			Groups.FindOrAdd(ProfileId).Add(Drop);
+		}
+	}
+
+	for (auto& Pair : Groups)
+	{
+		TArray<ULootDropComponent*>& Candidates = Pair.Value;
+		const int32 Count = FMath::Min(Candidates.Num(), LootSub->FindProfile(Pair.Key)->RandomMonsterGuarantee.Count);
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			Candidates.Swap(Index, FMath::RandRange(Index, Candidates.Num() - 1));
+			Candidates[Index]->GuaranteedProfileId = Pair.Key;
+		}
+	}
 }
 
 void ULootDropComponent::BeginPlay()
@@ -150,6 +184,7 @@ TArray<FLootDropResult> ULootDropComponent::TriggerDrop(float MagicFind, bool bI
 	BuildLootContext(MagicFind, bIsFirstKill, Ctx, DropId, GoldFindPercent);
 
 	const FName ResolvedProfile = LootSub->ResolveProfileId(LootProfileId, DropId, Ctx.MonsterTier);
+	Ctx.bRandomMonsterGuarantee = GuaranteedProfileId == ResolvedProfile;
 	LootSub->RollLoot(ResolvedProfile, Ctx, Results);
 
 	if (Results.Num() > 0 && GetOwner())

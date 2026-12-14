@@ -198,6 +198,11 @@
     },
     "Mob_Valley1": {
       "Tier": "Normal",
+      "RandomMonsterGuarantee": {
+        "Count": 2,
+        "PoolId": "Pool_Ch1_S1_Equip",
+        "ForcedQuality": 1
+      },
       "GoldChance": 0.65,
       "GoldScaleMin": 0.8,
       "GoldScaleMax": 1.25,

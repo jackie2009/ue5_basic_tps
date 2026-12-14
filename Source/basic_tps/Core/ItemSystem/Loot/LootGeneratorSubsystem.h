@@ -80,7 +80,8 @@ private:
 		bool bAllowDuplicate,
 		int32 Depth,
 		FRandomStream& Rng,
-		TArray<FLootDropResult>& OutResults) const;
+		TArray<FLootDropResult>& OutResults,
+		int32 GuaranteedQuality = -1) const;
 	int32 PickDynamicEquipItemId(const FLootPoolEntry& Entry, int32 MonsterLevel, const TSet<int32>& UsedItemIds, bool bAllowDuplicate, FRandomStream& Rng) const;
 	int32 RollQualityForItem(const FMonsterLootProfileConfig& Profile, const FLootContext& Context, FRandomStream& Rng) const;
 	void RegisterConsoleCommands();

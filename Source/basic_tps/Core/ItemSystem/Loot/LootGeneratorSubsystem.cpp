@@ -293,6 +293,16 @@ bool ULootGeneratorSubsystem::LoadMonsterProfilesJson(const FString& FilePath)
 			if ((*Obj)->TryGetNumberField(TEXT("UniqueWeightMultiplier"), Num)) Profile.UniqueWeightMultiplier = FMath::Max(0.0f, static_cast<float>(Num));
 			if ((*Obj)->TryGetNumberField(TEXT("RareWeightMultiplier"), Num)) Profile.RareWeightMultiplier = FMath::Max(0.0f, static_cast<float>(Num));
 
+			const TSharedPtr<FJsonObject>* GuaranteeObj = nullptr;
+			if ((*Obj)->TryGetObjectField(TEXT("RandomMonsterGuarantee"), GuaranteeObj) && GuaranteeObj && GuaranteeObj->IsValid())
+			{
+				FRandomMonsterGuarantee& Rule = Profile.RandomMonsterGuarantee;
+				FString PoolStr;
+				(*GuaranteeObj)->TryGetNumberField(TEXT("Count"), Rule.Count);
+				(*GuaranteeObj)->TryGetNumberField(TEXT("ForcedQuality"), Rule.ForcedQuality);
+				if ((*GuaranteeObj)->TryGetStringField(TEXT("PoolId"), PoolStr)) Rule.PoolId = FName(*PoolStr);
+			}
+
 			const TArray<TSharedPtr<FJsonValue>>* GuaranteedArr = nullptr;
 			if ((*Obj)->TryGetArrayField(TEXT("GuaranteedDrops"), GuaranteedArr) && GuaranteedArr)
 			{
@@ -384,6 +394,11 @@ TArray<FString> ULootGeneratorSubsystem::ValidateConfigs() const
 	// 2. 校验 Profile 引用
 	for (const auto& Pair : Profiles)
 	{
+		const FRandomMonsterGuarantee& Rule = Pair.Value.RandomMonsterGuarantee;
+		if (Rule.Count > 0 && (!Pools.Contains(Rule.PoolId) || Rule.ForcedQuality < 0 || Rule.ForcedQuality > static_cast<int32>(EItemQuality::Set)))
+		{
+			Errors.Add(FString::Printf(TEXT("Profile '%s' 随机怪物保底的装备池或品质无效"), *Pair.Key.ToString()));
+		}
 		for (const FGuaranteedDropConfig& G : Pair.Value.GuaranteedDrops)
 		{
 			if (DB && !DB->Find(G.ItemID))
@@ -580,7 +595,8 @@ void ULootGeneratorSubsystem::RollFromPool(
 	bool bAllowDuplicate,
 	int32 Depth,
 	FRandomStream& Rng,
-	TArray<FLootDropResult>& OutResults) const
+	TArray<FLootDropResult>& OutResults,
+	int32 GuaranteedQuality) const
 {
 	if (Depth > LootGeneratorInternal::MaxSubPoolDepth) return;
 	const FLootPoolConfig* Pool = Pools.Find(PoolId);
@@ -637,7 +653,7 @@ void ULootGeneratorSubsystem::RollFromPool(
 	switch (Chosen->Type)
 	{
 	case ELootPoolEntryType::SubPool:
-		RollFromPool(Chosen->SubPoolId, Profile, Context, UsedItemIds, bAllowDuplicate, Depth + 1, Rng, OutResults);
+		RollFromPool(Chosen->SubPoolId, Profile, Context, UsedItemIds, bAllowDuplicate, Depth + 1, Rng, OutResults, GuaranteedQuality);
 		break;
 
 	case ELootPoolEntryType::Gold:
@@ -653,32 +669,19 @@ void ULootGeneratorSubsystem::RollFromPool(
 	}
 
 	case ELootPoolEntryType::FixedItem:
-	{
-		if (!DB->Find(Chosen->ItemID)) break;
-		const int32 Quality = Chosen->ForcedQuality >= 0 ? Chosen->ForcedQuality : RollQualityForItem(Profile, Context, Rng);
-		const FItemInstance Inst = DB->CreateRolledInstance(Chosen->ItemID, Quality, Rng);
-		if (Inst.IsValid())
-		{
-			UsedItemIds.Add(Chosen->ItemID);
-			FLootDropResult Res;
-			Res.bIsGold = false;
-			Res.Item = Inst;
-			OutResults.Add(Res);
-		}
-		break;
-	}
-
 	case ELootPoolEntryType::DynamicEquip:
 	{
-		const int32 PickedID = PickDynamicEquipItemId(*Chosen, Context.MonsterLevel, UsedItemIds, bAllowDuplicate, Rng);
-		if (PickedID <= 0) break;
-		const int32 Quality = RollQualityForItem(Profile, Context, Rng);
+		const bool bFixed = Chosen->Type == ELootPoolEntryType::FixedItem;
+		const int32 PickedID = bFixed ? Chosen->ItemID : PickDynamicEquipItemId(*Chosen, Context.MonsterLevel, UsedItemIds, bAllowDuplicate, Rng);
+		if (PickedID <= 0 || !DB->Find(PickedID)) break;
+		const int32 Forced = GuaranteedQuality >= 0 ? GuaranteedQuality : (bFixed ? Chosen->ForcedQuality : -1);
+		const int32 Quality = Forced >= 0 ? Forced : RollQualityForItem(Profile, Context, Rng);
 		const FItemInstance Inst = DB->CreateRolledInstance(PickedID, Quality, Rng);
 		if (Inst.IsValid())
 		{
 			UsedItemIds.Add(PickedID);
 			FLootDropResult Res;
-			Res.bIsGold = false;
+			Res.bFromGuaranteed = GuaranteedQuality >= 0;
 			Res.Item = Inst;
 			OutResults.Add(Res);
 		}
@@ -756,6 +759,22 @@ bool ULootGeneratorSubsystem::RollLootWithSeed(FName ProfileId, const FLootConte
 		for (int32 r = 0; r < RollCount; ++r)
 		{
 			RollFromPool(Group.PoolId, *Profile, Context, UsedItemIds, Group.bAllowDuplicate, 0, Rng, OutResults);
+		}
+	}
+
+	// 选中怪物本身已经掉了该品质装备就不再补发。保留原有的金币和其它品质掉落。
+	const FRandomMonsterGuarantee& Rule = Profile->RandomMonsterGuarantee;
+	if (Context.bRandomMonsterGuarantee && Rule.Count > 0 && Rule.ForcedQuality >= 0)
+	{
+		const bool bAlreadyDropped = OutResults.ContainsByPredicate([DB, &Rule](const FLootDropResult& Drop)
+		{
+			if (Drop.bIsGold || Drop.Item.Quality != Rule.ForcedQuality) return false;
+			const FItemBaseRow* Row = DB->Find(Drop.Item.BaseID);
+			return Row && Row->IsEquipment();
+		});
+		if (!bAlreadyDropped)
+		{
+			RollFromPool(Rule.PoolId, *Profile, Context, UsedItemIds, true, 0, Rng, OutResults, Rule.ForcedQuality);
 		}
 	}
 

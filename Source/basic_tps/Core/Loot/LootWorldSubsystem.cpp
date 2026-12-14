@@ -14,6 +14,7 @@
 #include "Loot/LootGeneratorSubsystem.h"
 #include "Sound/SoundBase.h"
 #include "basic_tps/Core/Loot/ExpOrbActor.h"
+#include "basic_tps/Core/Loot/LootDropComponent.h"
 #include "basic_tps/Core/Loot/LootPickupActor.h"
 #include "basic_tps/Core/Loot/LootSettings.h"
 
@@ -53,6 +54,12 @@ void ULootWorldSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		FSlateApplication::Get().RegisterInputPreProcessor(InputProcessor);
 	}
 	RegisterConsoleCommands();
+}
+
+void ULootWorldSubsystem::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	ULootDropComponent::AssignLevelGuarantees(InWorld);
 }
 
 void ULootWorldSubsystem::Deinitialize()

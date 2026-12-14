@@ -18,6 +18,20 @@ DEFINE_LOG_CATEGORY_STATIC(LogItemDatabase, Log, All);
 
 namespace ItemDatabaseInternal
 {
+	// 玩家看到的触发条件不能依赖打包后可能被剥离的枚举 DisplayName。
+	static const TCHAR* GetTriggerText(EEquipmentTrigger Trigger)
+	{
+		switch (Trigger)
+		{
+		case EEquipmentTrigger::Hit:          return TEXT("击中敌人时");
+		case EEquipmentTrigger::WeaponAttack: return TEXT("用武器攻击时");
+		case EEquipmentTrigger::TakeHit:      return TEXT("被击中时");
+		case EEquipmentTrigger::Jump:         return TEXT("跳跃时");
+		case EEquipmentTrigger::ShieldAttack: return TEXT("用盾牌攻击时");
+		}
+		return TEXT("");
+	}
+
 	static TArray<FIntPoint> ParseExtraAttributes(const FString& Raw)
 	{
 		TArray<FIntPoint> Out;
@@ -683,9 +697,13 @@ bool UItemDatabaseSubsystem::BuildItemTooltip(const FItemInstance& Item, FItemTo
 			{
 				const FEquipmentPassive* Entry = Config->FindEquipmentPassive(ID);
 				if (!Entry) continue;
-				const FString EventName = StaticEnum<EEquipmentTrigger>()->GetDisplayNameTextByValue(static_cast<int64>(Entry->Trigger)).ToString();
-				Out.AffixLines.Add(FString::Printf(TEXT("【%s】%s · %s时 %g%% · 冷却 %g 秒"),
-					Entry->bSuperior ? TEXT("精良") : TEXT("普通"), *Entry->DisplayName, *EventName, Entry->Chance, Entry->Cooldown));
+				FString Line = FString::Printf(TEXT("%s有 %g%% 的几率施放%s"),
+					ItemDatabaseInternal::GetTriggerText(Entry->Trigger), Entry->Chance, *Entry->DisplayName);
+				if (Entry->Cooldown > 0.f)
+				{
+					Line += FString::Printf(TEXT("（CD %gs）"), Entry->Cooldown);
+				}
+				Out.AffixLines.Add(MoveTemp(Line));
 			}
 		}
 	}

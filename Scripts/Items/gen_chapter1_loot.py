@@ -123,6 +123,7 @@ def build_profiles():
     mob = lambda s: {"Tier": "Normal", "GoldChance": 0.65, "GoldScaleMin": 0.8, "GoldScaleMax": 1.25,
                      "RollGroups": [{"PoolId": "Pool_Ch1_S%d_Mob" % s, "RollCountMin": 1, "RollCountMax": 1, "bAllowDuplicate": True}]}
     p = {"Mob_Valley%d" % s: mob(s) for s in STAGES}
+    p["Mob_Valley1"]["RandomMonsterGuarantee"] = {"Count": 2, "PoolId": "Pool_Ch1_S1_Equip", "ForcedQuality": 1}
     p["Boss_ValleyD"] = {"Tier": "Boss", "GoldChance": 1.0, "GoldScaleMin": 1.0, "GoldScaleMax": 1.4,
                          "RollGroups": [{"PoolId": "Pool_Ch1_S1_Equip", "RollCountMin": 2, "RollCountMax": 3, "bAllowDuplicate": False}]}
     p["Boss_ValleyE"] = {"Tier": "Boss", "GoldChance": 1.0, "GoldScaleMin": 1.1, "GoldScaleMax": 1.5,

@@ -26,6 +26,9 @@ class BASIC_TPS_API ULootDropComponent : public UActorComponent
 public:
 	ULootDropComponent();
 
+	/** 关卡开始时，按实际在场的怪物分配掉落方案中的随机保底。 */
+	static void AssignLevelGuarantees(UWorld& World);
+
 	/** 是否开启掉落 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Loot")
 	bool bEnableDrop = true;
@@ -99,5 +102,6 @@ private:
 	void BuildLootContext(float MagicFind, bool bIsFirstKill, FLootContext& OutContext, int32& OutDropId, float GoldFindPercent = 0.0f) const;
 
 	bool bHasDropped = false;
+	FName GuaranteedProfileId;
 	FDelegateHandle DeathDelegateHandle;
 };

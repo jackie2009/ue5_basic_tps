@@ -163,6 +163,14 @@ struct BASIC_TPS_API FLootRollGroupConfig
 	bool bAllowDuplicate = true;
 };
 
+/** 开局在同一掉落方案的怪物中随机抽取 Count 只，每只保证掉一件指定品质的装备。 */
+struct FRandomMonsterGuarantee
+{
+	int32 Count = 0;
+	FName PoolId;
+	int32 ForcedQuality = -1;
+};
+
 /** 单个怪物的完整掉落方案（MonsterLootProfiles.json） */
 USTRUCT(BlueprintType)
 struct BASIC_TPS_API FMonsterLootProfileConfig
@@ -194,6 +202,8 @@ struct BASIC_TPS_API FMonsterLootProfileConfig
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Loot")
 	TArray<FLootRollGroupConfig> RollGroups;
+
+	FRandomMonsterGuarantee RandomMonsterGuarantee;
 };
 
 /** 掉落结算输入上下文（由怪物/宝箱在触发掉落时组装） */
@@ -223,6 +233,9 @@ struct BASIC_TPS_API FLootContext
 	/** 额外必掉项（例如关卡里某只特定摆放怪物追加的钥匙/任务品） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Loot")
 	TArray<FGuaranteedDropConfig> ExtraGuaranteedDrops;
+
+	/** 仅关卡开局被抽中的怪物置位。模拟掉落和 GM 命令不参与分配。 */
+	bool bRandomMonsterGuarantee = false;
 };
 
 /** 单件掉落结算产物（要么是金币，要么是已 Roll 好品质与随机词缀的 FItemInstance） */

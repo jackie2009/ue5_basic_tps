@@ -498,6 +498,8 @@ def build_monster_bp(name, cfg):
     cap.set_editor_property("capsule_radius", 36.0)
     cap.set_editor_property("capsule_half_height", 96.0)
     cdo.set_editor_property("monster_base_id", cfg["id"])
+    # 继承的 Default_Normal 会遮住怪物表 dropID，留空以使用本关的小怪掉落方案。
+    cdo.get_component_by_class(unreal.LootDropComponent).set_editor_property("loot_profile_id", unreal.Name("None"))
     light = unreal.get_default_object(EAL.load_blueprint_class("/Game/Enemies/SkeletonLight/BP_SkeletonLight"))
     cdo.set_editor_property("hit_sound", light.get_editor_property("hit_sound"))
     cdo.set_editor_property("death_sound", light.get_editor_property("death_sound"))
