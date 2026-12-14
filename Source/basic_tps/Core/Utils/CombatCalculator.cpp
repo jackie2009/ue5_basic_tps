@@ -345,13 +345,14 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
     // 执行：实际扣除 HP；扣血后 FinalDamage 被截到目标剩余血量，等于真实伤害
     const bool bVictimAliveBeforeHit = IsValid(Result.Victim) && Result.Victim->IsAlive();
     CommitActualDamage(Result);
+    const bool bKilledByHit = bVictimAliveBeforeHit && Result.FinalDamage > 0 && !Result.Victim->IsAlive();
 
     //阶段 VI：后置反馈与副作用：怒气、命中/击杀回血、元素状态、闪电连锁、中毒 (Post-Process & Feedback)
     PostDamageProcess(Result, bVictimAliveBeforeHit);
     // 设置   具体逻辑蓝图 后置反馈与副作用
     if (Result.Attacker&&EffectContext.SkillLogic!=nullptr)
     {
-        EffectContext.SkillLogic->PostDamageProcess_Ref(Result);
+        EffectContext.SkillLogic->PostDamageProcess_Ref(Result, bKilledByHit);
     }
     if (IsValid(Result.Attacker) && IsValid(Result.Attacker->BuffComp))
     {

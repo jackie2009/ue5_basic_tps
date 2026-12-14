@@ -9,7 +9,7 @@
 
 
 class UAnimMontage;
-class UBuffLogicBase;
+class USkillModifier;
 struct FEffectContext;
 
 UCLASS(Blueprintable, Abstract, EditInlineNew, DefaultToInstanced)
@@ -71,67 +71,12 @@ public:
 
 	void ApplyMastery(int32 InMasteryLevel, float InDamageMultiplier);
 
-	/** 把一组 变量名 → 增量 加到这次的技能实例上（战纹加成用；布尔变量填非 0 = 打开） */
-	void ApplyVariableBonus(const TMap<FName, float>& Values, const TCHAR* Source);
+	/** 直接调整本次技能，或创建独立效果并把参数写入该效果。 */
+	void ApplyVariableBonus(const TMap<FName, float>& Values, TSubclassOf<USkillModifier> ModifierClass);
 
-	// 战纹效果：默认全关，一般只靠战纹的变量加成打开；由 C++ 伤害流程统一处理，只对直接命中生效（附加伤害不触发）
-
-	/** 背击命中时伤害再乘 (1 + X%)（在背击 ×1.6 之后） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "背击额外伤害%"))
-	int32 BackstabBonusPercent = 0;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "背击必定暴击"))
-	bool bBackstabCrit = false;
-
-	/** 背击命中时打断怪物当前出招（没有受击动作的怪物也会被打断） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "背击打断出招"))
-	bool bBackstabInterrupt = false;
-
-	/** “技能范围命中”通知（跳斩落地等）的半径加成 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "范围命中半径加成%"))
+	/** 通用范围命中通知读取的半径加成。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Damage", meta = (DisplayName = "范围命中半径加成%"))
 	int32 AreaRadiusPercent = 0;
-
-	/** 命中后减速（Project Settings > Skill System 的减速 Buff），0 = 不减速 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "命中减速秒数"))
-	float HitSlowSeconds = 0.0f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "命中减速%"))
-	int32 HitSlowPercent = 30;
-
-	/** 这次施放第一次命中时，向前方放出冲击波：对前方其他敌人造成这一下伤害的 X%（附加伤害，不打断） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "冲击波伤害%"))
-	int32 ShockwavePercent = 0;
-
-	/** 这次施放第一个命中的目标眩晕 X 秒；同一目标 6 秒内不重复晕；Boss 改为打断出招 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "首个目标眩晕秒数"))
-	float StunSeconds = 0.0f;
-
-	/** 眩晕这次施放命中的所有目标（不只第一个；同一目标 6 秒内不重复晕，Boss 改为打断出招） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "眩晕所有命中目标"))
-	bool bStunAllHits = false;
-
-	/** 命中后英雄自己移速 +X%（持续“命中加速秒数”，战纹「追猎」） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "命中加速%"))
-	int32 HitSelfSpeedPercent = 0;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "命中加速秒数"))
-	float HitSelfSpeedSeconds = 2.0f;
-
-	/** 命中正在出招或刚出完招的怪物时，伤害再乘 (1 + X%)，不要求背击（战纹「乘隙」「破招重击」） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "出招破绽伤害%"))
-	int32 OpeningBonusPercent = 0;
-
-	/** 命中正在出招的怪物时打断它的出招（战纹「破招重击」） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "打断出招中的敌人"))
-	bool bInterruptOpening = false;
-
-	/** 这次施放第一个命中的目标伤害再乘 (1 + X%)（战纹「破军」） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "首个目标额外伤害%"))
-	int32 FirstHitBonusPercent = 0;
-
-	/** 这个技能击杀敌人时返还多少怒气（战纹「怒涌」） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RuneEffect", meta = (DisplayName = "击杀返还怒气"))
-	float KillRageRefund = 0.0f;
 
 	UFUNCTION(BlueprintImplementableEvent ,meta=(ToolTip="技能被创建出来时 这时还没碰撞到目标"))
 	void ExecuteOnStart();
@@ -144,7 +89,7 @@ public:
 	
 	void PreDamageProcess_Ref( FCombatResult& InOutResult);
 	void AdjustFinalDamage_Ref( FCombatResult& InOutResult);
-	void PostDamageProcess_Ref( FCombatResult& InOutResult);
+	void PostDamageProcess_Ref(FCombatResult& InOutResult, bool bKilled);
 	//以下函数 不能在 start里调用 这时候还没 CombatResult
 	/** 这次对当前目标的技能固定伤害（覆盖类默认值“技能固定伤害”），在 ExecuteOnDealSigleTarget 里调用 */
 	UFUNCTION(BlueprintCallable, meta = (DisplayName = "设置技能固定伤害"))
@@ -213,14 +158,6 @@ public:
 	float LeapLaunchAngle = 0.0f;
 
 private:
-	/** 给本技能实例的数值变量加 Add（int / float / double；bool 在 Add ≠ 0 时打开） */
-	void AddToVariable(FName VarName, double Add, const TCHAR* Source);
-	void ApplyRunePostHit(FCombatResult& Result);
-
-	/** 这次施放是否已经命中过（冲击波、眩晕只对第一次命中） */
-	bool bRuneFirstHitDone = false;
-	
-
-	
- 
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "Skill", meta = (AllowPrivateAccess = "true"))
+	TArray<TObjectPtr<USkillModifier>> Modifiers;
 };

@@ -135,7 +135,7 @@ public:
 	int64 GetRunExp() const { return RunExp; }
 
 	/** 这个技能（在 SlotIndex 槽）施放时要加上的所有战纹加成 */
-	void CollectRuneBonuses(int32 SkillID, int32 SlotIndex, TArray<const TMap<FName, float>*>& OutBonuses) const;
+	void CollectRuneBonuses(int32 SkillID, int32 SlotIndex, TArray<const FWarRuneEntry*>& OutBonuses) const;
 
 	/** 作用到这个技能的本局战纹，例如 "震地余波（强化）、追猎"；没有返回空 */
 	FString DescribeSkillRunes(int32 SkillID) const;

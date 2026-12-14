@@ -114,11 +114,11 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Mas
                     }
                     int32 OwningSlot = INDEX_NONE;
                     SkillConfig->FindSkillEntry(SkillID, &OwningSlot);
-                    TArray<const TMap<FName, float>*> RuneBonuses;
+                    TArray<const FWarRuneEntry*> RuneBonuses;
                     SkillSub->CollectRuneBonuses(SkillID, OwningSlot, RuneBonuses);
-                    for (const TMap<FName, float>* Bonus : RuneBonuses)
+                    for (const FWarRuneEntry* Rune : RuneBonuses)
                     {
-                        SkillLogicData->ApplyVariableBonus(*Bonus, TEXT("战纹加成"));
+                        SkillLogicData->ApplyVariableBonus(Rune->GetBonus(SkillSub->GetRuneLevel(Rune->RuneID)), Rune->ModifierClass);
                     }
                 }
             }

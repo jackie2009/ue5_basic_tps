@@ -666,7 +666,7 @@ bool USkillProgressionSubsystem::IsRuneRelevantToEquipped(const FWarRuneEntry& R
 	return false;
 }
 
-void USkillProgressionSubsystem::CollectRuneBonuses(int32 SkillID, int32 SlotIndex, TArray<const TMap<FName, float>*>& OutBonuses) const
+void USkillProgressionSubsystem::CollectRuneBonuses(int32 SkillID, int32 SlotIndex, TArray<const FWarRuneEntry*>& OutBonuses) const
 {
 	const USkillSystemConfigDataAsset* Config = GetConfig();
 	if (!Config)
@@ -678,7 +678,7 @@ void USkillProgressionSubsystem::CollectRuneBonuses(int32 SkillID, int32 SlotInd
 		const int32 Level = GetRuneLevel(Rune.RuneID);
 		if (Level > 0 && DoesRuneApplyTo(Rune, SkillID, SlotIndex))
 		{
-			OutBonuses.Add(&Rune.GetBonus(Level));
+			OutBonuses.Add(&Rune);
 		}
 	}
 }

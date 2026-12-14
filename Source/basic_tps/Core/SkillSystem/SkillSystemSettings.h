@@ -6,7 +6,6 @@
 #include "Engine/World.h"
 #include "SkillSystemSettings.generated.h"
 
-class UBuffLogicBase;
 class USkillSystemConfigDataAsset;
 class USkillScreenWidget;
 
@@ -51,14 +50,4 @@ public:
 	/** 等球最多等多久，到时间不管还有没有球都弹 */
 	UPROPERTY(Config, EditAnywhere, Category = "Progression", meta = (DisplayName = "三选一：等球最长（秒）", ClampMin = "0.0", ClampMax = "10.0"))
 	float PickOrbMaxWaitSeconds = 3.0f;
-
-	/** 战纹“首个目标眩晕”用的 Buff（持续时间 = 眩晕秒数） */
-	UPROPERTY(Config, EditAnywhere, Category = "WarRune", meta = (DisplayName = "战纹眩晕 Buff"))
-	TSoftClassPtr<UBuffLogicBase> StunBuffClass =
-		TSoftClassPtr<UBuffLogicBase>(FSoftObjectPath(TEXT("/Game/TableDataExtra/Buffs/BP_BFLG_Stun.BP_BFLG_Stun_C")));
-
-	/** 战纹“命中减速”用的 Buff（Value = 减速%） */
-	UPROPERTY(Config, EditAnywhere, Category = "WarRune", meta = (DisplayName = "战纹减速 Buff"))
-	TSoftClassPtr<UBuffLogicBase> SlowBuffClass =
-		TSoftClassPtr<UBuffLogicBase>(FSoftObjectPath(TEXT("/Game/TableDataExtra/Buffs/BP_BFLG_MoveSlow.BP_BFLG_MoveSlow_C")));
 };

@@ -4,6 +4,7 @@
 #include "SkillSystemTypes.generated.h"
 
 class UTexture2D;
+class USkillModifier;
 
 /** 单个技能的配置条目（用技能点永久学会，技能本身没有等级；强度来自所在槽位的精通等级） */
 USTRUCT(BlueprintType)
@@ -42,7 +43,7 @@ struct BASIC_TPS_API FSkillUnlockEntry
 
 /**
  * 一条战纹（局内三选一拿到，回营地清空；规则见 游戏设计/11_技能与战纹.md 第 3、4 节）。
- * 效果 = 施放时给技能逻辑实例加一组变量（和精通加成同一套反射写法），第 1 级 / 强化后各填总量。
+ * 施放时按等级选择参数，传给独立效果或技能本身。
  */
 USTRUCT(BlueprintType)
 struct BASIC_TPS_API FWarRuneEntry
@@ -72,7 +73,11 @@ struct BASIC_TPS_API FWarRuneEntry
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "通用：槽位（-1 全部）"))
 	int32 SlotIndex = -1;
 
-	/** 第 1 级：施放时给技能变量加多少（变量名 → 值；布尔变量填非 0 = 打开） */
+	/** 留空时调整技能蓝图自身的参数。指定时参数只写入本次独立创建的效果蓝图。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "施放效果蓝图（可选）"))
+	TSubclassOf<USkillModifier> ModifierClass;
+
+	/** 第 1 级：施放时给变量加多少（变量名 → 值；布尔变量填非 0 = 打开） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "第 1 级加成"))
 	TMap<FName, float> BonusLv1;
 

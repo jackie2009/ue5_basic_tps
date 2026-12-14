@@ -1307,10 +1307,10 @@ bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 	Sub->DebugAddRunePicks(1);
 	TestFalse(TEXT("Maxed pool gives no pick"), Sub->HasPendingPick());
 	{
-		TArray<const TMap<FName, float>*> Bonuses;
+		TArray<const FWarRuneEntry*> Bonuses;
 		Sub->CollectRuneBonuses(100010, 1, Bonuses);
 		TestEqual(TEXT("Rune applies to its skill"), Bonuses.Num(), 1);
-		TestTrue(TEXT("Upgraded bonus used"), Bonuses.Num() == 1 && Bonuses[0]->FindRef(TEXT("AreaRadiusPercent")) == 65.0f);
+		TestTrue(TEXT("Upgraded bonus used"), Bonuses.Num() == 1 && Bonuses[0]->GetBonus(Sub->GetRuneLevel(Bonuses[0]->RuneID)).FindRef(TEXT("AreaRadiusPercent")) == 65.0f);
 		Bonuses.Reset();
 		Sub->CollectRuneBonuses(100001, 1, Bonuses);
 		TestEqual(TEXT("Exclusive rune does not apply to other skill"), Bonuses.Num(), 0);

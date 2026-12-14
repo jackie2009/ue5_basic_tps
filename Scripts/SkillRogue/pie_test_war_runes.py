@@ -34,7 +34,14 @@ def run():
         for p in props:
             try: vals[p] = lg.get_editor_property(p)
             except Exception: vals[p] = "?"
-        w("   ", tag, lg.get_class().get_name() if lg else None, vals)
+        modifiers = []
+        if lg:
+            for effect in lg.get_editor_property("modifiers"):
+                cls = effect.get_class()
+                bp, found = unreal.BlueprintEditorLibrary.get_blueprint_for_class(cls)
+                keys = unreal.BlueprintEditorLibrary.list_member_variable_names(bp, False) if found else []
+                modifiers.append((cls.get_name(), {key: effect.get_editor_property(key) for key in keys}))
+        w("   ", tag, lg.get_class().get_name() if lg else None, vals, "效果", modifiers)
 
     sub.reset_progression()
     sub.debug_set_learned(LEAP, True)
@@ -57,12 +64,12 @@ def run():
         data(hero).set_current_mp(data(hero).get_max_mp())
         ok = hero.use_skill_slot(slot, 1, None)
         logic(tag + " ok=%s" % ok, props)
-    cast(0, "重击 无战纹", ["ShockwavePercent", "bBackstabCrit"]); yield 3.2
-    sub.debug_set_rune("HeavyShockwave", 1); cast(0, "重击 震地余波1", ["ShockwavePercent", "bBackstabCrit"]); yield 3.2
+    cast(0, "重击 无战纹", ["AftershockPercent"]); yield 3.2
+    sub.debug_set_rune("HeavyShockwave", 1); cast(0, "重击 震地余波1", ["AftershockPercent"]); yield 3.2
     sub.debug_set_rune("HeavyShockwave", 2); sub.debug_set_rune("HeavyOpening", 2)
-    cast(0, "重击 震地2+破招2", ["ShockwavePercent", "bInterruptOpening", "OpeningBonusPercent", "bBackstabCrit"]); yield 3.2
+    cast(0, "重击 震地2+破招2", ["AftershockPercent"]); yield 3.2
     sub.debug_set_rune("LeapCrush", 1)
-    cast(1, "跳斩 破军1（重击战纹不应生效）", ["ShockwavePercent", "AreaRadiusPercent", "FirstHitBonusPercent"]); yield 2.0
+    cast(1, "跳斩 破军1（重击战纹不应生效）", ["AreaRadiusPercent", "QuakeSlowDuration", "QuakeSlowPercent"]); yield 2.0
 
     # 3. 通用战纹：追猎（Q 槽命中后加速）、乘隙、怒涌 变量
     sub.debug_set_rune("Chase", 2); sub.debug_set_rune("Opening", 1); sub.debug_set_rune("RageSurge", 1)
@@ -77,13 +84,13 @@ def run():
         hero.get_controller().set_control_rotation(unreal.Rotator(0, -15, 0))
         yield 0.5
         w("Q 跳斩前 移速倍率", round(buff(hero).get_effective_move_speed_scale(), 2))
-        cast(1, "跳斩 追猎2", ["HitSelfSpeedPercent", "HitSelfSpeedSeconds", "OpeningBonusPercent"])
+        cast(1, "跳斩 追猎2", [])
         sp = []
         for _ in range(10):
             yield 0.4
             sp.append(round(buff(hero).get_effective_move_speed_scale(), 2))
         w("   移速倍率（每 0.4 秒，命中后约 1.35 持续 2 秒）", sp, "木桩掉血", data(d).get_max_hp() - data(d).get_current_hp())
-    cast(0, "重击（怒涌/乘隙）", ["KillRageRefund", "OpeningBonusPercent", "HitSelfSpeedPercent"]); yield 3.2
+    cast(0, "重击（怒涌/乘隙）", []); yield 3.2
     w("技能页战纹说明 跳斩:", sub.describe_skill_runes(LEAP) if hasattr(sub, "describe_skill_runes") else "(C++ only)")
 
     # 4. 回营地清空战纹（模拟）：reset_progression 会清；这里只看等级
