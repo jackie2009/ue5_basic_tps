@@ -17,6 +17,8 @@
 #include "basic_tps/Core/Loot/LootWorldSubsystem.h"
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 #include "basic_tps/Core/Effect/BuffLogicBase.h"
+#include "Equipment/EquipmentComponent.h"
+#include "Equipment/EquipmentPassive.h"
 #include "basic_tps/Core/Effect/SkillLogicBase.h"
 #include "basic_tps/Core/NotifyState/CombatGameplayTags.h"
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
@@ -280,6 +282,7 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
                 Result.bIsMiss = true;
                 Result.Calc.DamageBeforeCommit = 1;
                 UDamagePopUpSubsystem::SpawnFromCombatResult(HeroVictim, Result);
+                UEquipmentComponent::TriggerPassives(HeroVictim, EEquipmentTrigger::TakeHit, Attacker);
                 return Result;
             }
             Result.Calc.BlockReduction = 1.0f;
@@ -363,6 +366,12 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
         Result.Victim->BuffComp->PostDamageProcess(Result);
     }
 
+    // 只分发直接命中。附加伤害由 ApplyExtraDamage 结算，不会递归触发。
+    if (bVictimAliveBeforeHit && Attacker != Defencer && !Result.bIsMiss && !Result.Calc.bIsExtraDamage && Result.FinalDamage > 0)
+    {
+        UEquipmentComponent::TriggerPassives(Cast<AHeroCharacter>(Attacker), EEquipmentTrigger::Hit, Defencer);
+        UEquipmentComponent::TriggerPassives(Cast<AHeroCharacter>(Defencer), EEquipmentTrigger::TakeHit, Attacker);
+    }
     return Result;
 }
 

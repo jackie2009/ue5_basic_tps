@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "SkillSystemTypes.h"
+#include "Equipment/EquipmentPassive.h"
 #include "SkillSystemConfigDataAsset.generated.h"
 
 /**
@@ -16,6 +17,12 @@ class BASIC_TPS_API USkillSystemConfigDataAsset : public UDataAsset
 
 public:
 	USkillSystemConfigDataAsset();
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Equipment", meta = (TitleProperty = "DisplayName"))
+	TArray<FEquipmentPassive> EquipmentPassives;
+
+	const FEquipmentPassive* FindEquipmentPassive(FName ID) const;
+	void RollEquipmentPassives(EEquipSlot ItemSlot, FItemInstance& Item, FRandomStream& Rng) const;
 
 	/** 技能槽位数组（下标 0, 1, 2, 3... 即槽位编号，按键标签纯为 UI 展示文案） */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SkillSlots")

@@ -1,6 +1,8 @@
 #include "Data/ItemDatabaseSubsystem.h"
 
 #include "Dom/JsonObject.h"
+#include "basic_tps/Core/SkillSystem/SkillSystemConfigDataAsset.h"
+#include "basic_tps/Core/SkillSystem/SkillSystemSettings.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
@@ -382,6 +384,13 @@ FItemInstance UItemDatabaseSubsystem::CreateRolledInstance(int32 BaseID, int32 T
 	if (Row->IsEquipment())
 	{
 		RollAffixesForInstance(*Row, Item, Rng);
+		if (Item.Quality > 0)
+		{
+			if (const auto* Config = GetDefault<USkillSystemSettings>()->SkillConfigAsset.LoadSynchronous())
+			{
+				Config->RollEquipmentPassives(static_cast<EEquipSlot>(Row->EquipType), Item, Rng);
+			}
+		}
 	}
 
 	// 合并固定额外属性（暗金/特殊装备自带）
@@ -666,6 +675,20 @@ bool UItemDatabaseSubsystem::BuildItemTooltip(const FItemInstance& Item, FItemTo
 		}
 	}
 
+	if (!Item.PassiveIDs.IsEmpty())
+	{
+		if (const auto* Config = GetDefault<USkillSystemSettings>()->SkillConfigAsset.LoadSynchronous())
+		{
+			for (const FName ID : Item.PassiveIDs)
+			{
+				const FEquipmentPassive* Entry = Config->FindEquipmentPassive(ID);
+				if (!Entry) continue;
+				const FString EventName = StaticEnum<EEquipmentTrigger>()->GetDisplayNameTextByValue(static_cast<int64>(Entry->Trigger)).ToString();
+				Out.AffixLines.Add(FString::Printf(TEXT("【%s】%s · %s时 %g%% · 冷却 %g 秒"),
+					Entry->bSuperior ? TEXT("精良") : TEXT("普通"), *Entry->DisplayName, *EventName, Entry->Chance, Entry->Cooldown));
+			}
+		}
+	}
 	Out.Desc = Row->Desc;
 	return true;
 }

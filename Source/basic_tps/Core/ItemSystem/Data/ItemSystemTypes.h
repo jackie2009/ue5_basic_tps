@@ -244,6 +244,10 @@ struct BASIC_TPS_API FItemInstance
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
 	TMap<int32, int32> DynamicAttributes;
 
+	/** 生成时抽取，独立于属性词缀，随物品实例移动。 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
+	TArray<FName> PassiveIDs;
+
 	bool IsValid() const { return BaseID > 0 && InstanceId.IsValid(); }
 	bool HasAffixes() const { return DynamicAttributes.Num() > 0; }
 	int32 GetDynamicAttr(int32 EquipType, int32 AttrID) const

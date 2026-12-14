@@ -210,6 +210,7 @@ void UShopSubsystem::EnsureStaticStock(EShopType Type)
 			Offer.Item = DB->CreateInstance(Row->ID);
 			Offer.Item.Quality = 0; // 看起来都是白色；买下才定品质
 			Offer.Item.DynamicAttributes.Reset();
+			Offer.Item.PassiveIDs.Reset();
 			Offer.Price = GetGamblePrice(Row->ID);
 			if (Offer.Item.IsValid())
 			{

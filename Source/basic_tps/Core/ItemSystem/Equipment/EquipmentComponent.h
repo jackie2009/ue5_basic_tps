@@ -5,9 +5,13 @@
 #include "Data/ItemSystemTypes.h"
 #include "EquipmentComponent.generated.h"
 
+class AHeroCharacter;
+class ACombatCharacter;
+enum class EEquipmentTrigger : uint8;
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnEquipmentChanged);
 
-/** 装备栏（对应 Unity ABLT_Equipment.items + PropLogic 的穿戴规则）。不含战斗逻辑。 */
+/** 装备栏（对应 Unity ABLT_Equipment.items + PropLogic 的穿戴规则）。装备被动只分发事件，具体效果由独立技能蓝图执行。 */
 UCLASS(ClassGroup = (ItemSystem), meta = (BlueprintSpawnableComponent))
 class BASIC_TPS_API UEquipmentComponent : public UActorComponent
 {
@@ -42,7 +46,12 @@ public:
 
 	const TArray<FItemInstance>& GetAllSlots() const { return Slots; }
 
+	/** 向当前已穿戴的装备发送事件。同名被动共享冷却，换装不会清空。 */
+	static void TriggerPassives(AHeroCharacter* Hero, EEquipmentTrigger Event, ACombatCharacter* Other = nullptr);
+
 private:
+	TMap<FName, double> PassiveReadyTimes;
+
 	UPROPERTY()
 	TArray<FItemInstance> Slots;
 };

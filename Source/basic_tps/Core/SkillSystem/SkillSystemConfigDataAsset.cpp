@@ -1,4 +1,33 @@
 #include "SkillSystemConfigDataAsset.h"
+#include "basic_tps/Core/Effect/SkillLogicBase.h"
+
+const FEquipmentPassive* USkillSystemConfigDataAsset::FindEquipmentPassive(FName ID) const
+{
+	return EquipmentPassives.FindByPredicate([ID](const FEquipmentPassive& Entry) { return Entry.ID == ID; });
+}
+
+void USkillSystemConfigDataAsset::RollEquipmentPassives(EEquipSlot ItemSlot, FItemInstance& Item, FRandomStream& Rng) const
+{
+	Item.PassiveIDs.Reset();
+	if (Item.Quality < static_cast<int32>(EItemQuality::Magic)) return;
+
+	TArray<FName, TInlineAllocator<8>> Common, Superior;
+	for (const FEquipmentPassive& Entry : EquipmentPassives)
+	{
+		if (Entry.ID.IsNone() || !Entry.SkillClass || !Entry.Slots.Contains(ItemSlot)) continue;
+		(Entry.bSuperior ? Superior : Common).AddUnique(Entry.ID);
+	}
+	const auto Pick = [&Item, &Rng](auto& Pool)
+	{
+		if (Pool.IsEmpty()) return;
+		const int32 Index = Rng.RandRange(0, Pool.Num() - 1);
+		Item.PassiveIDs.AddUnique(Pool[Index]);
+		Pool.RemoveAtSwap(Index);
+	};
+	if (Item.Quality >= static_cast<int32>(EItemQuality::Rare)) Pick(Superior);
+	Pick(Common);
+	if (Item.Quality >= static_cast<int32>(EItemQuality::Unique)) Pick(Common);
+}
 
 USkillSystemConfigDataAsset::USkillSystemConfigDataAsset()
 {

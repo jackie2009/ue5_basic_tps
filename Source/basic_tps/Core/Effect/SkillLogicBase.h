@@ -10,6 +10,14 @@
 
 class UAnimMontage;
 class USkillModifier;
+
+UENUM(BlueprintType)
+enum class ESkillAttackSource : uint8
+{
+	None UMETA(DisplayName = "非武器出招"),
+	Weapon UMETA(DisplayName = "主手武器"),
+	Shield UMETA(DisplayName = "盾牌")
+};
 struct FEffectContext;
 
 UCLASS(Blueprintable, Abstract, EditInlineNew, DefaultToInstanced)
@@ -45,6 +53,10 @@ public:
 	/** 施放该技能是否必须持有盾牌（英雄副手槽 SubHand 装备盾牌） */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cast", meta = (DisplayName = "需要持有盾牌"))
 	bool bRequireShield = false;
+
+	/** 出招成功时使用。命中事件由伤害流程另行处理。 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cast", meta = (DisplayName = "攻击来源"))
+	ESkillAttackSource AttackSource = ESkillAttackSource::None;
 
 	/** 检查目标角色当前是否持有盾牌（英雄检查副手槽 SubHand；非英雄角色默认返回 true） */
 	UFUNCTION(BlueprintPure, Category = "Cast")

@@ -19,6 +19,7 @@
 #include "basic_tps/Core/Character/SkillComponent.h"
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 #include "Equipment/EquipmentComponent.h"
+#include "Equipment/EquipmentPassive.h"
 #include "basic_tps/Core/World/StageFlow.h"
 #include "GameFramework/Controller.h"
 #include "EnhancedInputComponent.h"
@@ -361,6 +362,7 @@ bool AHeroCharacter::CanJumpInternal_Implementation() const
 void AHeroCharacter::OnJumped_Implementation()
 {
 	Super::OnJumped_Implementation();
+	UEquipmentComponent::TriggerPassives(this, EEquipmentTrigger::Jump);
 	// 实际离地后才淡出已解锁的出招动作，保留举盾等无技能锁的蒙太奇。
 	if (UAnimMontage* Montage = GetCurrentMontage())
 	{

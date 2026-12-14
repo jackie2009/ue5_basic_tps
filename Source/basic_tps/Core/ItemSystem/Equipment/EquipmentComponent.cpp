@@ -1,6 +1,12 @@
 #include "Equipment/EquipmentComponent.h"
 
 #include "Data/ItemDatabaseSubsystem.h"
+#include "GameFramework/Controller.h"
+#include "basic_tps/Core/Character/HeroCharacter.h"
+#include "basic_tps/Core/Character/SkillComponent.h"
+#include "basic_tps/Core/Effect/SkillLogicBase.h"
+#include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
+#include "basic_tps/Core/SkillSystem/SkillSystemConfigDataAsset.h"
 
 UEquipmentComponent::UEquipmentComponent()
 {
@@ -64,4 +70,42 @@ FItemInstance UEquipmentComponent::GetItem(EEquipSlot Slot) const
 {
 	const int32 Index = static_cast<int32>(Slot);
 	return Slots.IsValidIndex(Index) ? Slots[Index] : FItemInstance();
+}
+
+void UEquipmentComponent::TriggerPassives(AHeroCharacter* Hero, EEquipmentTrigger Event, ACombatCharacter* Other)
+{
+	if (!IsValid(Hero) || !Hero->IsAlive() || !Hero->GetController() || !Hero->GetWorld()) return;
+	UEquipmentComponent* Gear = Hero->GetController()->FindComponentByClass<UEquipmentComponent>();
+	if (!Gear) return;
+	if (Event == EEquipmentTrigger::WeaponAttack && !Gear->Slots[static_cast<int32>(EEquipSlot::MainHand)].IsValid()) return;
+	if (Event == EEquipmentTrigger::ShieldAttack && !Gear->Slots[static_cast<int32>(EEquipSlot::SubHand)].IsValid()) return;
+
+	const USkillProgressionSubsystem* Sub = USkillProgressionSubsystem::GetForActor(Hero);
+	const USkillSystemConfigDataAsset* Config = Sub ? Sub->GetConfig() : nullptr;
+	if (!Config) return;
+	const double Now = Hero->GetWorld()->GetTimeSeconds();
+	TArray<TSubclassOf<USkillLogicBase>, TInlineAllocator<4>> Pending;
+	for (const FItemInstance& Item : Gear->Slots)
+	{
+		for (const FName ID : Item.PassiveIDs)
+		{
+			const FEquipmentPassive* Entry = Config->FindEquipmentPassive(ID);
+			if (!Entry || Entry->Trigger != Event || !Entry->SkillClass || Entry->SkillClass->HasAnyClassFlags(CLASS_Abstract)) continue;
+			if (Gear->PassiveReadyTimes.FindRef(ID) > Now || FMath::FRand() * 100.f >= Entry->Chance) continue;
+			Gear->PassiveReadyTimes.Add(ID, Now + Entry->Cooldown);
+			Pending.Add(Entry->SkillClass);
+		}
+	}
+
+	// 在遍历装备之后执行蓝图。独立上下文不继承主动技、战纹、消耗或充能，也不替换 ActiveSkillLogic。
+	for (TSubclassOf<USkillLogicBase> SkillClass : Pending)
+	{
+		USkillLogicBase* Logic = NewObject<USkillLogicBase>(Hero, SkillClass);
+		FEffectContext Context{};
+		Context.Instigator = Hero;
+		Context.TargetActor = IsValid(Other) ? Other : nullptr;
+		Context.SkillLogic = Logic;
+		Logic->Init(Hero, Hero->SkillComp, Context);
+		Logic->ExecuteOnStart();
+	}
 }

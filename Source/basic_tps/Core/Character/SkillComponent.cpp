@@ -3,6 +3,8 @@
 
 #include "SkillComponent.h"
 
+#include "Equipment/EquipmentComponent.h"
+#include "Equipment/EquipmentPassive.h"
 #include "CombatCharacter.h"
 #include "CombatComponent.h"
 #include "HeroCharacter.h"
@@ -190,6 +192,17 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Mas
     ActiveSkillLogic = SkillLogicData;
     ActiveSkillLogic->Init(Attacker, this, InitSkillVfxContext);
     ActiveSkillLogic->ExecuteOnStart();
+    if (HeroAttacker)
+    {
+        if (SkillLogicData->AttackSource == ESkillAttackSource::Shield)
+        {
+            UEquipmentComponent::TriggerPassives(HeroAttacker, EEquipmentTrigger::ShieldAttack, InitSkillVfxContext.TargetActor);
+        }
+        else if (SkillLogicData->AttackSource == ESkillAttackSource::Weapon || HeroAttacker->IsNormalAttackSkill(SkillVo))
+        {
+            UEquipmentComponent::TriggerPassives(HeroAttacker, EEquipmentTrigger::WeaponAttack, InitSkillVfxContext.TargetActor);
+        }
+    }
     return true;
 }
 bool USkillComponent::IsSkillReady(int32 SkillID) const
