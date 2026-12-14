@@ -28,7 +28,7 @@ void UTableDataManagerSubsystem::Initialize(FSubsystemCollectionBase& Collection
 {
     Super::Initialize(Collection);
     Instance = this;
-    GEngine->AddOnScreenDebugMessage(-1, 5, FColor::Red, TEXT("UTableDataManagerSubsystem"));
+    UE_LOG(LogTemp, Verbose, TEXT("Initializing UTableDataManagerSubsystem"));
     // 同步加载所有表格
 
     LoadTableToMap<FRoleBaseVo>(RoleBasePath, RoleBaseMap);

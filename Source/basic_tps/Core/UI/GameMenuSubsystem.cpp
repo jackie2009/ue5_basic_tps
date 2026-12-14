@@ -1,5 +1,6 @@
 #include "GameMenuSubsystem.h"
 
+#include "DemoMenuWidget.h"
 #include "GameMenuTabBarWidget.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
@@ -7,16 +8,19 @@
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "UnrealClient.h"
+#include "basic_tps/Core/ItemSystem/UI/Subsystem/ItemSystemUISettings.h"
 #include "basic_tps/Core/ItemSystem/UI/Subsystem/ItemSystemUISubsystem.h"
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
+#include "basic_tps/Core/SkillSystem/SkillSystemSettings.h"
 
 namespace GameMenuStyle
 {
 	constexpr int32 TabBarZOrder = 58;   // 在背包（50）、技能面板（55）之上，三选一（60）之下
 }
 
-/** Slate 输入预处理：Tab / Q / E 在游戏输入之前处理；Tick 里同步顶部页签 */
+/** Slate 输入预处理：Esc / Tab / Q / E 在游戏输入之前处理；Tick 里同步顶部页签 */
 class FGameMenuInputProcessor : public IInputProcessor
 {
 public:
@@ -57,7 +61,8 @@ void UGameMenuSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	if (FSlateApplication::IsInitialized())
 	{
 		InputProcessor = MakeShared<FGameMenuInputProcessor>(this);
-		FSlateApplication::Get().RegisterInputPreProcessor(InputProcessor);
+		// 模态菜单先拦截背包和技能快捷键，其余情况仍交给原来的处理器。
+		FSlateApplication::Get().RegisterInputPreProcessor(InputProcessor, 0);
 	}
 }
 
@@ -68,12 +73,75 @@ void UGameMenuSubsystem::Deinitialize()
 		FSlateApplication::Get().UnregisterInputPreProcessor(InputProcessor);
 	}
 	InputProcessor.Reset();
+	if (DemoMenu)
+	{
+		DemoMenu->RemoveFromParent();
+		DemoMenu = nullptr;
+	}
 	if (TabBar)
 	{
 		TabBar->RemoveFromParent();
 		TabBar = nullptr;
 	}
 	Super::Deinitialize();
+}
+
+void UGameMenuSubsystem::PlayerControllerChanged(APlayerController* NewPlayerController)
+{
+	Super::PlayerControllerChanged(NewPlayerController);
+	if (NewPlayerController && UGameplayStatics::GetCurrentLevelName(NewPlayerController) == TEXT("Lvl_DemoMenu"))
+	{
+		NewPlayerController->GetWorld()->OnWorldBeginPlay.AddUObject(this, &UGameMenuSubsystem::ShowIntro);
+	}
+}
+
+void UGameMenuSubsystem::ShowIntro()
+{
+	ShowDemoMenu(true);
+}
+
+void UGameMenuSubsystem::ShowDemoMenu(bool bIntro)
+{
+	APlayerController* PC = GetPlayerController();
+	if (!PC || DemoMenu || UGameplayStatics::IsGamePaused(PC)) return;
+
+	UClass* MenuClass = LoadClass<UDemoMenuWidget>(nullptr, bIntro
+		? TEXT("/Game/UI/Menu/WBP_DemoIntro.WBP_DemoIntro_C")
+		: TEXT("/Game/UI/Menu/WBP_DemoPause.WBP_DemoPause_C"));
+	if (!MenuClass) return;
+	UDemoMenuWidget* Menu = CreateWidget<UDemoMenuWidget>(PC, MenuClass);
+	if (!Menu || (!bIntro && !UGameplayStatics::SetGamePaused(PC, true))) return;
+
+	DemoMenu = Menu;
+	bShowingIntro = bIntro;
+	bPreviousCursor = PC->bShowMouseCursor;
+	Menu->OnContinue.BindUObject(this, &UGameMenuSubsystem::ContinueGame);
+	Menu->SetIsFocusable(true);
+	Menu->AddToViewport(100);
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(Menu->TakeWidget());
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	PC->FlushPressedKeys();
+	PC->SetInputMode(Mode);
+	PC->SetShowMouseCursor(true);
+}
+
+void UGameMenuSubsystem::ContinueGame()
+{
+	APlayerController* PC = GetPlayerController();
+	if (!PC || !DemoMenu) return;
+	DemoMenu->RemoveFromParent();
+	DemoMenu = nullptr;
+	PC->SetShowMouseCursor(bPreviousCursor);
+	PC->SetInputMode(FInputModeGameOnly());
+	if (bShowingIntro)
+	{
+		UGameplayStatics::OpenLevelBySoftObjectPtr(PC, GetDefault<USkillSystemSettings>()->CampLevel);
+	}
+	else
+	{
+		UGameplayStatics::SetGamePaused(PC, false);
+	}
 }
 
 APlayerController* UGameMenuSubsystem::GetPlayerController() const
@@ -171,6 +239,16 @@ void UGameMenuSubsystem::SwitchPage(int32 Step)
 
 bool UGameMenuSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 {
+	if (DemoMenu)
+	{
+		if (!DemoMenu->HasAnyUserFocus() && !DemoMenu->HasFocusedDescendants() && !IsGameViewportFocused()) return false;
+		if (Key == EKeys::Escape)
+		{
+			if (!bShowingIntro && !bIsRepeat) ContinueGame();
+			return true;
+		}
+		return Key == GetDefault<UItemSystemUISettings>()->ToggleKey || Key == GetDefault<USkillSystemSettings>()->ToggleKey;
+	}
 	if (bIsRepeat)
 	{
 		return false;
@@ -189,6 +267,11 @@ bool UGameMenuSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 			return true;
 		}
 		return false;
+	}
+	if (Key == EKeys::Escape && !IsMenuOpen() && IsGameViewportFocused())
+	{
+		ShowDemoMenu(false);
+		return DemoMenu != nullptr;
 	}
 	if (Key == MenuKey())
 	{

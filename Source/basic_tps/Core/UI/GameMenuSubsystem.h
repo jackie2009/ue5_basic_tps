@@ -6,6 +6,7 @@
 
 class APlayerController;
 class FGameMenuInputProcessor;
+class UDemoMenuWidget;
 class UGameMenuTabBarWidget;
 class UItemSystemUISubsystem;
 class USkillProgressionSubsystem;
@@ -32,6 +33,7 @@ class BASIC_TPS_API UGameMenuSubsystem : public ULocalPlayerSubsystem
 public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
+	virtual void PlayerControllerChanged(APlayerController* NewPlayerController) override;
 
 	UFUNCTION(BlueprintCallable, Category = "GameMenu")
 	void ToggleMenu();
@@ -60,6 +62,16 @@ public:
 	void SyncTabBar();
 
 private:
+	void ShowIntro();
+	void ShowDemoMenu(bool bIntro);
+	void ContinueGame();
+
+	UPROPERTY(Transient)
+	TObjectPtr<UDemoMenuWidget> DemoMenu;
+
+	bool bShowingIntro = false;
+	bool bPreviousCursor = false;
+
 	APlayerController* GetPlayerController() const;
 	UItemSystemUISubsystem* GetInventory() const;
 	USkillProgressionSubsystem* GetSkills() const;
