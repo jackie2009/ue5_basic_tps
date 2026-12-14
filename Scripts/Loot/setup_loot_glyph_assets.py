@@ -3,7 +3,7 @@
 地面装备掉落物（BP_Loot）的圣光符号表现资产，在编辑器里执行，可重复执行：
   py "/Volumes/SSD_UE_Game/projects/ue5_basic_tps/Scripts/Loot/setup_loot_glyph_assets.py"
 
-  /Game/Items/Loots/Glyph/SM_LootGlyph_*   符号化 lowpoly 模型（SourceArt/LootGlyphs/*.obj，由 gen_loot_glyphs.py 生成）
+  /Game/Items/Loots/Glyph/SM_LootGlyph_*   符号化 lowpoly 模型（需要导入时由 gen_loot_glyphs.py 临时生成 OBJ）
   /Game/Items/Loots/Glyph/M_LootGlyph      金色圣光半透明材质（棱面明暗 + 菲涅尔品质色描边 + 上扫光 + 全息扫描线 + 自下而上显形）
   /Game/Items/Loots/Glyph/M_LootSigil      地面法阵（双环 + 符文刻度 + 反转六芒星 + 落地盖章冲击环）
   /Game/Items/Loots/Glyph/M_LootPillar     品质光柱（柔和中心 + 上升脉冲，上下两端淡出）
@@ -15,14 +15,16 @@
 import math
 import os
 import random
+import runpy
 import struct
+import tempfile
 import traceback
 import wave
 import unreal
 
 DIR = "/Game/Items/Loots/Glyph"
 PROJECT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
-OBJ_DIR = os.path.join(PROJECT, "SourceArt", "LootGlyphs")
+GLYPH_GENERATOR = os.path.join(PROJECT, "Scripts", "Loot", "gen_loot_glyphs.py")
 SAVED_OUT = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "LootGlyphAssetBuild.txt")
 WAV_TMP_DIR = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "TempAudio", "LootGlyph")
 FORCE_REIMPORT = False
@@ -287,25 +289,24 @@ def build_pillar_material():
 
 # ------------------------------------------------------------ 模型
 def import_glyph_meshes(glyph_mat):
-    tasks = []
-    for g in GLYPHS:
-        if not FORCE_REIMPORT and eal.does_asset_exist(f"{DIR}/SM_LootGlyph_{g}"):
-            continue
-        obj = os.path.join(OBJ_DIR, f"SM_LootGlyph_{g}.obj")
-        assert os.path.exists(obj), f"缺少 {obj}（先运行 Scripts/Loot/gen_loot_glyphs.py）"
-        t = unreal.AssetImportTask()
-        t.filename = obj
-        t.destination_path = DIR
-        t.destination_name = f"SM_LootGlyph_{g}"
-        t.replace_existing = True
-        t.automated = True
-        t.save = True
-        tasks.append(t)
-    if tasks:
-        at.import_asset_tasks(tasks)
-    else:
+    pending = [g for g in GLYPHS if FORCE_REIMPORT or not eal.does_asset_exist(f"{DIR}/SM_LootGlyph_{g}")]
+    if not pending:
         log.append("模型已存在，跳过导入")
         return
+
+    generate = runpy.run_path(GLYPH_GENERATOR)["write_glyph"]
+    with tempfile.TemporaryDirectory(prefix="ue_loot_glyphs_") as obj_dir:
+        tasks = []
+        for g in pending:
+            t = unreal.AssetImportTask()
+            t.filename = generate(g, obj_dir)
+            t.destination_path = DIR
+            t.destination_name = f"SM_LootGlyph_{g}"
+            t.replace_existing = True
+            t.automated = True
+            t.save = True
+            tasks.append(t)
+        at.import_asset_tasks(tasks)
 
     sms = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
     for g in GLYPHS:

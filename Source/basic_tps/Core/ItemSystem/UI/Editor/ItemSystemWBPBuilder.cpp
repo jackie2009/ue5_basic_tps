@@ -1,7 +1,6 @@
 #include "ItemSystemWBPBuilder.h"
 
 #if WITH_EDITOR
-#include "AssetImportTask.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetToolsModule.h"
 #include "Blueprint/WidgetTree.h"
@@ -22,13 +21,10 @@
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
-#include "Factories/TextureFactory.h"
 #include "Framework/Application/SlateApplication.h"
-#include "HAL/FileManager.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Kismet2/KismetEditorUtilities.h"
 #include "Misc/AutomationTest.h"
-#include "Misc/Paths.h"
 #include "Styling/CoreStyle.h"
 #include "Subsystem/ItemSystemUISettings.h"
 #include "UObject/Package.h"
@@ -72,57 +68,6 @@ namespace ItemWBPBuilderInternal
 		FSavePackageArgs Args;
 		Args.TopLevelFlags = RF_Public | RF_Standalone;
 		return UPackage::SavePackage(Pkg, Asset, *Filename, Args);
-	}
-
-	static TMap<FString, UTexture2D*> ImportAllUITextures()
-	{
-		TMap<FString, UTexture2D*> Out;
-		const FString SrcDir = FPaths::Combine(FPaths::ProjectDir(), TEXT("SourceArt/UI/Inventory"));
-		const FString DestPath = TEXT("/Game/UI/Inventory/Textures");
-
-		TArray<FString> PngFiles;
-		IFileManager::Get().FindFiles(PngFiles, *FPaths::Combine(SrcDir, TEXT("*.png")), true, false);
-
-		IAssetTools& AssetTools = FModuleManager::LoadModuleChecked<FAssetToolsModule>("AssetTools").Get();
-		for (const FString& FileName : PngFiles)
-		{
-			const FString BaseName = FPaths::GetBaseFilename(FileName); // e.g. UI_Panel
-			const FString AssetName = TEXT("T_") + BaseName;
-			const FString FullAssetPath = FString::Printf(TEXT("%s/%s.%s"), *DestPath, *AssetName, *AssetName);
-
-			UAssetImportTask* Task = NewObject<UAssetImportTask>();
-			Task->Filename = FPaths::Combine(SrcDir, FileName);
-			Task->DestinationPath = DestPath;
-			Task->DestinationName = AssetName;
-			Task->bAutomated = true;
-			Task->bReplaceExisting = true;
-			Task->bSave = false;
-
-			UTextureFactory* TexFactory = NewObject<UTextureFactory>();
-			TexFactory->LODGroup = TEXTUREGROUP_UI;
-			TexFactory->CompressionSettings = TC_EditorIcon;
-			TexFactory->MipGenSettings = TMGS_NoMipmaps;
-			Task->Factory = TexFactory;
-
-			AssetTools.ImportAssetTasks({ Task });
-
-			UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, *FullAssetPath);
-			if (Tex)
-			{
-				Tex->LODGroup = TEXTUREGROUP_UI;
-				Tex->CompressionSettings = TC_EditorIcon;
-				Tex->MipGenSettings = TMGS_NoMipmaps;
-				Tex->SRGB = true;
-				Tex->UpdateResource();
-				SaveAsset(Tex);
-				Out.Add(BaseName, Tex);
-			}
-			else
-			{
-				UE_LOG(LogItemSystemWBPBuilder, Warning, TEXT("Failed to import UI texture: %s"), *FileName);
-			}
-		}
-		return Out;
 	}
 
 	static bool MakeBoxBrush(UTexture2D* Tex, float MarginPx, float DrawCorner, FSlateBrush& Out)
@@ -315,8 +260,24 @@ bool UItemSystemWBPBuilder::BuildAllInventoryWidgetBlueprints()
 #if WITH_EDITOR
 	using namespace ItemWBPBuilderInternal;
 
-	const TMap<FString, UTexture2D*> TexMap = ImportAllUITextures();
-	UE_LOG(LogItemSystemWBPBuilder, Log, TEXT("Imported %d UI textures to /Game/UI/Inventory/Textures"), TexMap.Num());
+	// 先确认贴图齐全，避免用缺图的界面覆盖已有蓝图。
+	TMap<FString, UTexture2D*> TexMap;
+	for (const TCHAR* TextureKey : {
+		TEXT("UI_Panel"), TEXT("UI_Banner"), TEXT("UI_Divider"), TEXT("UI_Cell"),
+		TEXT("UI_Slot"), TEXT("UI_Tooltip"), TEXT("UI_Vignette"),
+		TEXT("UI_Sil_Weapon"), TEXT("UI_Sil_Amulet"), TEXT("UI_Sil_Gloves"),
+		TEXT("UI_Sil_Helm"), TEXT("UI_Sil_Armor"), TEXT("UI_Sil_Belt"),
+		TEXT("UI_Sil_Ring"), TEXT("UI_Sil_Boots"), TEXT("UI_Sil_Shield") })
+	{
+		const FString TexturePath = FString::Printf(TEXT("/Game/UI/Inventory/Textures/T_%s.T_%s"), TextureKey, TextureKey);
+		UTexture2D* Texture = LoadObject<UTexture2D>(nullptr, *TexturePath);
+		if (!Texture)
+		{
+			UE_LOG(LogItemSystemWBPBuilder, Error, TEXT("无法加载背包贴图 %s，已取消重建"), *TexturePath);
+			return false;
+		}
+		TexMap.Add(TextureKey, Texture);
+	}
 
 	// 1. WBP_ItemIcon (UItemIconWidget)
 	UWidgetBlueprint* WBP_ItemIcon = CreateFreshWidgetBlueprint(TEXT("WBP_ItemIcon"), UItemIconWidget::StaticClass());

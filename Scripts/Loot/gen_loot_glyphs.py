@@ -497,11 +497,16 @@ def center_mesh(m):
     return m.transform(lambda p: v_sub(p, c))
 
 
+def write_glyph(name, out_dir):
+    mesh = center_mesh(GLYPHS[name]())
+    path = os.path.join(out_dir, f"SM_LootGlyph_{name}.obj")
+    mesh.write_obj(path)
+    print("%-8s tris=%d -> %s" % (name, len(mesh.tris), path))
+    return path
+
+
 if __name__ == "__main__":
     out_dir = sys.argv[1] if len(sys.argv) > 1 else "."
     os.makedirs(out_dir, exist_ok=True)
-    for name, fn in GLYPHS.items():
-        mesh = center_mesh(fn())
-        path = os.path.join(out_dir, "SM_LootGlyph_%s.obj" % name)
-        mesh.write_obj(path)
-        print("%-8s tris=%d -> %s" % (name, len(mesh.tris), path))
+    for name in GLYPHS:
+        write_glyph(name, out_dir)

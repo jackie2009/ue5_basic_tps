@@ -140,7 +140,7 @@ public:
 	/** 获取样式对应的渲染层级 ZOrder（暴击最高，灼烧垫底） */
 	static int32 GetZOrderForStyle(EDamagePopUpStyle Style);
 
-	/** 编辑器辅助：从 SourceArt/Fonts/Cinzel-Bold.ttf 与 Cinzel-Black.ttf 生成 /Game/UI/Fonts/F_MedievalDamage 复合字体资产 */
+	/** 使用现有 FF_Cinzel_Bold 与 FF_Cinzel_Black 字体资产重建 /Game/UI/Fonts/F_MedievalDamage。 */
 	UFUNCTION(BlueprintCallable, Category = "Combat|UI|Editor")
 	static bool ImportMedievalDamageFontAssets();
 

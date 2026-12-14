@@ -41,8 +41,8 @@ FileOpenOrder/
 /Plugins/Developer/RiderLink
 Content/SplineLayout/DA_SplineLayout.uasset
 
-# 菜单贴图提交 Content/UI/Menu/Art 下的 UE 资产，PNG 仅供本地重导入
-/SourceArt/UI/Menu/T_*.png
+# 旧版根目录的导入源文件不再入库
+/SourceArt/
 
 # External art directories (Windows junctions and macOS symlinks)
 /Content/Old_Rome

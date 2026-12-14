@@ -13,8 +13,6 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
-#include "Misc/FileHelper.h"
-#include "Misc/Paths.h"
 #include "Styling/CoreStyle.h"
 #include "TextureResource.h"
 #include "basic_tps/Core/Character/CombatCharacter.h"
@@ -887,41 +885,11 @@ bool UDamagePopUpSubsystem::ImportMedievalDamageFontAssets()
 		return UPackage::SavePackage(Pkg, Asset, *PackageFilename, SaveArgs);
 	};
 
-	auto CreateOrUpdateFontFace = [&](const FString& PackageName, const FString& AssetName, const FString& TtfFullPath) -> UFontFace*
-	{
-		TArray<uint8> Bytes;
-		if (!FFileHelper::LoadFileToArray(Bytes, *TtfFullPath) || Bytes.Num() == 0)
-		{
-			UE_LOG(LogTemp, Error, TEXT("Failed to read TTF file: %s"), *TtfFullPath);
-			return nullptr;
-		}
-
-		UPackage* Pkg = CreatePackage(*PackageName);
-		UFontFace* Face = FindObject<UFontFace>(Pkg, *AssetName);
-		if (!Face)
-		{
-			Face = NewObject<UFontFace>(Pkg, *AssetName, RF_Public | RF_Standalone);
-		}
-		Face->Modify();
-		Face->SourceFilename = TtfFullPath;
-		Face->Hinting = EFontHinting::Default;
-		Face->LoadingPolicy = EFontLoadingPolicy::Inline;
-		Face->FontFaceData = FFontFaceData::MakeFontFaceData(MoveTemp(Bytes));
-
-		return SaveAssetPackage(Pkg, Face) ? Face : nullptr;
-	};
-
-	const FString FontsDir = FPaths::Combine(FPaths::ProjectDir(), TEXT("SourceArt/Fonts"));
-	UFontFace* BoldFace = CreateOrUpdateFontFace(
-		TEXT("/Game/UI/Fonts/FF_Cinzel_Bold"),
-		TEXT("FF_Cinzel_Bold"),
-		FPaths::Combine(FontsDir, TEXT("Cinzel-Bold.ttf")));
-	UFontFace* BlackFace = CreateOrUpdateFontFace(
-		TEXT("/Game/UI/Fonts/FF_Cinzel_Black"),
-		TEXT("FF_Cinzel_Black"),
-		FPaths::Combine(FontsDir, TEXT("Cinzel-Black.ttf")));
+	UFontFace* BoldFace = LoadObject<UFontFace>(nullptr, TEXT("/Game/UI/Fonts/FF_Cinzel_Bold.FF_Cinzel_Bold"));
+	UFontFace* BlackFace = LoadObject<UFontFace>(nullptr, TEXT("/Game/UI/Fonts/FF_Cinzel_Black.FF_Cinzel_Black"));
 	if (!BoldFace || !BlackFace)
 	{
+		UE_LOG(LogTemp, Error, TEXT("无法加载 /Game/UI/Fonts 下的 Cinzel 字体，已取消重建飘字字体"));
 		return false;
 	}
 
