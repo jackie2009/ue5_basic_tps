@@ -103,7 +103,7 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Mas
     if (IsValid(SkillLogicData) && SkillLogicData->HasAnyFlags(RF_ClassDefaultObject))
     {
         SkillLogicData = NewObject<USkillLogicBase>(Attacker, SkillLogicData->GetClass());
-        // 英雄技能：槽位精通（伤害倍率 + 伤害以外的效果加成），再加上本局战纹
+        // 英雄技能：槽位精通（伤害倍率 + 伤害以外的效果加成），再加上首饰战纹
         if (HeroAttacker)
         {
             if (const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(HeroAttacker))

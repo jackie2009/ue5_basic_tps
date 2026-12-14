@@ -2,13 +2,12 @@
 
 #include "SkillSystemConfigDataAsset.h"
 #include "SkillSystemSettings.h"
-#include "UI/SkillPickWidget.h"
+#include "Equipment/EquipmentComponent.h"
 #include "UI/SkillScreenWidget.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
 #include "basic_tps/Core/Character/SkillComponent.h"
 #include "basic_tps/Core/Effect/SkillLogicBase.h"
 #include "basic_tps/Core/ItemSystem/UI/Subsystem/ItemSystemUISubsystem.h"
-#include "basic_tps/Core/Loot/ExpOrbActor.h"
 #include "basic_tps/Core/TableData/SkillBaseVo.h"
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 #include "Engine/DataTable.h"
@@ -16,13 +15,11 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
-#include "EngineUtils.h"
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
-#include "Misc/PackageName.h"
 #include "UObject/UObjectGlobals.h"
 
 namespace SkillConsoleCommands
@@ -134,7 +131,7 @@ namespace SkillConsoleCommands
 
 	static FAutoConsoleCommandWithWorldAndArgs CmdSetRune(
 		TEXT("Skill.Rune"),
-		TEXT("直接给本局战纹。用法: Skill.Rune <战纹ID> [等级 0~2，默认 1]，例如 Skill.Rune HeavyShockwave 2；不带参数列出全部战纹"),
+		TEXT("调试覆盖首饰战纹等级（0 恢复穿戴值）。用法: Skill.Rune <战纹ID> [等级 0~2，默认 1]，例如 Skill.Rune HeavyShockwave 2；不带参数列出全部战纹"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			USkillProgressionSubsystem* Sub = ResolveSubsystem(World);
@@ -156,17 +153,6 @@ namespace SkillConsoleCommands
 			const bool bOk = Sub->DebugSetRune(FName(*Args[0]), Level);
 			NotifyScreenAndLog(FString::Printf(TEXT("Skill.Rune %s → Lv%d：%s"), *Args[0], Level, bOk ? TEXT("成功") : TEXT("失败（没有这个战纹）")),
 				bOk ? FColor(140, 235, 140) : FColor::Red);
-		}));
-
-	static FAutoConsoleCommandWithWorldAndArgs CmdRunePick(
-		TEXT("Skill.RunePick"),
-		TEXT("直接弹战纹三选一。用法: Skill.RunePick [次数，默认 1]"),
-		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
-		{
-			if (USkillProgressionSubsystem* Sub = ResolveSubsystem(World))
-			{
-				Sub->DebugAddRunePicks((Args.Num() > 0 && Args[0].IsNumeric()) ? FMath::Max(1, FCString::Atoi(*Args[0])) : 1);
-			}
 		}));
 
 	static FAutoConsoleCommandWithWorldAndArgs CmdResetSkills(
@@ -217,17 +203,11 @@ void USkillProgressionSubsystem::Deinitialize()
 		FSlateApplication::Get().UnregisterInputPreProcessor(InputProcessor);
 	}
 	InputProcessor.Reset();
-	StopPickDelay();
 	FCoreUObjectDelegates::PreLoadMap.Remove(PreLoadMapHandle);
 	if (SkillScreen)
 	{
 		SkillScreen->RemoveFromParent();
 		SkillScreen = nullptr;
-	}
-	if (PickScreen)
-	{
-		PickScreen->RemoveFromParent();
-		PickScreen = nullptr;
 	}
 	Super::Deinitialize();
 }
@@ -312,7 +292,6 @@ void USkillProgressionSubsystem::ApplyDefaultUnlocks()
 	LearnedSkills.Reset();
 	SlotMastery.Reset();
 	EquippedSkillSlots.Reset();
-	PickChoices.Reset();
 
 	const USkillSystemConfigDataAsset* Config = GetConfig();
 	if (!Config)
@@ -341,18 +320,6 @@ void USkillProgressionSubsystem::ApplyDefaultUnlocks()
 	}
 }
 
-void USkillProgressionSubsystem::ResetRun()
-{
-	StopPickDelay();
-	ClosePickScreen();
-	PickChoices.Reset();
-	RuneLevels.Reset();
-	RunExp = 0;
-	RunExpConsumed = 0;
-	RunePicksEarned = 0;
-	RunePicksUsed = 0;
-}
-
 void USkillProgressionSubsystem::ResetProgression()
 {
 	TotalSkillExp = 0;
@@ -361,10 +328,9 @@ void USkillProgressionSubsystem::ResetProgression()
 	BonusSkillPoints = 0;
 	SpentSkillPoints = 0;
 	bProgressionInitialized = true;
-	ResetRun();
+	DebugRuneLevels.Reset();
 	ApplyDefaultUnlocks();
 	SyncToCurrentLocalHero();
-	UpdatePickPause();
 	OnSkillProgressionChanged.Broadcast();
 }
 
@@ -406,29 +372,10 @@ int32 USkillProgressionSubsystem::AddSkillExp(int32 RawExpAmount)
 		++GainedPoints;
 	}
 
-	// 同一份经验也算进本局战纹进度
-	RunExp += FinalExp;
-	int32 GainedPicks = 0;
-	while (true)
-	{
-		const int32 RuneRequired = Config->GetRuneExpRequired(RunePicksEarned);
-		if (RunExp - RunExpConsumed < RuneRequired)
-		{
-			break;
-		}
-		RunExpConsumed += RuneRequired;
-		++RunePicksEarned;
-		++GainedPicks;
-	}
-
 	OnSkillProgressionChanged.Broadcast();
 	if (GainedPoints > 0)
 	{
 		OnSkillPointsEarned.Broadcast(GainedPoints, GetAvailableSkillPoints());
-	}
-	if (GainedPicks > 0)
-	{
-		OfferPickIfNeeded();
 	}
 	return GainedPoints;
 }
@@ -621,18 +568,19 @@ FString USkillProgressionSubsystem::DescribeMastery(int32 MasteryLevel) const
 
 int32 USkillProgressionSubsystem::GetRuneLevel(FName RuneID) const
 {
-	const int32* Level = RuneLevels.Find(RuneID);
-	return Level ? *Level : 0;
-}
+	if (const int32* OverrideLevel = DebugRuneLevels.Find(RuneID)) return *OverrideLevel;
+	const APlayerController* PC = GetPlayerController();
+	const UEquipmentComponent* Gear = PC ? PC->FindComponentByClass<UEquipmentComponent>() : nullptr;
+	if (!Gear || RuneID.IsNone()) return 0;
 
-void USkillProgressionSubsystem::GetRuneExpProgress(int32& OutExpInCurrentStep, int32& OutExpRequiredForNext, float& OutPercent) const
-{
-	const USkillSystemConfigDataAsset* Config = GetConfig();
-	OutExpRequiredForNext = Config ? Config->GetRuneExpRequired(RunePicksEarned) : 1000;
-	OutExpInCurrentStep = static_cast<int32>(FMath::Max<int64>(0, RunExp - RunExpConsumed));
-	OutPercent = OutExpRequiredForNext > 0
-		? FMath::Clamp(static_cast<float>(OutExpInCurrentStep) / static_cast<float>(OutExpRequiredForNext), 0.0f, 1.0f)
-		: 0.0f;
+	const TArray<FItemInstance>& Equipped = Gear->GetAllSlots();
+	int32 Level = 0;
+	for (const EEquipSlot JewelrySlot : JewelrySlots)
+	{
+		const FItemInstance& Item = Equipped[static_cast<int32>(JewelrySlot)];
+		if (Item.IsValid() && Item.PassiveIDs.Contains(RuneID)) ++Level;
+	}
+	return FMath::Min(Level, 2);
 }
 
 bool USkillProgressionSubsystem::DoesRuneApplyTo(const FWarRuneEntry& Rune, int32 SkillID, int32 SlotIndex) const
@@ -642,28 +590,6 @@ bool USkillProgressionSubsystem::DoesRuneApplyTo(const FWarRuneEntry& Rune, int3
 		return Rune.SkillID == SkillID;
 	}
 	return Rune.SlotIndex < 0 || Rune.SlotIndex == SlotIndex;
-}
-
-bool USkillProgressionSubsystem::IsRuneRelevantToEquipped(const FWarRuneEntry& Rune) const
-{
-	if (Rune.IsExclusive())
-	{
-		const USkillSystemConfigDataAsset* Config = GetConfig();
-		int32 SlotIndex = INDEX_NONE;
-		return Config && Config->FindSkillEntry(Rune.SkillID, &SlotIndex) && GetEquippedSkill(SlotIndex) == Rune.SkillID;
-	}
-	if (Rune.SlotIndex >= 0)
-	{
-		return GetEquippedSkill(Rune.SlotIndex) > 0;
-	}
-	for (const int32 Equipped : EquippedSkillSlots)
-	{
-		if (Equipped > 0)
-		{
-			return true;
-		}
-	}
-	return false;
 }
 
 void USkillProgressionSubsystem::CollectRuneBonuses(int32 SkillID, int32 SlotIndex, TArray<const FWarRuneEntry*>& OutBonuses) const
@@ -703,19 +629,6 @@ FString USkillProgressionSubsystem::DescribeSkillRunes(int32 SkillID) const
 	return FString::Join(Names, TEXT("、"));
 }
 
-FString USkillProgressionSubsystem::DescribeRuneTarget(const FWarRuneEntry& Rune) const
-{
-	if (Rune.IsExclusive())
-	{
-		const USkillSystemConfigDataAsset* Config = GetConfig();
-		int32 SlotIndex = INDEX_NONE;
-		const FSkillUnlockEntry* Entry = Config ? Config->FindSkillEntry(Rune.SkillID, &SlotIndex) : nullptr;
-		return FString::Printf(TEXT("%s  %s"), *GetSlotKeyCapLabel(SlotIndex).ToString(),
-			*ResolveSkillName(Rune.SkillID, Entry ? Entry->DisplayNameOverride : FText::GetEmpty()));
-	}
-	return Rune.SlotIndex >= 0 ? FString::Printf(TEXT("%s 槽技能"), *GetSlotKeyCapLabel(Rune.SlotIndex).ToString()) : FString(TEXT("所有技能"));
-}
-
 bool USkillProgressionSubsystem::DebugSetRune(FName RuneID, int32 Level)
 {
 	const USkillSystemConfigDataAsset* Config = GetConfig();
@@ -725,267 +638,12 @@ bool USkillProgressionSubsystem::DebugSetRune(FName RuneID, int32 Level)
 	}
 	if (Level <= 0)
 	{
-		RuneLevels.Remove(RuneID);
+		DebugRuneLevels.Remove(RuneID);
 	}
 	else
 	{
-		RuneLevels.Add(RuneID, FMath::Min(Level, 2));
+		DebugRuneLevels.Add(RuneID, FMath::Min(Level, 2));
 	}
-	OnSkillProgressionChanged.Broadcast();
-	return true;
-}
-
-void USkillProgressionSubsystem::DebugAddRunePicks(int32 Count)
-{
-	if (Count <= 0)
-	{
-		return;
-	}
-	RunePicksEarned += Count;
-	OnSkillProgressionChanged.Broadcast();
-	OfferPickIfNeeded();
-}
-
-void USkillProgressionSubsystem::RollPickChoices()
-{
-	static constexpr int32 ChoiceCount = 3;
-	PickChoices.Reset();
-	const USkillSystemConfigDataAsset* Config = GetConfig();
-	if (!Config || RunePicksUsed >= RunePicksEarned)
-	{
-		return;
-	}
-
-	// 候选：没强化满；专属战纹要已学会该技能。权重：专属 已装备 ×3 / 已学会 ×1，通用 ×2
-	struct FCandidate
-	{
-		FName RuneID;
-		float Weight = 0.0f;
-		bool bRelevant = false;
-	};
-	TArray<FCandidate> Pool;
-	for (const FWarRuneEntry& Rune : Config->WarRunes)
-	{
-		if (Rune.RuneID.IsNone() || GetRuneLevel(Rune.RuneID) >= 2 || (Rune.IsExclusive() && !IsSkillUnlocked(Rune.SkillID)))
-		{
-			continue;
-		}
-		const bool bRelevant = IsRuneRelevantToEquipped(Rune);
-		const float Mult = Rune.IsExclusive() ? (bRelevant ? 3.0f : 1.0f) : 2.0f;
-		const float W = FMath::Max(0.0f, Rune.Weight) * Mult;
-		if (W > 0.0f)
-		{
-			Pool.Add({ Rune.RuneID, W, bRelevant });
-		}
-	}
-
-	bool bHasRelevant = false;
-	while (PickChoices.Num() < ChoiceCount && Pool.Num() > 0)
-	{
-		float Total = 0.0f;
-		for (const FCandidate& C : Pool)
-		{
-			Total += C.Weight;
-		}
-		float Roll = FMath::FRandRange(0.0f, Total);
-		int32 Chosen = Pool.Num() - 1;
-		for (int32 i = 0; i < Pool.Num(); ++i)
-		{
-			Roll -= Pool[i].Weight;
-			if (Roll <= 0.0f)
-			{
-				Chosen = i;
-				break;
-			}
-		}
-		PickChoices.Add(Pool[Chosen].RuneID);
-		bHasRelevant |= Pool[Chosen].bRelevant;
-		Pool.RemoveAtSwap(Chosen);
-	}
-
-	// 保底：至少 1 张作用于当前已装备的技能
-	if (!bHasRelevant && PickChoices.Num() > 0)
-	{
-		TArray<FName> Relevant;
-		for (const FCandidate& C : Pool)
-		{
-			if (C.bRelevant)
-			{
-				Relevant.Add(C.RuneID);
-			}
-		}
-		if (Relevant.Num() > 0)
-		{
-			PickChoices.Last() = Relevant[FMath::RandRange(0, Relevant.Num() - 1)];
-		}
-	}
-}
-
-void USkillProgressionSubsystem::OfferPickIfNeeded()
-{
-	if (!HasPendingPick())
-	{
-		RollPickChoices();
-		if (!HasPendingPick())
-		{
-			RunePicksUsed = RunePicksEarned;  // 战纹池抽空了（全部强化满）：这次作废
-		}
-	}
-	// 不马上弹：等附近会自己飞过来的球都吸完（TickPickDelay），吸收特效播完再弹，不打断拾取
-	if (HasPendingPick() && !IsPickScreenOpen() && !PickDelayTicker.IsValid())
-	{
-		PickDelayElapsed = 0.0f;
-		PickDelayQuietTime = 0.0f;
-		PickDelayTicker = FTSTicker::GetCoreTicker().AddTicker(
-			FTickerDelegate::CreateUObject(this, &USkillProgressionSubsystem::TickPickDelay));
-	}
-}
-
-bool USkillProgressionSubsystem::AreOrbsIncoming() const
-{
-	const APlayerController* PC = GetPlayerController();
-	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
-	UWorld* World = Pawn ? Pawn->GetWorld() : nullptr;
-	if (!World)
-	{
-		return false;
-	}
-	for (TActorIterator<AExpOrbActor> It(World); It; ++It)
-	{
-		if (It->IsHeadingTo(Pawn))
-		{
-			return true;
-		}
-	}
-	return false;
-}
-
-bool USkillProgressionSubsystem::TickPickDelay(float DeltaTime)
-{
-	if (IsPickScreenOpen() || !HasPendingPick())
-	{
-		PickDelayTicker.Reset();
-		return false;
-	}
-	// 别的界面暂停了游戏：球不会动，也不计时
-	const APlayerController* PC = GetPlayerController();
-	if (!PC || UGameplayStatics::IsGamePaused(PC))
-	{
-		return true;
-	}
-	const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
-	const float Settle = Settings ? Settings->PickOrbSettleSeconds : 0.3f;
-	const float MaxWait = Settings ? Settings->PickOrbMaxWaitSeconds : 3.0f;
-	PickDelayElapsed += DeltaTime;
-	PickDelayQuietTime = AreOrbsIncoming() ? 0.0f : PickDelayQuietTime + DeltaTime;
-	if (PickDelayQuietTime < Settle && PickDelayElapsed < MaxWait)
-	{
-		return true;
-	}
-	PickDelayTicker.Reset();
-	OpenPickScreen();
-	return false;
-}
-
-void USkillProgressionSubsystem::StopPickDelay()
-{
-	if (PickDelayTicker.IsValid())
-	{
-		FTSTicker::GetCoreTicker().RemoveTicker(PickDelayTicker);
-		PickDelayTicker.Reset();
-	}
-}
-
-void USkillProgressionSubsystem::RequestPickPause()
-{
-	if (!bPickPauseRequested)
-	{
-		bPickPauseRequested = true;
-		UpdatePickPause();
-	}
-}
-
-void USkillProgressionSubsystem::UpdatePickPause()
-{
-	// 三选一入场动画期间游戏照常跑，动画快结束时（界面调 RequestPickPause）才暂停
-	const bool bWantPause = IsPickScreenOpen() && bPickPauseRequested;
-	if (bWantPause == bPausedForPick)
-	{
-		return;
-	}
-	if (APlayerController* PC = GetPlayerController())
-	{
-		UGameplayStatics::SetGamePaused(PC, bWantPause);
-	}
-	bPausedForPick = bWantPause;
-}
-
-TArray<FSkillPickCardView> USkillProgressionSubsystem::BuildPickCardViews() const
-{
-	TArray<FSkillPickCardView> Views;
-	const USkillSystemConfigDataAsset* Config = GetConfig();
-	if (!Config)
-	{
-		return Views;
-	}
-	for (const FName& RuneID : PickChoices)
-	{
-		const FWarRuneEntry* Rune = Config->FindRune(RuneID);
-		if (!Rune)
-		{
-			continue;
-		}
-		const int32 Level = GetRuneLevel(RuneID);
-		FSkillPickCardView& V = Views.AddDefaulted_GetRef();
-		V.Category = FText::FromString(FString::Printf(TEXT("%s    /    %s"),
-			Rune->IsExclusive() ? TEXT("专属战纹") : TEXT("通用战纹"), *DescribeRuneTarget(*Rune)));
-		V.Title = Rune->DisplayName;
-		V.Description = Level >= 1 && !Rune->DescLv2.IsEmpty() ? Rune->DescLv2 : Rune->DescLv1;
-		V.bUpgrade = Level >= 1;
-		V.Tag = FText::FromString(V.bUpgrade ? TEXT("强化    2 / 2") : TEXT("新战纹"));
-		V.PickedTag = FText::FromString(V.bUpgrade ? TEXT("已强化！") : TEXT("获得！"));
-		V.Fallback = FText::FromString(Rune->DisplayName.ToString().Left(1));
-
-		int32 SlotIndex = Rune->SlotIndex;
-		if (Rune->IsExclusive())
-		{
-			const FSkillUnlockEntry* Entry = Config->FindSkillEntry(Rune->SkillID, &SlotIndex);
-			V.Icon = Entry ? Entry->Icon : TSoftObjectPtr<UTexture2D>();
-			if (GetEquippedSkill(SlotIndex) != Rune->SkillID)
-			{
-				V.Requirement = FText::FromString(FString::Printf(TEXT("需在菜单把 %s 槽切换为 %s"),
-					*GetSlotKeyCapLabel(SlotIndex).ToString(), *ResolveSkillName(Rune->SkillID, Entry ? Entry->DisplayNameOverride : FText::GetEmpty())));
-			}
-		}
-		else if (SlotIndex >= 0)
-		{
-			const FString Equipped = GetEquippedSkillDisplayName(SlotIndex);
-			V.Meta = FText::FromString(Equipped.IsEmpty() ? FString(TEXT("这个槽还没有装备技能")) : FString::Printf(TEXT("当前：%s"), *Equipped));
-			if (const FSkillUnlockEntry* Entry = Config->FindSkillEntry(GetEquippedSkill(SlotIndex)))
-			{
-				V.Icon = Entry->Icon;
-			}
-		}
-	}
-	return Views;
-}
-
-int32 USkillProgressionSubsystem::GetPendingPickCount() const
-{
-	return FMath::Max(0, RunePicksEarned - RunePicksUsed);
-}
-
-bool USkillProgressionSubsystem::PickChoice(int32 Index)
-{
-	if (!PickChoices.IsValidIndex(Index))
-	{
-		return false;
-	}
-	int32& Level = RuneLevels.FindOrAdd(PickChoices[Index]);
-	Level = FMath::Min(Level + 1, 2);
-	++RunePicksUsed;
-	PickChoices.Reset();
-	RollPickChoices();
 	OnSkillProgressionChanged.Broadcast();
 	return true;
 }
@@ -1265,19 +923,6 @@ bool USkillProgressionSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 	const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
 	if (!Settings) return false;
 
-	if (IsPickScreenOpen())
-	{
-		// 三选一必须选一个：1/2/3 选择，K / Esc 吞掉不关
-		const int32 Index = (Key == EKeys::One || Key == EKeys::NumPadOne) ? 0
-			: (Key == EKeys::Two || Key == EKeys::NumPadTwo) ? 1
-			: (Key == EKeys::Three || Key == EKeys::NumPadThree) ? 2 : INDEX_NONE;
-		if (Index != INDEX_NONE)
-		{
-			PickScreen->RequestPick(Index);
-			return true;
-		}
-		return Key == Settings->ToggleKey || Key == EKeys::Escape;
-	}
 	if (IsSkillScreenOpen())
 	{
 		if (Key == Settings->ToggleKey || Key == EKeys::Escape)
@@ -1315,12 +960,6 @@ void USkillProgressionSubsystem::OpenSkillScreen()
 	if (const ACombatCharacter* CombatPawn = Cast<ACombatCharacter>(PC->GetPawn()))
 	{
 		if (!CombatPawn->IsAlive()) return;
-	}
-
-	if (HasPendingPick())
-	{
-		OpenPickScreen();  // 还有没选的战纹：K 打开三选一
-		return;
 	}
 
 	if (ULocalPlayer* LP = GetLocalPlayer())
@@ -1371,85 +1010,8 @@ void USkillProgressionSubsystem::CloseSkillScreen()
 	}
 }
 
-bool USkillProgressionSubsystem::IsPickScreenOpen() const
-{
-	return PickScreen && PickScreen->IsInViewport();
-}
-
-void USkillProgressionSubsystem::OpenPickScreen()
-{
-	APlayerController* PC = GetPlayerController();
-	if (!PC || IsPickScreenOpen() || !HasPendingPick())
-	{
-		return;
-	}
-	if (const ACombatCharacter* CombatPawn = Cast<ACombatCharacter>(PC->GetPawn()))
-	{
-		if (!CombatPawn->IsAlive()) return;
-	}
-	CloseSkillScreen();
-	if (ULocalPlayer* LP = GetLocalPlayer())
-	{
-		if (UItemSystemUISubsystem* InvSub = LP->GetSubsystem<UItemSystemUISubsystem>())
-		{
-			if (InvSub->IsInventoryOpen())
-			{
-				InvSub->CloseInventory();
-			}
-		}
-	}
-
-	UClass* PickClass = LoadClass<USkillPickWidget>(nullptr, TEXT("/Game/UI/Skill/WBP_SkillPick.WBP_SkillPick_C"));
-	if (!PickClass) return;
-	PickScreen = CreateWidget<USkillPickWidget>(PC, PickClass);
-	if (!PickScreen)
-	{
-		return;
-	}
-	bPickPauseRequested = false;
-	PickScreen->Setup(this);
-	const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
-	PickScreen->AddToViewport((Settings ? Settings->ZOrder : 55) + 5);
-
-	bPrevShowCursor = PC->bShowMouseCursor;
-	FInputModeGameAndUI Mode;
-	Mode.SetWidgetToFocus(PickScreen->TakeWidget());
-	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-	Mode.SetHideCursorDuringCapture(false);
-	PC->SetInputMode(Mode);
-	PC->SetShowMouseCursor(true);
-	PC->SetIgnoreLookInput(true);
-	UpdatePickPause();
-}
-
-void USkillProgressionSubsystem::ClosePickScreen()
-{
-	if (!PickScreen)
-	{
-		return;
-	}
-	PickScreen->RemoveFromParent();
-	PickScreen = nullptr;
-	bPickPauseRequested = false;
-	if (APlayerController* PC = GetPlayerController())
-	{
-		PC->SetInputMode(FInputModeGameOnly());
-		PC->SetShowMouseCursor(bPrevShowCursor);
-		PC->SetIgnoreLookInput(false);
-	}
-	UpdatePickPause();
-}
-
 void USkillProgressionSubsystem::HandlePreLoadMap(const FString& MapName)
 {
-	StopPickDelay();
-	ClosePickScreen();
 	CloseSkillScreen();
-	const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
-	const FString TargetMap = FPackageName::GetShortName(UWorld::RemovePIEPrefix(MapName));
-	if (Settings && !Settings->CampLevel.IsNull() && TargetMap == Settings->CampLevel.GetAssetName())
-	{
-		ResetRun();  // 只清局内（战纹），学会的技能、技能点、槽位精通都保留
-		OnSkillProgressionChanged.Broadcast();
-	}
+	DebugRuneLevels.Reset();
 }

@@ -11,6 +11,26 @@ void USkillSystemConfigDataAsset::RollEquipmentPassives(EEquipSlot ItemSlot, FIt
 	Item.PassiveIDs.Reset();
 	if (Item.Quality < static_cast<int32>(EItemQuality::Magic)) return;
 
+	if (MakeArrayView(JewelrySlots).Contains(ItemSlot))
+	{
+		// 从战纹池按权重无放回抽取。掉落、购买共用物品的随机流，不依赖当前技能栏。
+		const int32 Count = FMath::Min(Item.Quality, static_cast<int32>(EItemQuality::Unique));
+		for (int32 PickIndex = 0; PickIndex < Count; ++PickIndex)
+		{
+			float TotalWeight = 0.f;
+			const FWarRuneEntry* Selected = nullptr;
+			for (const FWarRuneEntry& Rune : WarRunes)
+			{
+				if (Rune.RuneID.IsNone() || Rune.Weight <= 0.f || Item.PassiveIDs.Contains(Rune.RuneID)) continue;
+				TotalWeight += Rune.Weight;
+				if (Rng.FRand() * TotalWeight < Rune.Weight) Selected = &Rune;
+			}
+			if (!Selected) break;
+			Item.PassiveIDs.Add(Selected->RuneID);
+		}
+		return;
+	}
+
 	TArray<FName, TInlineAllocator<8>> Common, Superior;
 	for (const FEquipmentPassive& Entry : EquipmentPassives)
 	{
@@ -163,26 +183,6 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 	ExpThresholdsPerPoint = { 1500, 2000, 2500, 3000, 4000, 5000, 6000, 6500 };
 	OverflowGrowthMultiplier = 1.06f;
 	StartingSkillPoints = 0;
-
-	// 局内战纹：现在只有 1-1 一关，按一关约 3,000 经验出约 8 次（比原来学技能的 5 次快）；做第二关时再调
-	RuneExpThresholds = { 200, 250, 300, 350, 400, 450, 500, 550, 650, 750, 900, 1050 };
-	RuneOverflowGrowthMultiplier = 1.15f;
-}
-
-int32 USkillSystemConfigDataAsset::GetRuneExpRequired(int32 PickIndex) const
-{
-	if (RuneExpThresholds.Num() == 0)
-	{
-		return 1000;
-	}
-	if (PickIndex < RuneExpThresholds.Num())
-	{
-		return FMath::Max(1, RuneExpThresholds[FMath::Max(0, PickIndex)]);
-	}
-	const int32 LastBase = FMath::Max(1, RuneExpThresholds.Last());
-	const int32 ExtraSteps = PickIndex - (RuneExpThresholds.Num() - 1);
-	const double Scaled = static_cast<double>(LastBase) * FMath::Pow(static_cast<double>(FMath::Max(1.0f, RuneOverflowGrowthMultiplier)), static_cast<double>(ExtraSteps));
-	return FMath::Clamp(static_cast<int32>(FMath::RoundToDouble(Scaled)), 1, MAX_int32 / 2);
 }
 
 const FWarRuneEntry* USkillSystemConfigDataAsset::FindRune(FName RuneID) const

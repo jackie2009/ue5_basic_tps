@@ -238,7 +238,7 @@ void USkillScreenWidget::RefreshHeader()
 	if (FooterHintText)
 	{
 		FooterHintText->SetText(FText::FromString(
-			TEXT("经验球同时积累技能点（永久）和战纹（本局，回营地清空）。学技能 1 点，槽位精通每级 1 点。\n拿到某个技能的战纹后，可在这里把同槽技能免费切换过去。")));
+			TEXT("经验球积累技能点。学技能或升一级槽位精通消耗 1 点。\n戒指和项链提供战纹。戴上两件带有同名战纹的首饰即可强化。")));
 	}
 }
 
@@ -391,7 +391,7 @@ void USkillScreenWidget::RefreshDetailPanel()
 		const FString Runes = Subsystem->DescribeSkillRunes(State.SkillID);
 		if (!Runes.IsEmpty())
 		{
-			Desc += FString::Printf(TEXT("\n\n本局战纹：%s"), *Runes);
+			Desc += FString::Printf(TEXT("\n\n首饰战纹：%s"), *Runes);
 		}
 		DetailDescText->SetText(FText::FromString(Desc));
 	}

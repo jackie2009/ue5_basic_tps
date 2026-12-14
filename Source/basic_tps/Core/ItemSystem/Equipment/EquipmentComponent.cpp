@@ -85,8 +85,10 @@ void UEquipmentComponent::TriggerPassives(AHeroCharacter* Hero, EEquipmentTrigge
 	if (!Config) return;
 	const double Now = Hero->GetWorld()->GetTimeSeconds();
 	TArray<TSubclassOf<USkillLogicBase>, TInlineAllocator<4>> Pending;
-	for (const FItemInstance& Item : Gear->Slots)
+	for (int32 Index = 0; Index < Gear->Slots.Num(); ++Index)
 	{
+		if (MakeArrayView(JewelrySlots).Contains(static_cast<EEquipSlot>(Index))) continue;
+		const FItemInstance& Item = Gear->Slots[Index];
 		for (const FName ID : Item.PassiveIDs)
 		{
 			const FEquipmentPassive* Entry = Config->FindEquipmentPassive(ID);

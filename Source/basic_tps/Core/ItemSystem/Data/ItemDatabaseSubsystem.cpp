@@ -693,8 +693,17 @@ bool UItemDatabaseSubsystem::BuildItemTooltip(const FItemInstance& Item, FItemTo
 	{
 		if (const auto* Config = GetDefault<USkillSystemSettings>()->SkillConfigAsset.LoadSynchronous())
 		{
+			const bool bJewelry = MakeArrayView(JewelrySlots).Contains(static_cast<EEquipSlot>(Row->EquipType));
 			for (const FName ID : Item.PassiveIDs)
 			{
+				if (bJewelry)
+				{
+					if (const FWarRuneEntry* Rune = Config->FindRune(ID))
+					{
+						Out.AffixLines.Add(FString::Printf(TEXT("战纹 · %s  %s"), *Rune->DisplayName.ToString(), *Rune->DescLv1.ToString()));
+					}
+					continue;
+				}
 				const FEquipmentPassive* Entry = Config->FindEquipmentPassive(ID);
 				if (!Entry) continue;
 				FString Line = FString::Printf(TEXT("%s有 %g%% 的几率施放%s"),

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-写入第一批战纹到 DA_SkillSystemConfig（11 号文档 §4）：8 条专属战纹 + 3 条通用战纹，并写局内战纹经验门槛。
+写入第一批战纹到 DA_SkillSystemConfig（11 号文档 §4）：8 条专属战纹 + 3 条通用战纹，供戒指和项链抽取。
 12-13 用户：背击条件太难打出来，破绽重击 / 背跃 / 乘隙改成不要求背击（破招重击 / 破军 / 乘隙）。
 可重复执行（整表覆盖）。编辑器里执行：
   py "/Volumes/SSD_UE_Game/projects/ue5_basic_tps/Scripts/SkillRogue/apply_war_runes.py"
@@ -61,8 +61,5 @@ for rid, name, d1, d2, sid, slot, modifier, b1, b2 in RUNES:
     e.set_editor_property("weight", 1.0)
     entries.append(e)
 da.set_editor_property("war_runes", entries)
-# 现在只有 1-1 一关（约 3,000 经验）：约 8 次战纹；做第二关时再调
-da.set_editor_property("rune_exp_thresholds", [200, 250, 300, 350, 400, 450, 500, 550, 650, 750, 900, 1050])
-da.set_editor_property("rune_overflow_growth_multiplier", 1.15)
 unreal.EditorAssetLibrary.save_loaded_asset(da, only_if_is_dirty=False)
 print("war runes:", len(da.get_editor_property("war_runes")))

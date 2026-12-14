@@ -99,7 +99,7 @@ bool ULootWorldSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 	const UWorld* World = GetWorld();
 	if (!World || !World->IsGameWorld()) return false;
 
-	// 背包、技能等菜单开着时也能按 F 拾取（和 WASD 一样）；只有游戏暂停（三选一）或正在往输入框打字（控制台等）时不拾取
+	// 背包、技能等菜单开着时也能按 F 拾取（和 WASD 一样）；只有游戏暂停或正在往输入框打字（控制台等）时不拾取
 	if (UGameplayStatics::IsGamePaused(World)) return false;
 	if (FSlateApplication::IsInitialized())
 	{

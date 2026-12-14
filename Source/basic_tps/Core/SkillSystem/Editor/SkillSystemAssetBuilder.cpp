@@ -1251,18 +1251,16 @@ bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 	Config->ExpThresholdsPerPoint = { 300, 400 };
 	Sub->OverrideConfigForTest(Config);
 
-	// 1. 初始：只会开局技能，没有点数，没有三选一
+	// 1. 初始：只会开局技能，没有点数
 	TestEqual(TEXT("Initial available points is 0"), Sub->GetAvailableSkillPoints(), 0);
-	TestFalse(TEXT("No pick pending at start"), Sub->HasPendingPick());
 	TestTrue(TEXT("Default skill learned"), Sub->IsSkillUnlocked(100004));
 	TestEqual(TEXT("Default skill equipped"), Sub->GetEquippedSkill(0), 100004);
 	TestFalse(TEXT("Cannot equip unlearned 100010"), Sub->EquipSkillToSlot(1, 100010));
 	TestFalse(TEXT("Cannot learn without points"), Sub->LearnSkill(100010));
 
-	// 2. 经验够了得技能点（不弹三选一）
+	// 2. 经验够了得技能点
 	TestEqual(TEXT("299 XP not enough"), Sub->AddSkillExp(299), 0);
 	TestEqual(TEXT("1 more XP -> 1 point"), Sub->AddSkillExp(1), 1);
-	TestFalse(TEXT("Points do not open a pick"), Sub->HasPendingPick());
 
 	// 3. 花 1 点学技能，学会后同槽可切换，不能装到别的槽，不能重复学
 	TestTrue(TEXT("Learn 100010"), Sub->LearnSkill(100010));
@@ -1285,27 +1283,15 @@ bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Damage multiplier grows"), Config->GetMasteryDamageMultiplier(5) > 1.3f);
 	TestTrue(TEXT("Cooldown multiplier shrinks"), Config->GetMasteryCooldownMultiplier(5) < 0.85f);
 
-	// 5. 战纹：专属战纹要学会技能才出；选中 = 第 1 级，再选 = 强化；作用到对应技能
+	// 5. 验证战纹作用范围与强化参数
 	{
 		FWarRuneEntry& Exclusive = Config->WarRunes.AddDefaulted_GetRef();
 		Exclusive.RuneID = TEXT("TestLeap");
 		Exclusive.SkillID = 100010;
 		Exclusive.BonusLv1.Add(TEXT("AreaRadiusPercent"), 35.0f);
 		Exclusive.BonusLv2.Add(TEXT("AreaRadiusPercent"), 65.0f);
-		FWarRuneEntry& Locked = Config->WarRunes.AddDefaulted_GetRef();
-		Locked.RuneID = TEXT("TestLocked");
-		Locked.SkillID = 100011;  // 旋风斩没学
 	}
-	Sub->DebugAddRunePicks(1);
-	TestTrue(TEXT("Rune pick pending"), Sub->HasPendingPick());
-	TestEqual(TEXT("Only learned skill runes offered"), Sub->BuildPickCardViews().Num(), 1);
-	TestTrue(TEXT("Pick rune"), Sub->PickChoice(0));
-	TestEqual(TEXT("Rune level 1"), Sub->GetRuneLevel(TEXT("TestLeap")), 1);
-	Sub->DebugAddRunePicks(1);
-	TestTrue(TEXT("Upgrade rune"), Sub->PickChoice(0));
-	TestEqual(TEXT("Rune level 2"), Sub->GetRuneLevel(TEXT("TestLeap")), 2);
-	Sub->DebugAddRunePicks(1);
-	TestFalse(TEXT("Maxed pool gives no pick"), Sub->HasPendingPick());
+	TestTrue(TEXT("Override rune for skill filtering"), Sub->DebugSetRune(TEXT("TestLeap"), 2));
 	{
 		TArray<const FWarRuneEntry*> Bonuses;
 		Sub->CollectRuneBonuses(100010, 1, Bonuses);

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Containers/Ticker.h"
 #include "Subsystems/LocalPlayerSubsystem.h"
 #include "SkillSystemTypes.h"
 #include "SkillProgressionSubsystem.generated.h"
@@ -10,7 +9,6 @@ class AHeroCharacter;
 class APlayerController;
 class FSkillSystemInputProcessor;
 class USkillScreenWidget;
-class USkillPickWidget;
 class USkillSystemConfigDataAsset;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSkillProgressionChanged);
@@ -21,7 +19,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnSkillSlotEquippedChanged, int32,
  * 技能成长与槽位数组（SlotIndex = 0, 1, 2, ...）管理子系统（规则见 游戏设计/11_技能与战纹.md）。
  * 永久部分：技能经验 → 技能点；技能点用来学技能（每个 1 点）和升槽位精通（每级 1 点，同槽所有技能伤害↑、冷却↓）。技能本身没有等级。
  * 永久部分和装备一样在这次运行里一直保留（切关卡、回营地都不清），以后做存档时一起存。
- * 局内部分（战纹三选一）进入营地关卡（USkillSystemSettings::CampLevel）时清空。
+ * 战纹由已装备的戒指和项链提供，施放时按当前穿戴状态结算。
  */
 UCLASS()
 class BASIC_TPS_API USkillProgressionSubsystem : public ULocalPlayerSubsystem
@@ -118,47 +116,21 @@ public:
 	/** 精通 Lv 的效果说明，例如 "伤害 +16%  ·  冷却 −8%"（Lv0 返回空） */
 	FString DescribeMastery(int32 MasteryLevel) const;
 
-	// ==================== 三选一（战纹） ====================
+	// ==================== 首饰战纹 ====================
 
-	/** 战纹等级（0 = 本局没拿到，1 = 第 1 级，2 = 强化） */
+	/** 战纹等级（0 = 未佩戴，1 = 一件，2 = 两件及以上） */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
 	int32 GetRuneLevel(FName RuneID) const;
-
-	/** 本局战纹进度：当前档内已累计 / 本档所需 / 0~1 */
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
-	void GetRuneExpProgress(int32& OutExpInCurrentStep, int32& OutExpRequiredForNext, float& OutPercent) const;
-
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
-	int32 GetRunePicksEarned() const { return RunePicksEarned; }
-
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
-	int64 GetRunExp() const { return RunExp; }
 
 	/** 这个技能（在 SlotIndex 槽）施放时要加上的所有战纹加成 */
 	void CollectRuneBonuses(int32 SkillID, int32 SlotIndex, TArray<const FWarRuneEntry*>& OutBonuses) const;
 
-	/** 作用到这个技能的本局战纹，例如 "震地余波（强化）、追猎"；没有返回空 */
+	/** 作用到这个技能的首饰战纹，例如 "震地余波（强化）、追猎"；没有返回空 */
 	FString DescribeSkillRunes(int32 SkillID) const;
 
-	/** 调试/测试用：直接给战纹（Level 0 = 去掉） */
+	/** 调试/测试用：临时覆盖战纹等级（Level 0 恢复穿戴值） */
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Rune")
 	bool DebugSetRune(FName RuneID, int32 Level);
-
-	/** 调试/测试用：直接加一次战纹三选一 */
-	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Rune")
-	void DebugAddRunePicks(int32 Count);
-
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Pick")
-	bool HasPendingPick() const { return PickChoices.Num() > 0; }
-
-	/** 当前这一组三选一每张框要显示的内容 */
-	TArray<FSkillPickCardView> BuildPickCardViews() const;
-
-	/** 剩余还要选几次（含当前这一组） */
-	int32 GetPendingPickCount() const;
-
-	/** 选中当前这一组的第 Index 张 */
-	bool PickChoice(int32 Index);
 
 	// ==================== 槽位数组管理 ====================
 
@@ -218,19 +190,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|UI")
 	void CloseSkillScreen();
 
-	/** 三选一界面（有待选时才打开；打开期间游戏暂停） */
-	UFUNCTION(BlueprintCallable, Category = "SkillSystem|UI")
-	void OpenPickScreen();
-
-	UFUNCTION(BlueprintCallable, Category = "SkillSystem|UI")
-	void ClosePickScreen();
-
-	/** 三选一入场动画快结束（或玩家已经点了）时由界面调用：这时才暂停游戏 */
-	void RequestPickPause();
-
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|UI")
-	bool IsPickScreenOpen() const;
-
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|UI")
 	bool IsSkillScreenOpen() const;
 
@@ -255,15 +214,8 @@ private:
 	AHeroCharacter* GetCurrentLocalHero() const;
 	bool IsGameViewportFocused() const;
 	void HandlePreLoadMap(const FString& MapName);
-	void OfferPickIfNeeded();
-	void RollPickChoices();
-	void UpdatePickPause();
-	bool AreOrbsIncoming() const;
-	bool TickPickDelay(float DeltaTime);
-	void StopPickDelay();
 	FString ResolveSkillName(int32 SkillID, const FText& OverrideName) const;
 	FString ResolveSkillDescription(int32 SkillID, const FText& OverrideDesc) const;
-	void ResetRun();
 
 	UPROPERTY(Transient)
 	mutable TObjectPtr<USkillSystemConfigDataAsset> CachedConfig;
@@ -271,21 +223,11 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<USkillScreenWidget> SkillScreen;
 
-	UPROPERTY(Transient)
-	TObjectPtr<USkillPickWidget> PickScreen;
-
 	TSharedPtr<FSkillSystemInputProcessor> InputProcessor;
 	FDelegateHandle PreLoadMapHandle;
 
 	bool bProgressionInitialized = false;
 	bool bPrevShowCursor = false;
-	bool bPausedForPick = false;
-	bool bPickPauseRequested = false;
-
-	/** 等附近经验球吸完再弹三选一 */
-	FTSTicker::FDelegateHandle PickDelayTicker;
-	float PickDelayElapsed = 0.0f;
-	float PickDelayQuietTime = 0.0f;
 
 	int64 TotalSkillExp = 0;
 	int64 ExpConsumedForEarnedPoints = 0;
@@ -299,21 +241,9 @@ private:
 	/** 各槽位精通等级（下标即 SlotIndex，永久） */
 	TArray<int32> SlotMastery;
 
-	/** 当前这一组三选一的候选（战纹 ID；空 = 没有待选） */
-	TArray<FName> PickChoices;
-
-	/** 本局战纹（RuneID → 1 / 2），回营地清空 */
-	TMap<FName, int32> RuneLevels;
-
-	/** 本局战纹经验与次数，回营地清空 */
-	int64 RunExp = 0;
-	int64 RunExpConsumed = 0;
-	int32 RunePicksEarned = 0;
-	int32 RunePicksUsed = 0;
+	TMap<FName, int32> DebugRuneLevels;
 
 	bool DoesRuneApplyTo(const FWarRuneEntry& Rune, int32 SkillID, int32 SlotIndex) const;
-	bool IsRuneRelevantToEquipped(const FWarRuneEntry& Rune) const;
-	FString DescribeRuneTarget(const FWarRuneEntry& Rune) const;
 
 	/** 各槽位当前装备的技能 ID 数组（下标即 SlotIndex，0 = 空槽） */
 	TArray<int32> EquippedSkillSlots;

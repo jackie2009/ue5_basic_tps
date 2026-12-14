@@ -23,6 +23,9 @@ enum class EEquipSlot : uint8
 	MAX UMETA(Hidden)
 };
 
+// 首饰的被动栏存战纹 ID。两个戒指位共用同一底材。
+inline constexpr EEquipSlot JewelrySlots[] = { EEquipSlot::Finger1, EEquipSlot::Finger2, EEquipSlot::Neck };
+
 /** 道具品质（对应暗黑2与旧项目 quality 枚举） */
 UENUM(BlueprintType)
 enum class EItemQuality : uint8
@@ -244,7 +247,7 @@ struct BASIC_TPS_API FItemInstance
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
 	TMap<int32, int32> DynamicAttributes;
 
-	/** 生成时抽取，独立于属性词缀，随物品实例移动。 */
+	/** 首饰存战纹 ID，其他装备存独立被动 ID。生成后随物品实例移动。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
 	TArray<FName> PassiveIDs;
 

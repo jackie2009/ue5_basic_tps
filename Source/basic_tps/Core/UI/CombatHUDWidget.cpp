@@ -327,7 +327,7 @@ void UCombatHUDWidget::UpdateExpBar(float DeltaTime)
 		return;
 	}
 
-	// 营地里没有战纹进度，不显示经验条
+	// 营地里不显示经验条
 	const USkillSystemSettings* SkillSettings = GetDefault<USkillSystemSettings>();
 	const bool bInCamp = SkillSettings && !SkillSettings->CampLevel.IsNull()
 		&& UGameplayStatics::GetCurrentLevelName(this, true) == SkillSettings->CampLevel.GetAssetName();
@@ -343,10 +343,9 @@ void UCombatHUDWidget::UpdateExpBar(float DeltaTime)
 	int32 InStep = 0;
 	int32 Required = 0;
 	float Target = 0.0f;
-	// HUD 经验条 = 本局战纹进度（满了弹战纹三选一）；永久技能经验看技能页
-	Progression->GetRuneExpProgress(InStep, Required, Target);
-	const int32 Earned = Progression->GetRunePicksEarned();
-	const int64 Total = Progression->GetRunExp();
+	Progression->GetNextPointExpProgress(InStep, Required, Target);
+	const int32 Earned = Progression->GetEarnedSkillPoints();
+	const int64 Total = Progression->GetTotalSkillExp();
 
 	if (ExpLastEarnedPoints < 0 || Total < ExpLastTotal || Earned < ExpLastEarnedPoints)
 	{

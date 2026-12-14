@@ -17,7 +17,7 @@
 
 namespace GameMenuStyle
 {
-	constexpr int32 TabBarZOrder = 58;   // 在背包（50）、技能面板（55）之上，三选一（60）之下
+	constexpr int32 TabBarZOrder = 58;   // 在背包（50）、技能面板（55）之上
 }
 
 /** Slate 输入预处理：Esc / Tab / Q / E 在游戏输入之前处理；Tick 里同步顶部页签 */
@@ -199,7 +199,7 @@ void UGameMenuSubsystem::OpenPage(EGameMenuPage Page)
 		if (UItemSystemUISubsystem* Inv = GetInventory()) Inv->OpenInventory();
 		break;
 	case EGameMenuPage::Skills:
-		if (USkillProgressionSubsystem* Skills = GetSkills()) Skills->OpenSkillScreen();  // 有没选的战纹时会改开三选一
+		if (USkillProgressionSubsystem* Skills = GetSkills()) Skills->OpenSkillScreen();
 		break;
 	default:
 		return;
@@ -220,9 +220,7 @@ void UGameMenuSubsystem::ToggleMenu()
 		CloseMenu();
 		return;
 	}
-	const USkillProgressionSubsystem* Skills = GetSkills();
-	const bool bPendingPick = Skills && Skills->HasPendingPick();
-	OpenPage(bPendingPick ? EGameMenuPage::Skills : LastPage);
+	OpenPage(LastPage);
 }
 
 void UGameMenuSubsystem::SwitchPage(int32 Step)
@@ -252,11 +250,6 @@ bool UGameMenuSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 	if (bIsRepeat)
 	{
 		return false;
-	}
-	const USkillProgressionSubsystem* Skills = GetSkills();
-	if (Skills && Skills->IsPickScreenOpen())
-	{
-		return Key == MenuKey();  // 三选一必须选完，Tab 不关它
 	}
 	// 营地商人交易界面开着：Tab 只负责关它
 	if (UItemSystemUISubsystem* Inv = GetInventory(); Inv && Inv->IsShopOpen())
@@ -297,9 +290,8 @@ bool UGameMenuSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 
 void UGameMenuSubsystem::SyncTabBar()
 {
-	const USkillProgressionSubsystem* Skills = GetSkills();
 	const EGameMenuPage Page = GetOpenPage();
-	const bool bShow = Page != EGameMenuPage::Count && !(Skills && Skills->IsPickScreenOpen());
+	const bool bShow = Page != EGameMenuPage::Count;
 	if (!bShow)
 	{
 		if (TabBar && TabBar->IsInViewport())

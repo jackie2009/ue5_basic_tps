@@ -29,10 +29,6 @@ void UDeathDialogWidget::NativeConstruct()
 		}
 		if (USkillProgressionSubsystem* SkillSub = LP->GetSubsystem<USkillProgressionSubsystem>())
 		{
-			if (SkillSub->IsPickScreenOpen())
-			{
-				SkillSub->ClosePickScreen();
-			}
 			if (SkillSub->IsSkillScreenOpen())
 			{
 				SkillSub->CloseSkillScreen();

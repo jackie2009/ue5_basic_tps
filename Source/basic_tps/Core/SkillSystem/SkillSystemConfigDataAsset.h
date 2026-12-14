@@ -64,17 +64,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "WarRune", meta = (DisplayName = "战纹", TitleProperty = "DisplayName"))
 	TArray<FWarRuneEntry> WarRunes;
 
-	/** 局内战纹进度：每攒满一档弹一次战纹三选一（单级经验增量；回营地清零） */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "WarRune", meta = (ClampMin = "1", DisplayName = "战纹经验门槛"))
-	TArray<int32> RuneExpThresholds;
-
-	/** 超出战纹门槛表后的递推倍率 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "WarRune", meta = (ClampMin = "1.0", ClampMax = "3.0"))
-	float RuneOverflowGrowthMultiplier = 1.15f;
-
-	/** 第 PickIndex（从 0 开始）次战纹所需的单级经验增量 */
-	int32 GetRuneExpRequired(int32 PickIndex) const;
-
 	const FWarRuneEntry* FindRune(FName RuneID) const;
 
 	/** 精通 Lv 时的伤害倍率 / 冷却倍率 */

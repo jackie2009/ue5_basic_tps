@@ -35,19 +35,11 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "UI")
 	int32 ZOrder = 55;
 
-	/** 进入这个关卡（营地）时清空本局战纹与战纹进度（学会的技能、技能点、槽位精通保留） */
-	UPROPERTY(Config, EditAnywhere, Category = "Progression", meta = (DisplayName = "回到此关卡时清空战纹"))
+	/** 死亡或菜单返回的营地关卡 */
+	UPROPERTY(Config, EditAnywhere, Category = "Progression", meta = (DisplayName = "营地关卡"))
 	TSoftObjectPtr<UWorld> CampLevel = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/Camp/Lvl_Camp01.Lvl_Camp01")));
 
 	/** 怪物击杀技能经验倍率（默认 1.0；调试/测试可临时调大） */
 	UPROPERTY(Config, EditAnywhere, Category = "Progression", meta = (ClampMin = "0.0", ClampMax = "100.0"))
 	float SkillExpMultiplier = 1.0f;
-
-	/** 攒够一次战纹时，附近还有会自己飞过来的经验球 / 金币球，就等它们都吸完再弹三选一；最后一颗吸完后再等这么久（吸收特效播完） */
-	UPROPERTY(Config, EditAnywhere, Category = "Progression", meta = (DisplayName = "三选一：吸完球后再等（秒）", ClampMin = "0.0", ClampMax = "2.0"))
-	float PickOrbSettleSeconds = 0.3f;
-
-	/** 等球最多等多久，到时间不管还有没有球都弹 */
-	UPROPERTY(Config, EditAnywhere, Category = "Progression", meta = (DisplayName = "三选一：等球最长（秒）", ClampMin = "0.0", ClampMax = "10.0"))
-	float PickOrbMaxWaitSeconds = 3.0f;
 };

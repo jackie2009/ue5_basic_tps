@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 PIE 自动测试战纹（营地，有训练木桩）。编辑器里执行，不要先开 PIE。
-结果写 Saved/WarRunePIE.txt；最后弹出战纹三选一并停住（PIE 不自动结束，方便截图）。
+结果写 Saved/WarRunePIE.txt，完成后结束 PIE。
 """
 import os, time, traceback, unreal
 
@@ -48,14 +48,8 @@ def run():
     sub.debug_set_learned(THROW, True)
     sub.equip_skill_to_slot(1, LEAP)
 
-    # 1. 经验：战纹进度与技能点各算各的
-    w("加经验 199", sub.add_skill_exp(199), "战纹次数", sub.get_rune_picks_earned(), "有三选一", sub.has_pending_pick())
-    w("再 +1", sub.add_skill_exp(1), "战纹次数", sub.get_rune_picks_earned(), "有三选一", sub.has_pending_pick())
-    yield 2.0
-    w("等球后三选一打开", sub.is_pick_screen_open())
-    sub.close_pick_screen()
-    sub.reset_progression()
-    sub.debug_set_learned(LEAP, True); sub.debug_set_learned(THROW, True); sub.equip_skill_to_slot(1, LEAP)
+    # 1. 经验只累计技能点
+    w("加经验 1500", sub.add_skill_exp(1500), "可用技能点", sub.get_available_skill_points())
     yield 0.5
 
     # 2. 专属战纹加到技能实例上（没拿 / 第 1 级 / 强化）
@@ -93,13 +87,7 @@ def run():
     cast(0, "重击（怒涌/乘隙）", []); yield 3.2
     w("技能页战纹说明 跳斩:", sub.describe_skill_runes(LEAP) if hasattr(sub, "describe_skill_runes") else "(C++ only)")
 
-    # 4. 回营地清空战纹（模拟）：reset_progression 会清；这里只看等级
     w("战纹等级", {r: sub.get_rune_level(r) for r in ["HeavyShockwave", "HeavyOpening", "Chase", "Opening", "RageSurge", "LeapQuake", "LeapCrush"]})
-
-    # 5. 弹一次三选一停住截图
-    sub.debug_add_rune_picks(2)
-    yield 2.5
-    w("三选一打开", sub.is_pick_screen_open(), "剩余", sub.has_pending_pick())
 
 def tick(dt):
     try:
@@ -118,7 +106,7 @@ def tick(dt):
         try:
             st["wake"] = now + next(st["gen"])
         except StopIteration:
-            finish(end=False)
+            finish()
     except Exception:
         w("FATAL:\n" + traceback.format_exc()); finish()
 

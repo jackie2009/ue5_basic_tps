@@ -42,7 +42,7 @@ struct BASIC_TPS_API FSkillUnlockEntry
 };
 
 /**
- * 一条战纹（局内三选一拿到，回营地清空；规则见 游戏设计/11_技能与战纹.md 第 3、4 节）。
+ * 一条战纹（由戒指和项链提供，同名两件强化；规则见 游戏设计/11_技能与战纹.md 第 3、4 节）。
  * 施放时按等级选择参数，传给独立效果或技能本身。
  */
 USTRUCT(BlueprintType)
@@ -50,7 +50,7 @@ struct BASIC_TPS_API FWarRuneEntry
 {
 	GENERATED_BODY()
 
-	/** 唯一 ID（英文，不要改，局内记录按它存） */
+	/** 唯一 ID（英文，不要改，首饰实例按它存） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune")
 	FName RuneID;
 
@@ -85,7 +85,7 @@ struct BASIC_TPS_API FWarRuneEntry
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "强化后加成"))
 	TMap<FName, float> BonusLv2;
 
-	/** 出现权重（再乘上「已装备 ×3 / 已学会 ×1 / 通用 ×2」） */
+	/** 首饰生成权重，0 表示不再生成 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (ClampMin = "0.0"))
 	float Weight = 1.0f;
 
@@ -171,47 +171,4 @@ struct BASIC_TPS_API FSkillNodeViewState
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	bool bMissingRequiredShield = false;
 
-};
-
-/** 三选一里一张框要显示的内容（战纹三选一用；界面只认这个，不关心背后是什么） */
-USTRUCT(BlueprintType)
-struct BASIC_TPS_API FSkillPickCardView
-{
-	GENERATED_BODY()
-
-	/** 顶部小字，例如 "专属战纹    /    Q  跳斩" */
-	UPROPERTY(BlueprintReadOnly, Category = "Pick")
-	FText Category;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Pick")
-	FText Title;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Pick")
-	FText Description;
-
-	/** 例如 "新战纹" / "强化   2 / 2" */
-	UPROPERTY(BlueprintReadOnly, Category = "Pick")
-	FText Tag;
-
-	/** 选中时 Tag 换成这句，例如 "获得！" */
-	UPROPERTY(BlueprintReadOnly, Category = "Pick")
-	FText PickedTag;
-
-	/** 红字提示，例如 "需在菜单把 Q 槽切换为 跳斩" */
-	UPROPERTY(BlueprintReadOnly, Category = "Pick")
-	FText Requirement;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Pick")
-	FText Meta;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Pick")
-	TSoftObjectPtr<UTexture2D> Icon;
-
-	/** 图标缺省时显示的字 */
-	UPROPERTY(BlueprintReadOnly, Category = "Pick")
-	FText Fallback;
-
-	/** 强化（不是第一次拿到） */
-	UPROPERTY(BlueprintReadOnly, Category = "Pick")
-	bool bUpgrade = false;
 };

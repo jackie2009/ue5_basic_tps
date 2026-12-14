@@ -93,7 +93,7 @@ namespace CombatCalcInternal
 			}
 		}
 
-		// 击杀怪物掉落技能经验球（玩家靠近磁吸吸收后入账并按阈值弹出三选一；避免击杀同帧打断死亡演出）
+		// 击杀怪物掉落技能经验球（玩家靠近磁吸吸收后入账，累计获得技能点）
 		if (IsHero(Attacker))
 		{
 			if (AMonsterCharacter* MonsterVictim = Cast<AMonsterCharacter>(Victim))

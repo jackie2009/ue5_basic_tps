@@ -31,7 +31,7 @@ struct BASIC_TPS_API FEquipmentPassive
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, meta = (DisplayName = "精良"))
 	bool bSuperior = false;
 
-	/** 填底材部位，两个戒指位共用 Finger1。 */
+	/** 填非首饰底材部位。戒指和项链使用战纹池。 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	TArray<EEquipSlot> Slots;
 
