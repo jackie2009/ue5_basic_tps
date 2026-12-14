@@ -43,3 +43,15 @@ Content/SplineLayout/DA_SplineLayout.uasset
 
 # 菜单贴图提交 Content/UI/Menu/Art 下的 UE 资产，PNG 仅供本地重导入
 /SourceArt/UI/Menu/T_*.png
+
+# External art directories (Windows junctions and macOS symlinks)
+/Content/Old_Rome
+/Content/Roman_and_Celtic_pack
+/Content/Thornfall
+/Content/MedievalProps_V02_Meshingun
+/Content/NordicVillage
+/Content/FoliagePack_Meshingun
+/Content/NPC_Characters_Pack
+/Content/RocksBoulders
+/Content/Foliage_Sets
+/Content/OldMines
