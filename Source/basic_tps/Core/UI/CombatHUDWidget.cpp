@@ -2,6 +2,7 @@
 
 #include "CombatHUDRagePipWidget.h"
 #include "CombatHUDSkillSlotWidget.h"
+#include "SessionStats.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/HorizontalBox.h"
@@ -105,6 +106,7 @@ void UCombatHUDWidget::NativeDestruct()
 void UCombatHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	SessionStats::Refresh(SessionTimeText, SessionFpsText, NextStatsRefresh);
 
 	AHeroCharacter* Hero = ResolveHeroCharacter();
 	if (Hero)

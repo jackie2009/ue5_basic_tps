@@ -248,6 +248,14 @@ protected:
 	TObjectPtr<UTextBlock> PotionHotkeyText = nullptr;
 
 private:
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> SessionTimeText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> SessionFpsText;
+
+	double NextStatsRefresh = 0.0;
+
 	void InitializeBoundWidgets();
 	void SyncHintKeyLabels();
 	void RebuildSkillStripWidgets();

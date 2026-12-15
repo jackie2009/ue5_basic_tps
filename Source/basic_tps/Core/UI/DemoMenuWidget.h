@@ -20,6 +20,16 @@ protected:
 	virtual void NativeOnInitialized() override;
 
 private:
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> SessionTimeText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> SessionFpsText;
+
+	double NextStatsRefresh = 0.0;
+
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> ContinueButton;
 

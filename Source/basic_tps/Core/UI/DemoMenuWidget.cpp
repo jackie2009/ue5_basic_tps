@@ -5,6 +5,13 @@
 #include "GameFramework/GameUserSettings.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Scalability.h"
+#include "SessionStats.h"
+
+void UDemoMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	SessionStats::Refresh(SessionTimeText, SessionFpsText, NextStatsRefresh);
+}
 
 void UDemoMenuWidget::NativeOnInitialized()
 {
