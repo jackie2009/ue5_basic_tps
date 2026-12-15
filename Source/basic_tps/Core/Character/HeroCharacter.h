@@ -388,6 +388,16 @@ public:
 	/** 伤害流水线调用：按格挡几率判定这一下有没有被盾挡住，挡住就播左臂格挡动作和音效 */
 	bool RollPassiveBlock(const ACombatCharacter* Attacker);
 
+	/**
+	 * 副手暂时不在手上（比如盾牌被投出去）：期间格挡几率为 0。
+	 * 用计数，离手和回手必须成对调用；多个来源同时离手也不会提前恢复。
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Block", meta = (DisplayName = "设置副手离手"))
+	void SetOffhandAway(bool bAway);
+
+	UFUNCTION(BlueprintPure, Category = "Combat|Block", meta = (DisplayName = "副手是否离手"))
+	bool IsOffhandAway() const { return OffhandAwayCount > 0; }
+
 	/** 编辑器脚本用：把骨架上的插槽放进指定插槽组（Python 改不了插槽组）。左臂格挡插槽要单独一组，播放时才不会停掉攻击动作 */
 	UFUNCTION(BlueprintCallable, Category = "Hero|Editor")
 	static bool SetSkeletonSlotGroup(USkeleton* Skeleton, FName SlotName, FName GroupName);
@@ -433,6 +443,8 @@ public:
 	virtual void SelfOnHurt(float Damage, FVector HitLocation, bool bHitReact = true) override;
 
 private:
+	/** 副手离手计数（SetOffhandAway） */
+	int32 OffhandAwayCount = 0;
 	void HandlePotionInput() { TryDrinkPotion(); }
 	void HandleSprintPressed() { bSprintHeld = true; }
 	void HandleSprintReleased() { bSprintHeld = false; bSprintLockedOut = false; }

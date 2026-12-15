@@ -1026,11 +1026,16 @@ void AHeroCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompo
 
 float AHeroCharacter::GetBlockChance() const
 {
-	if (!USkillLogicBase::HasEquippedShield(this))
+	if (!USkillLogicBase::HasEquippedShield(this) || IsOffhandAway())
 	{
 		return 0.0f;
 	}
 	return FMath::Clamp(static_cast<float>(GetHeroAttr(AttributeEnum::Block)), 0.0f, BlockChanceCap);
+}
+
+void AHeroCharacter::SetOffhandAway(bool bAway)
+{
+	OffhandAwayCount = FMath::Max(0, OffhandAwayCount + (bAway ? 1 : -1));
 }
 
 bool AHeroCharacter::RollPassiveBlock(const ACombatCharacter* Attacker)

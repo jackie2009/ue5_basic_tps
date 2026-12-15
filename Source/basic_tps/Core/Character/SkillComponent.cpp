@@ -189,6 +189,11 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Mas
     }
     InitSkillVfxContext.SkillBaseVo = SkillVo;
     InitSkillVfxContext.SkillLogic = SkillLogicData;
+    if (HeroAttacker)
+    {
+        // 新的一次出招：清掉这个技能逻辑实例的“已判定命中被动”记录（普攻会复用同一个实例）
+        UEquipmentComponent::NotifyCastStarted(HeroAttacker, SkillLogicData);
+    }
     ActiveSkillLogic = SkillLogicData;
     ActiveSkillLogic->Init(Attacker, this, InitSkillVfxContext);
     ActiveSkillLogic->ExecuteOnStart();

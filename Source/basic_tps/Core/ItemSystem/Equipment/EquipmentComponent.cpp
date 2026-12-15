@@ -72,13 +72,50 @@ FItemInstance UEquipmentComponent::GetItem(EEquipSlot Slot) const
 	return Slots.IsValidIndex(Index) ? Slots[Index] : FItemInstance();
 }
 
-void UEquipmentComponent::TriggerPassives(AHeroCharacter* Hero, EEquipmentTrigger Event, ACombatCharacter* Other)
+void UEquipmentComponent::MarkHitSourceUsed(const UObject* Source)
+{
+	if (!Source) return;
+	UsedHitSources.RemoveAll([](const TWeakObjectPtr<const UObject>& Entry) { return !Entry.IsValid(); });
+	constexpr int32 MaxTrackedSources = 32;
+	if (UsedHitSources.Num() >= MaxTrackedSources)
+	{
+		UsedHitSources.RemoveAt(0);
+	}
+	UsedHitSources.Add(Source);
+}
+
+bool UEquipmentComponent::IsHitSourceUsed(const UObject* Source) const
+{
+	if (!Source) return false;
+	for (const TWeakObjectPtr<const UObject>& Entry : UsedHitSources)
+	{
+		if (Entry.Get() == Source) return true;
+	}
+	return false;
+}
+
+void UEquipmentComponent::NotifyCastStarted(AHeroCharacter* Hero, const UObject* Source)
+{
+	if (!Source || !IsValid(Hero) || !Hero->GetController()) return;
+	if (UEquipmentComponent* Gear = Hero->GetController()->FindComponentByClass<UEquipmentComponent>())
+	{
+		Gear->UsedHitSources.RemoveAll([Source](const TWeakObjectPtr<const UObject>& Entry) { return !Entry.IsValid() || Entry.Get() == Source; });
+	}
+}
+
+void UEquipmentComponent::TriggerPassives(AHeroCharacter* Hero, EEquipmentTrigger Event, ACombatCharacter* Other, const UObject* HitSource)
 {
 	if (!IsValid(Hero) || !Hero->IsAlive() || !Hero->GetController() || !Hero->GetWorld()) return;
 	UEquipmentComponent* Gear = Hero->GetController()->FindComponentByClass<UEquipmentComponent>();
 	if (!Gear) return;
 	if (Event == EEquipmentTrigger::WeaponAttack && !Gear->Slots[static_cast<int32>(EEquipSlot::MainHand)].IsValid()) return;
 	if (Event == EEquipmentTrigger::ShieldAttack && !Gear->Slots[static_cast<int32>(EEquipSlot::SubHand)].IsValid()) return;
+	if (Event == EEquipmentTrigger::Hit && HitSource)
+	{
+		// 同一次出招只判定一次“命中目标”
+		if (Gear->IsHitSourceUsed(HitSource)) return;
+		Gear->MarkHitSourceUsed(HitSource);
+	}
 
 	const USkillProgressionSubsystem* Sub = USkillProgressionSubsystem::GetForActor(Hero);
 	const USkillSystemConfigDataAsset* Config = Sub ? Sub->GetConfig() : nullptr;
@@ -103,6 +140,8 @@ void UEquipmentComponent::TriggerPassives(AHeroCharacter* Hero, EEquipmentTrigge
 	for (TSubclassOf<USkillLogicBase> SkillClass : Pending)
 	{
 		USkillLogicBase* Logic = NewObject<USkillLogicBase>(Hero, SkillClass);
+		// 被动自己打出的伤害不再触发“命中目标”被动
+		Gear->MarkHitSourceUsed(Logic);
 		FEffectContext Context{};
 		Context.Instigator = Hero;
 		Context.TargetActor = IsValid(Other) ? Other : nullptr;

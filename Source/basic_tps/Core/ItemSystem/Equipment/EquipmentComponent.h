@@ -46,11 +46,24 @@ public:
 
 	const TArray<FItemInstance>& GetAllSlots() const { return Slots; }
 
-	/** 向当前已穿戴的装备发送事件。同名被动共享冷却，换装不会清空。 */
-	static void TriggerPassives(AHeroCharacter* Hero, EEquipmentTrigger Event, ACombatCharacter* Other = nullptr);
+	/**
+	 * 向当前已穿戴的装备发送事件。同名被动共享冷却，换装不会清空。
+	 * HitSource：这一下伤害来自哪次出招（技能逻辑实例）。“命中目标”事件同一次出招只判定一次
+	 * （多段、弹射、范围技能都只算第一下）；装备被动自己打出的伤害不会再触发“命中目标”。
+	 */
+	static void TriggerPassives(AHeroCharacter* Hero, EEquipmentTrigger Event, ACombatCharacter* Other = nullptr, const UObject* HitSource = nullptr);
+
+	/** 英雄开始一次新的出招。普攻等会复用同一个技能逻辑实例，开始新的一下时清掉它的“已判定命中”记录。 */
+	static void NotifyCastStarted(AHeroCharacter* Hero, const UObject* Source);
 
 private:
+	/** 记录已经判定过“命中目标”的出招；装备被动生成的出招一开始就记进来 */
+	void MarkHitSourceUsed(const UObject* Source);
+	bool IsHitSourceUsed(const UObject* Source) const;
+
 	TMap<FName, double> PassiveReadyTimes;
+
+	TArray<TWeakObjectPtr<const UObject>> UsedHitSources;
 
 	UPROPERTY()
 	TArray<FItemInstance> Slots;

@@ -366,10 +366,10 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
         Result.Victim->BuffComp->PostDamageProcess(Result);
     }
 
-    // 只分发直接命中。附加伤害由 ApplyExtraDamage 结算，不会递归触发。
+    // 只分发直接命中。附加伤害由 ApplyExtraDamage 结算，不会递归触发；“命中目标”同一次出招只判定一次。
     if (bVictimAliveBeforeHit && Attacker != Defencer && !Result.bIsMiss && !Result.Calc.bIsExtraDamage && Result.FinalDamage > 0)
     {
-        UEquipmentComponent::TriggerPassives(Cast<AHeroCharacter>(Attacker), EEquipmentTrigger::Hit, Defencer);
+        UEquipmentComponent::TriggerPassives(Cast<AHeroCharacter>(Attacker), EEquipmentTrigger::Hit, Defencer, EffectContext.SkillLogic.Get());
         UEquipmentComponent::TriggerPassives(Cast<AHeroCharacter>(Defencer), EEquipmentTrigger::TakeHit, Attacker);
     }
     return Result;
