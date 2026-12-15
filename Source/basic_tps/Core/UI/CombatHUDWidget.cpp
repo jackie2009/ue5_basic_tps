@@ -13,6 +13,8 @@
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Engine/LocalPlayer.h"
 #include "Kismet/GameplayStatics.h"
 #include "UObject/UnrealType.h"
@@ -36,6 +38,7 @@ namespace CombatHUDRuntimeStyle
 {
 	constexpr float SkillSlotGap = 6.0f;
 	constexpr float RageFlamePadX = 1.5f;
+	constexpr float RageFlamePadY = 2.5f;
 
 	constexpr float ExpCatchupDelay = 0.12f;
 	constexpr float ExpCatchupSpeed = 7.0f;
@@ -266,21 +269,43 @@ void UCombatHUDWidget::RebuildRageFlameWidgets(int32 MaxCount)
 		return;
 	}
 
-	for (int32 i = 0; i < ClampedMax; ++i)
+	RagePipWidgets.SetNumZeroed(ClampedMax);
+	if (UVerticalBox* VBox = Cast<UVerticalBox>(RageFlamesBox))
 	{
-		UCombatHUDRagePipWidget* Pip = CreateWidget<UCombatHUDRagePipWidget>(this, RagePipWidgetClass);
-		if (!Pip)
+		// 竖排从下往上充能：顶部先加高序号格子，底部是第 0 格
+		for (int32 Idx = ClampedMax - 1; Idx >= 0; --Idx)
 		{
-			continue;
+			UCombatHUDRagePipWidget* Pip = CreateWidget<UCombatHUDRagePipWidget>(this, RagePipWidgetClass);
+			if (!Pip)
+			{
+				continue;
+			}
+			if (UVerticalBoxSlot* FlameVSlot = VBox->AddChildToVerticalBox(Pip))
+			{
+				FlameVSlot->SetPadding(FMargin(0.0f, CombatHUDRuntimeStyle::RageFlamePadY));
+				FlameVSlot->SetHorizontalAlignment(HAlign_Center);
+				FlameVSlot->SetVerticalAlignment(VAlign_Center);
+			}
+			RagePipWidgets[Idx] = Pip;
 		}
-
-		if (UHorizontalBoxSlot* FlameSlot = RageFlamesBox->AddChildToHorizontalBox(Pip))
+	}
+	else if (UHorizontalBox* HBox = Cast<UHorizontalBox>(RageFlamesBox))
+	{
+		for (int32 Idx = 0; Idx < ClampedMax; ++Idx)
 		{
-			FlameSlot->SetPadding(FMargin(CombatHUDRuntimeStyle::RageFlamePadX, 0.0f));
-			FlameSlot->SetHorizontalAlignment(HAlign_Center);
-			FlameSlot->SetVerticalAlignment(VAlign_Center);
+			UCombatHUDRagePipWidget* Pip = CreateWidget<UCombatHUDRagePipWidget>(this, RagePipWidgetClass);
+			if (!Pip)
+			{
+				continue;
+			}
+			if (UHorizontalBoxSlot* FlameHSlot = HBox->AddChildToHorizontalBox(Pip))
+			{
+				FlameHSlot->SetPadding(FMargin(CombatHUDRuntimeStyle::RageFlamePadX, 0.0f));
+				FlameHSlot->SetHorizontalAlignment(HAlign_Center);
+				FlameHSlot->SetVerticalAlignment(VAlign_Center);
+			}
+			RagePipWidgets[Idx] = Pip;
 		}
-		RagePipWidgets.Add(Pip);
 	}
 }
 
@@ -675,8 +700,10 @@ void UCombatHUDWidget::ApplyDesignTimePreview()
 			{
 				KeyCap = SkillConfig->SlotCatalogs[SlotIdx].KeyCapLabel.ToString();
 			}
-			const float PreviewCd = (SlotIdx == 1) ? 0.4f : -1.0f;
-			SlotWidget->SetDesignTimePreview(KeyCap, FString::Printf(TEXT("技能槽 %d"), SlotIdx + 1), PreviewCd);
+			const int32 PreviewRageCost = (SlotIdx == 0) ? 2 : 0;
+			const float PreviewCurRage = 1.6f;
+			const float PreviewCd = (SlotIdx == 1) ? 0.4f : 1.0f;
+			SlotWidget->SetDesignTimePreview(KeyCap, FString::Printf(TEXT("技能槽 %d"), SlotIdx + 1), PreviewCd, PreviewRageCost, PreviewCurRage);
 		}
 	}
 
@@ -934,6 +961,7 @@ void UCombatHUDWidget::UpdatePotionSlot(AHeroCharacter* InHero)
 
 void UCombatHUDWidget::UpdateSkillSlotCooldowns(AHeroCharacter* InHero, float DeltaTime)
 {
+	const float CurrentRageValue = IsValid(InHero) ? InHero->GetCurrentRage() : 0.0f;
 	for (int32 SlotIdx = 0; SlotIdx < SkillSlotWidgets.Num(); ++SlotIdx)
 	{
 		UCombatHUDSkillSlotWidget* SlotWidget = SkillSlotWidgets[SlotIdx];
@@ -942,10 +970,11 @@ void UCombatHUDWidget::UpdateSkillSlotCooldowns(AHeroCharacter* InHero, float De
 			continue;
 		}
 		const int32 SkillID = IsValid(InHero) ? InHero->GetEquippedSkillID(SlotIdx) : 0;
+		const int32 RageCost = (SkillID > 0 && IsValid(InHero)) ? InHero->GetSkillRageCostByID(SkillID) : 0;
 		const float Cd = (SkillID > 0 && IsValid(InHero->SkillComp))
 			? InHero->SkillComp->GetSkillCooldownFraction(SkillID)
 			: 0.0f;
-		SlotWidget->UpdateCooldownVisual(Cd, SkillID > 0, DeltaTime);
+		SlotWidget->UpdateResourceVisual(RageCost, CurrentRageValue, Cd, SkillID > 0, DeltaTime);
 	}
 }
 

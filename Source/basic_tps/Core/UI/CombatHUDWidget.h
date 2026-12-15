@@ -15,6 +15,7 @@ class UHorizontalBox;
 class UHorizontalBoxSlot;
 class UImage;
 class UOverlay;
+class UPanelWidget;
 class UProgressBar;
 class USizeBox;
 class UTextBlock;
@@ -158,7 +159,7 @@ protected:
 	TObjectPtr<UProgressBar> PlayerHealthFillBar = nullptr;
 
 	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UHorizontalBox> RageFlamesBox = nullptr;
+	TObjectPtr<UPanelWidget> RageFlamesBox = nullptr;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> StaminaStatusText = nullptr;
