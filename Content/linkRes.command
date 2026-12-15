@@ -9,6 +9,7 @@ resources=(
     NordicVillage
     FoliagePack_Meshingun
     NPC_Characters_Pack
+    RocksBoulders2
     # Foliage_Sets
     # OldMines
 )
