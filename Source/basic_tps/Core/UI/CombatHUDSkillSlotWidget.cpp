@@ -1,6 +1,7 @@
 #include "CombatHUDSkillSlotWidget.h"
 
 #include "Components/Border.h"
+#include "Components/HorizontalBox.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 
@@ -48,26 +49,80 @@ void UCombatHUDSkillSlotWidget::RefreshSlotDisplay(const FString& InSkillName, b
 	}
 }
 
-void UCombatHUDSkillSlotWidget::UpdateCooldownVisual(float CooldownFraction, bool bHasValidSkill, float DeltaTime)
+void UCombatHUDSkillSlotWidget::ApplyRageBars(int32 RageCost, float CurrentRage)
 {
-	if (IsValid(CdBar))
+	UProgressBar* Bars[MaxRageBars] = { RageBar_0, RageBar_1, RageBar_2, RageBar_3, RageBar_4 };
+	const int32 ShowCount = FMath::Clamp(RageCost, 0, MaxRageBars);
+	if (IsValid(RageBarsBox))
 	{
-		if (CooldownFraction > 0.0f)
+		RageBarsBox->SetVisibility(ShowCount > 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	const bool bSkillRageReady = (ShowCount > 0) && (CurrentRage >= static_cast<float>(ShowCount) - 1e-3f);
+	for (int32 Idx = 0; Idx < MaxRageBars; ++Idx)
+	{
+		if (!IsValid(Bars[Idx]))
 		{
-			CdBar->SetPercent(1.0f - CooldownFraction);
-			CdBar->SetVisibility(ESlateVisibility::HitTestInvisible);
+			continue;
+		}
+		if (Idx < ShowCount)
+		{
+			const float SegFill = FMath::Clamp(CurrentRage - static_cast<float>(Idx), 0.0f, 1.0f);
+			Bars[Idx]->SetVisibility(ESlateVisibility::HitTestInvisible);
+			Bars[Idx]->SetPercent(SegFill);
+			// 未攒满技能所需全部怒气前统一显示白色进度；全部满格后变为亮黄色
+			Bars[Idx]->SetFillColorAndOpacity(bSkillRageReady ? RageReadyFillColor : RageChargingFillColor);
 		}
 		else
 		{
+			Bars[Idx]->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+}
+
+void UCombatHUDSkillSlotWidget::UpdateResourceVisual(int32 RageCost, float CurrentRage, float CooldownFraction, bool bHasValidSkill, float DeltaTime)
+{
+	const bool bUseRageBars = bHasValidSkill && RageCost > 0;
+	if (!bHasValidSkill)
+	{
+		if (IsValid(CdBar))
+		{
 			CdBar->SetVisibility(ESlateVisibility::Hidden);
+		}
+		ApplyRageBars(0, 0.0f);
+	}
+	else if (bUseRageBars)
+	{
+		if (IsValid(CdBar))
+		{
+			CdBar->SetVisibility(ESlateVisibility::Hidden);
+		}
+		ApplyRageBars(RageCost, CurrentRage);
+	}
+	else
+	{
+		ApplyRageBars(0, 0.0f);
+		if (IsValid(CdBar))
+		{
+			CdBar->SetVisibility(ESlateVisibility::HitTestInvisible);
+			if (CooldownFraction > 0.0f)
+			{
+				CdBar->SetPercent(1.0f - CooldownFraction);
+				CdBar->SetFillColorAndOpacity(CdRechargingFillColor);
+			}
+			else
+			{
+				// CD 就绪后不隐藏，保持亮黄色满格常驻
+				CdBar->SetPercent(1.0f);
+				CdBar->SetFillColorAndOpacity(CdReadyFillColor);
+			}
 		}
 	}
 
-	if (LastCooldown > 0.0f && CooldownFraction <= 0.0f && bHasValidSkill)
+	if (!bUseRageBars && LastCooldown > 0.0f && CooldownFraction <= 0.0f && bHasValidSkill)
 	{
 		FlashTimer = CombatHUDSkillSlotStyle::FlashDuration;
 	}
-	LastCooldown = CooldownFraction;
+	LastCooldown = bUseRageBars ? 0.0f : CooldownFraction;
 
 	if (IsValid(ReadyFlashBorder))
 	{
@@ -77,20 +132,39 @@ void UCombatHUDSkillSlotWidget::UpdateCooldownVisual(float CooldownFraction, boo
 	}
 }
 
-void UCombatHUDSkillSlotWidget::SetDesignTimePreview(const FString& InKeyCap, const FString& InSkillName, float PreviewCooldownFill)
+void UCombatHUDSkillSlotWidget::UpdateCooldownVisual(float CooldownFraction, bool bHasValidSkill, float DeltaTime)
+{
+	UpdateResourceVisual(0, 0.0f, CooldownFraction, bHasValidSkill, DeltaTime);
+}
+
+void UCombatHUDSkillSlotWidget::SetDesignTimePreview(const FString& InKeyCap, const FString& InSkillName, float PreviewCooldownFill, int32 PreviewRageCost, float PreviewCurrentRage)
 {
 	SetKeyLabel(InKeyCap);
 	RefreshSlotDisplay(InSkillName, true, true);
-	if (IsValid(CdBar))
+	if (PreviewRageCost > 0)
 	{
-		if (PreviewCooldownFill >= 0.0f)
-		{
-			CdBar->SetPercent(PreviewCooldownFill);
-			CdBar->SetVisibility(ESlateVisibility::HitTestInvisible);
-		}
-		else
+		if (IsValid(CdBar))
 		{
 			CdBar->SetVisibility(ESlateVisibility::Hidden);
+		}
+		ApplyRageBars(PreviewRageCost, PreviewCurrentRage);
+	}
+	else
+	{
+		ApplyRageBars(0, 0.0f);
+		if (IsValid(CdBar))
+		{
+			CdBar->SetVisibility(ESlateVisibility::HitTestInvisible);
+			if (PreviewCooldownFill >= 0.0f && PreviewCooldownFill < 1.0f)
+			{
+				CdBar->SetPercent(PreviewCooldownFill);
+				CdBar->SetFillColorAndOpacity(CdRechargingFillColor);
+			}
+			else
+			{
+				CdBar->SetPercent(1.0f);
+				CdBar->SetFillColorAndOpacity(CdReadyFillColor);
+			}
 		}
 	}
 	if (IsValid(ReadyFlashBorder))
