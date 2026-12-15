@@ -59,7 +59,7 @@ void USkillSlotTabWidget::RefreshOverviewCard(int32 InSlotIndex, const FText& In
 	if (SelectButton)
 	{
 		// 固定普攻不跳进选技页；4 个主动槽随时可点击（即使当前未解锁，也能进去预览技能与解锁等级）
-		SelectButton->SetIsEnabled(!bInFixedSlot);
+		SelectButton->SetVisibility(bInFixedSlot ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Visible);
 	}
 	if (KeyCapText)
 	{
@@ -83,7 +83,7 @@ void USkillSlotTabWidget::RefreshOverviewCard(int32 InSlotIndex, const FText& In
 		{
 			IconImage->SetBrushFromTexture(LoadedIcon, false);
 			IconImage->SetVisibility(ESlateVisibility::HitTestInvisible);
-			IconImage->SetColorAndOpacity(bHasSkill ? FLinearColor::White : FLinearColor(0.45f, 0.50f, 0.52f, 0.55f));
+			IconImage->SetColorAndOpacity(bHasSkill ? FLinearColor::White : FLinearColor(0.49f, 0.59f, 0.64f, 0.67f));
 		}
 		else
 		{
@@ -123,25 +123,25 @@ void USkillSlotTabWidget::RefreshOverviewCard(int32 InSlotIndex, const FText& In
 	{
 		if (bInFixedSlot)
 		{
-			UnlockCountText->SetText(FText::FromString(TEXT("固定普攻  ·  命中产怒")));
+			UnlockCountText->SetText(FText::FromString(TEXT("命中产生怒气")));
 			UnlockCountText->SetColorAndOpacity(FSlateColor(SkillSlotCardStyle::Muted));
 		}
 		else if (!bHasSkill)
 		{
-			UnlockCountText->SetText(FText::FromString(TEXT("点击预览技能与符文")));
+			UnlockCountText->SetText(FText::FromString(TEXT("可预览技能与符文")));
 			UnlockCountText->SetColorAndOpacity(FSlateColor(SkillSlotCardStyle::Muted));
 		}
 		else if (!InEquippedRuneName.IsEmpty())
 		{
 			const FString RuneLine = bInRuneEmpowered
-				? FString::Printf(TEXT("★ %s（首饰强化）"), *InEquippedRuneName)
-				: FString::Printf(TEXT("◆ %s"), *InEquippedRuneName);
+				? FString::Printf(TEXT("%s   ·   强化"), *InEquippedRuneName)
+				: FString::Printf(TEXT("符文   %s"), *InEquippedRuneName);
 			UnlockCountText->SetText(FText::FromString(RuneLine));
 			UnlockCountText->SetColorAndOpacity(FSlateColor(bInRuneEmpowered ? SkillSlotCardStyle::Jade : SkillSlotCardStyle::Gold));
 		}
 		else
 		{
-			UnlockCountText->SetText(FText::FromString(TEXT("无符文（原版）")));
+			UnlockCountText->SetText(FText::FromString(TEXT("无符文")));
 			UnlockCountText->SetColorAndOpacity(FSlateColor(SkillSlotCardStyle::Muted));
 		}
 	}
@@ -155,7 +155,7 @@ void USkillSlotTabWidget::RefreshOverviewCard(int32 InSlotIndex, const FText& In
 		}
 		else
 		{
-			ChangeHintText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d  更换 ›"), InUnlockedCount, InTotalCount)));
+			ChangeHintText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d   ›"), InUnlockedCount, InTotalCount)));
 			ChangeHintText->SetColorAndOpacity(FSlateColor(bHasSkill ? SkillSlotCardStyle::Gold : SkillSlotCardStyle::Muted));
 		}
 	}

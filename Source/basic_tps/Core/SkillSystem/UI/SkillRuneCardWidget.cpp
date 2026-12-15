@@ -3,6 +3,7 @@
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
+#include "Components/WidgetSwitcher.h"
 
 namespace SkillRuneCardStyle
 {
@@ -60,7 +61,21 @@ void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState, bool
 		SelectButton->SetIsEnabled(true);
 	}
 
-	if (RuneGlyphText)
+	if (RuneArt)
+	{
+		const FName ArtName(*FString::Printf(TEXT("Rune_%s"), *InState.RuneID.ToString()));
+		UWidget* Symbol = GetWidgetFromName(ArtName);
+		if (Symbol && Symbol->GetParent() == RuneArt.Get())
+		{
+			RuneArt->SetActiveWidget(Symbol);
+		}
+		else
+		{
+			RuneArt->SetActiveWidgetIndex(InState.bIsNoneOption ? 0 : 1);
+		}
+		RuneArt->SetRenderOpacity(InState.bIsUnlocked || bInPreviewSelected ? 1.f : 0.62f);
+	}
+	else if (RuneGlyphText)
 	{
 		FString Glyph = InState.bIsNoneOption ? TEXT("○") : (InState.bIsEmpoweredByJewelry ? TEXT("★") : TEXT("◆"));
 		FLinearColor GlyphColor = !InState.bIsUnlocked
@@ -74,7 +89,7 @@ void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState, bool
 
 	if (RuneNameText)
 	{
-		RuneNameText->SetText(InState.DisplayName);
+		RuneNameText->SetText(InState.bIsNoneOption ? FText::FromString(TEXT("无符文")) : InState.DisplayName);
 		const FLinearColor NameColor = bInPreviewSelected
 			? SkillRuneCardStyle::GoldText
 			: (!InState.bIsUnlocked
@@ -103,7 +118,7 @@ void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState, bool
 		}
 		else
 		{
-			StatusStr = InState.bIsNoneOption ? TEXT("原版") : FString::Printf(TEXT("Lv.%d"), InState.UnlockLevel);
+			StatusStr = InState.bIsNoneOption ? TEXT("基础效果") : FString::Printf(TEXT("Lv.%d"), InState.UnlockLevel);
 		}
 		StatusText->SetText(FText::FromString(StatusStr));
 		StatusText->SetColorAndOpacity(FSlateColor(StatusColor));

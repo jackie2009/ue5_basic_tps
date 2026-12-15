@@ -216,14 +216,14 @@ void USkillScreenWidget::RefreshHeader()
 	{
 		FooterHintText->SetText(FText::FromString(
 			bInPickerView
-				? TEXT("点击技能或符文可自由预览（含未解锁）   ·   点「确认」生效   ·   Esc 返回总览")
-				: TEXT("点击任意技能槽位更换技能与符文   ·   升级自动解锁技能与符文，随时免费搭配")));
+				? TEXT("未解锁的技能与符文也可预览     ·     Esc  返回总览")
+				: TEXT("选择技能槽以更换技能与符文     ·     升级解锁更多选择")));
 	}
 }
 
 TSoftObjectPtr<UTexture2D> USkillScreenWidget::GetNormalAttackIcon() const
 {
-	return TSoftObjectPtr<UTexture2D>(FSoftObjectPath(TEXT("/Game/UI/Menu/Art/T_Sword.T_Sword")));
+	return TSoftObjectPtr<UTexture2D>(FSoftObjectPath(TEXT("/Game/UI/Skill/Art/T_Skill_Sword.T_Skill_Sword")));
 }
 
 void USkillScreenWidget::RefreshOverviewPage()
@@ -330,7 +330,7 @@ void USkillScreenWidget::RefreshOverviewPage()
 		const FString Summary = Subsystem->DescribeAllEquippedJewelryWarRunes();
 		if (Summary.IsEmpty())
 		{
-			JewelryRunesSummaryText->SetText(FText::FromString(TEXT("尚未佩戴附带战纹的戒指或项链（首饰战纹可强化技能符文或提供通用增益）")));
+			JewelryRunesSummaryText->SetText(FText::FromString(TEXT("佩戴带有战纹的戒指或项链，可强化符文或获得额外增益。")));
 			JewelryRunesSummaryText->SetColorAndOpacity(FSlateColor(FLinearColor(0.46f, 0.54f, 0.56f, 1.0f)));
 		}
 		else
@@ -353,7 +353,7 @@ void USkillScreenWidget::RefreshPickerPage()
 	{
 		const FString KeyCap = SlotDisplayLabel(SelectedSlotIndex);
 		const FString Title = Subsystem->GetSlotTitle(SelectedSlotIndex).ToString();
-		SelectedSlotHeaderText->SetText(FText::FromString(FString::Printf(TEXT("[ %s ]   %s"), *KeyCap, *Title)));
+		SelectedSlotHeaderText->SetText(FText::FromString(FString::Printf(TEXT("%s    ·    %s"), *KeyCap, *Title)));
 	}
 
 	RefreshSkillStrip();
@@ -457,8 +457,8 @@ void USkillScreenWidget::RefreshDetailPanel()
 	if (DetailTierText)
 	{
 		const FString UnlockStr = State.bIsUnlocked
-			? (State.bIsEquipped ? TEXT("当前已装备") : FString::Printf(TEXT("已解锁（Lv.%d）"), State.UnlockLevel))
-			: FString::Printf(TEXT("未解锁（需人物 Lv.%d）"), State.UnlockLevel);
+			? (State.bIsEquipped ? TEXT("已装备") : FString::Printf(TEXT("已解锁  Lv.%d"), State.UnlockLevel))
+			: FString::Printf(TEXT("Lv.%d 解锁"), State.UnlockLevel);
 		DetailTierText->SetText(FText::FromString(UnlockStr));
 	}
 	if (DetailMetaText)
@@ -492,14 +492,14 @@ void USkillScreenWidget::RefreshDetailPanel()
 		FString Req;
 		if (!State.bIsUnlocked)
 		{
-			Req = FString::Printf(TEXT("人物升至 Lv.%d 自动解锁该技能（当前 Lv.%d）"), State.UnlockLevel, Subsystem->GetCharacterLevel());
+			Req = FString::Printf(TEXT("Lv.%d 解锁该技能     ·     当前 Lv.%d"), State.UnlockLevel, Subsystem->GetCharacterLevel());
 		}
 		else if (!bRuneUnlocked)
 		{
 			const USkillSystemConfigDataAsset* Config = Subsystem->GetConfig();
 			const FWarRuneEntry* LockedRune = Config ? Config->FindSkillRune(PreviewRuneID) : nullptr;
 			const int32 ReqLv = LockedRune ? FMath::Max(1, LockedRune->UnlockLevel) : 1;
-			Req = FString::Printf(TEXT("人物升至 Lv.%d 自动解锁该符文（当前 Lv.%d）"), ReqLv, Subsystem->GetCharacterLevel());
+			Req = FString::Printf(TEXT("Lv.%d 解锁该符文     ·     当前 Lv.%d"), ReqLv, Subsystem->GetCharacterLevel());
 		}
 		DetailCostText->SetText(FText::FromString(Req));
 		DetailCostText->SetVisibility(Req.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
@@ -513,11 +513,11 @@ void USkillScreenWidget::RefreshDetailPanel()
 			const bool bWillSwitchSkill = (Subsystem->GetEquippedSkill(SelectedSlotIndex) != State.SkillID && Subsystem->GetEquippedSkill(SelectedSlotIndex) > 0);
 			if (State.bMissingRequiredShield)
 			{
-				Hint = TEXT("提示：当前未装备盾牌，施放时需佩戴盾牌。");
+				Hint = TEXT("施放此技能需要装备盾牌。");
 			}
 			else if (bWillSwitchSkill)
 			{
-				Hint = FString::Printf(TEXT("确认后装备至 [ %s ]（战斗中切换技能会触发一次冷却）。"), *SlotDisplayLabel(SelectedSlotIndex));
+				Hint = FString::Printf(TEXT("装备至 %s     ·     战斗中切换会触发冷却"), *SlotDisplayLabel(SelectedSlotIndex));
 			}
 		}
 		DetailHintText->SetText(FText::FromString(Hint));
@@ -537,7 +537,7 @@ void USkillScreenWidget::RefreshDetailPanel()
 		}
 		else
 		{
-			DetailActionButtonText->SetText(FText::FromString(TEXT("确认")));
+			DetailActionButtonText->SetText(FText::FromString(TEXT("确认装备")));
 		}
 	}
 }
@@ -566,7 +566,7 @@ void USkillScreenWidget::RefreshRuneStrip(int32 SkillID)
 	if (RuneSectionHeaderText)
 	{
 		RuneSectionHeaderText->SetText(FText::FromString(
-			bHasCustomRunes ? TEXT("技能符文（选 1 个，首饰战纹可强化）") : TEXT("技能符文（当前技能暂未配置专属符文）")));
+			bHasCustomRunes ? TEXT("技能符文") : TEXT("基础效果")));
 	}
 
 	// 确保 PreviewRuneID 属于当前技能的选项列表
@@ -641,7 +641,7 @@ void USkillScreenWidget::RefreshRuneDetail(const TArray<FSkillRuneViewState>& Ru
 		FString Title = ActiveOpt->DisplayName.ToString();
 		if (ActiveOpt->bIsNoneOption)
 		{
-			Title += TEXT("   ·   原版效果");
+			Title = TEXT("无符文");
 		}
 		else if (!ActiveOpt->bIsUnlocked)
 		{
@@ -649,11 +649,11 @@ void USkillScreenWidget::RefreshRuneDetail(const TArray<FSkillRuneViewState>& Ru
 		}
 		else if (ActiveOpt->bIsEmpoweredByJewelry)
 		{
-			Title += TEXT("   ·   ★ 首饰战纹强化中");
+			Title += TEXT("   ·   战纹已强化");
 		}
 		else
 		{
-			Title += FString::Printf(TEXT("   ·   已解锁（Lv.%d）"), ActiveOpt->UnlockLevel);
+			Title += FString::Printf(TEXT("   ·   已解锁  Lv.%d"), ActiveOpt->UnlockLevel);
 		}
 		RuneDetailNameText->SetText(FText::FromString(Title));
 		RuneDetailNameText->SetColorAndOpacity(FSlateColor(
@@ -672,8 +672,8 @@ void USkillScreenWidget::RefreshRuneDetail(const TArray<FSkillRuneViewState>& Ru
 			if (!RawRune->DescLv2.IsEmpty())
 			{
 				FullDesc += ActiveOpt->bIsEmpoweredByJewelry
-					? FString::Printf(TEXT("\n★ 首饰强化已生效：%s"), *RawRune->DescLv2.ToString())
-					: FString::Printf(TEXT("\n首饰战纹强化效果：%s"), *RawRune->DescLv2.ToString());
+					? FString::Printf(TEXT("\n战纹生效　%s"), *RawRune->DescLv2.ToString())
+					: FString::Printf(TEXT("\n战纹强化　%s"), *RawRune->DescLv2.ToString());
 			}
 		}
 		else

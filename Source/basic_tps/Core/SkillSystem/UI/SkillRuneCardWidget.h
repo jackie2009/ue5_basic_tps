@@ -8,6 +8,7 @@
 class UBorder;
 class UButton;
 class UTextBlock;
+class UWidgetSwitcher;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSkillRuneSelected, FName, RuneID);
 
@@ -54,6 +55,10 @@ protected:
 private:
 	UFUNCTION()
 	void HandleSelectClicked();
+
+	/** 子控件按 Rune_<RuneID> 命名，首项为基础效果，第二项为新符文的备用图标。 */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidgetSwitcher> RuneArt;
 
 	FName CachedRuneID;
 };

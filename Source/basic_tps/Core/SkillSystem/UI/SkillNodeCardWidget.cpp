@@ -84,7 +84,7 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 			IconImage->SetVisibility(ESlateVisibility::HitTestInvisible);
 			IconImage->SetColorAndOpacity(InState.bIsUnlocked
 				? (bInSelected ? FLinearColor(1.0f, 0.96f, 0.86f, 1.0f) : FLinearColor::White)
-				: FLinearColor(0.42f, 0.48f, 0.50f, 0.55f));
+				: FLinearColor(0.52f, 0.64f, 0.70f, 0.74f));
 		}
 		else
 		{
@@ -133,12 +133,14 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 		}
 		else if (InState.bIsEquipped)
 		{
-			StateStr = TEXT("当前已装备");
+			StateStr = TEXT("已装备");
 			Color = SkillCardStyle::ReadyText;
 		}
 		else
 		{
-			StateStr = FString::Printf(TEXT("Lv.%d 已解锁"), InState.UnlockLevel);
+			StateStr = InState.SelectedRuneName.IsEmpty()
+				? FString::Printf(TEXT("Lv.%d 已解锁"), InState.UnlockLevel)
+				: TEXT("已解锁");
 			Color = SkillCardStyle::MutedText;
 		}
 		TierText->SetText(FText::FromString(StateStr));
@@ -150,8 +152,8 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 		if (InState.bIsUnlocked && !InState.SelectedRuneName.IsEmpty())
 		{
 			MetaText->SetText(FText::FromString(InState.bSelectedRuneEmpowered
-				? FString::Printf(TEXT("★ %s"), *InState.SelectedRuneName)
-				: FString::Printf(TEXT("◆ %s"), *InState.SelectedRuneName)));
+				? FString::Printf(TEXT("强化   %s"), *InState.SelectedRuneName)
+				: FString::Printf(TEXT("符文   %s"), *InState.SelectedRuneName)));
 			MetaText->SetColorAndOpacity(FSlateColor(InState.bSelectedRuneEmpowered ? SkillCardStyle::ReadyText : SkillCardStyle::GoldText));
 			MetaText->SetVisibility(ESlateVisibility::HitTestInvisible);
 		}
