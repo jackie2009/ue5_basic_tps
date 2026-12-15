@@ -614,6 +614,35 @@ FString USkillProgressionSubsystem::DescribeActiveGeneralWarRunes(int32 SkillID)
 	return FString::Join(Names, TEXT("、"));
 }
 
+FString USkillProgressionSubsystem::DescribeAllEquippedJewelryWarRunes() const
+{
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	if (!Config)
+	{
+		return FString();
+	}
+	TArray<FString> Parts;
+	for (const FWarRuneEntry& Rune : Config->SkillRunes)
+	{
+		if (HasJewelryWarRune(Rune.RuneID))
+		{
+			const FSkillUnlockEntry* SkillEntry = Config->FindSkillEntry(Rune.SkillID);
+			const FString SkillName = SkillEntry ? ResolveSkillName(SkillEntry->SkillID, SkillEntry->DisplayNameOverride) : FString();
+			Parts.Add(SkillName.IsEmpty()
+				? FString::Printf(TEXT("★强化「%s」"), *Rune.DisplayName.ToString())
+				: FString::Printf(TEXT("★强化「%s」（%s）"), *Rune.DisplayName.ToString(), *SkillName));
+		}
+	}
+	for (const FWarRuneEntry& Rune : Config->GeneralWarRunes)
+	{
+		if (HasJewelryWarRune(Rune.RuneID))
+		{
+			Parts.Add(FString::Printf(TEXT("◆%s：%s"), *Rune.DisplayName.ToString(), *Rune.DescLv1.ToString()));
+		}
+	}
+	return FString::Join(Parts, TEXT("      "));
+}
+
 bool USkillProgressionSubsystem::DebugSetWarRune(FName RuneID, int32 State)
 {
 	const USkillSystemConfigDataAsset* Config = GetConfig();
@@ -698,6 +727,55 @@ FString USkillProgressionSubsystem::GetEquippedSkillDisplayName(int32 SlotIndex)
 	const USkillSystemConfigDataAsset* Config = GetConfig();
 	const FSkillUnlockEntry* Entry = Config ? Config->FindSkillEntry(SkillID) : nullptr;
 	return ResolveSkillName(SkillID, Entry ? Entry->DisplayNameOverride : FText::GetEmpty());
+}
+
+TSoftObjectPtr<UTexture2D> USkillProgressionSubsystem::GetEquippedSkillIcon(int32 SlotIndex) const
+{
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	if (!Config)
+	{
+		return TSoftObjectPtr<UTexture2D>();
+	}
+	const int32 SkillID = GetEquippedSkill(SlotIndex);
+	if (SkillID > 0)
+	{
+		if (const FSkillUnlockEntry* Entry = Config->FindSkillEntry(SkillID))
+		{
+			return Entry->Icon;
+		}
+	}
+	if (const FSkillSlotCatalog* Catalog = Config->FindSlotCatalog(SlotIndex))
+	{
+		const FSkillUnlockEntry* Earliest = nullptr;
+		for (const FSkillUnlockEntry& Entry : Catalog->Skills)
+		{
+			if (!Earliest || Entry.UnlockLevel < Earliest->UnlockLevel)
+			{
+				Earliest = &Entry;
+			}
+		}
+		if (Earliest)
+		{
+			return Earliest->Icon;
+		}
+	}
+	return TSoftObjectPtr<UTexture2D>();
+}
+
+int32 USkillProgressionSubsystem::GetSlotEarliestUnlockLevel(int32 SlotIndex) const
+{
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	const FSkillSlotCatalog* Catalog = Config ? Config->FindSlotCatalog(SlotIndex) : nullptr;
+	if (!Catalog || Catalog->Skills.IsEmpty())
+	{
+		return 1;
+	}
+	int32 Best = MAX_int32;
+	for (const FSkillUnlockEntry& Entry : Catalog->Skills)
+	{
+		Best = FMath::Min(Best, FMath::Max(1, Entry.UnlockLevel));
+	}
+	return Best == MAX_int32 ? 1 : Best;
 }
 
 FText USkillProgressionSubsystem::GetSlotKeyCapLabel(int32 SlotIndex) const
@@ -935,6 +1013,11 @@ bool USkillProgressionSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 
 	if (IsSkillScreenOpen())
 	{
+		if (Key == EKeys::Escape && SkillScreen && SkillScreen->IsInPickerView())
+		{
+			SkillScreen->ReturnToOverview();
+			return true;
+		}
 		if (Key == Settings->ToggleKey || Key == EKeys::Escape)
 		{
 			CloseSkillScreen();

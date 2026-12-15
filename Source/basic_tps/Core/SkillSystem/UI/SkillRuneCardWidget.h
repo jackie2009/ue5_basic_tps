@@ -12,7 +12,8 @@ class UTextBlock;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSkillRuneSelected, FName, RuneID);
 
 /**
- * 暗黑3 式技能面板右侧的单个技能符文选项卡片（含「无符文（原版）」选项）。
+ * 暗黑3 式横向符文选择条里的单个紧凑符文卡（无符文 / 技能符文）。
+ * 点击任何符文（含未解锁）均可在下方通栏预览完整效果与首饰强化数值，最后由「确认」按钮提交。
  * 对应正式蓝图：/Game/UI/Skill/WBP_SkillRuneCard
  */
 UCLASS(Abstract)
@@ -28,6 +29,9 @@ public:
 	TObjectPtr<UButton> SelectButton;
 
 	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> RuneGlyphText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> RuneNameText;
 
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -39,7 +43,7 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "SkillRuneCard")
 	FOnSkillRuneSelected OnRuneSelected;
 
-	void SetRuneState(const FSkillRuneViewState& InState);
+	void SetRuneState(const FSkillRuneViewState& InState, bool bInPreviewSelected);
 
 	FName GetRuneID() const { return CachedRuneID; }
 
@@ -52,5 +56,4 @@ private:
 	void HandleSelectClicked();
 
 	FName CachedRuneID;
-	bool bCachedUnlocked = false;
 };

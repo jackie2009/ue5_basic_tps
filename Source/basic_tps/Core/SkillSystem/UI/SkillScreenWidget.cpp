@@ -14,6 +14,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Components/WidgetSwitcher.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/Texture2D.h"
 
@@ -38,9 +39,31 @@ void USkillScreenWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	bInPickerView = false;
+	SelectedSlotIndex = 0;
+	PreviewSkillID = 0;
+	PreviewRuneID = NAME_None;
+	bHasExplicitPreviewRune = false;
+
 	if (DetailActionButton)
 	{
-		DetailActionButton->OnClicked.AddUniqueDynamic(this, &USkillScreenWidget::HandleDetailActionClicked);
+		DetailActionButton->OnClicked.AddUniqueDynamic(this, &USkillScreenWidget::HandleAcceptClicked);
+	}
+	if (CancelPickerButton)
+	{
+		CancelPickerButton->OnClicked.AddUniqueDynamic(this, &USkillScreenWidget::HandleBackClicked);
+	}
+	if (BackButton)
+	{
+		BackButton->OnClicked.AddUniqueDynamic(this, &USkillScreenWidget::HandleBackClicked);
+	}
+	if (PrevSlotButton)
+	{
+		PrevSlotButton->OnClicked.AddUniqueDynamic(this, &USkillScreenWidget::HandlePrevSlotClicked);
+	}
+	if (NextSlotButton)
+	{
+		NextSlotButton->OnClicked.AddUniqueDynamic(this, &USkillScreenWidget::HandleNextSlotClicked);
 	}
 	if (CloseButton)
 	{
@@ -62,7 +85,23 @@ void USkillScreenWidget::NativeDestruct()
 	}
 	if (DetailActionButton)
 	{
-		DetailActionButton->OnClicked.RemoveDynamic(this, &USkillScreenWidget::HandleDetailActionClicked);
+		DetailActionButton->OnClicked.RemoveDynamic(this, &USkillScreenWidget::HandleAcceptClicked);
+	}
+	if (CancelPickerButton)
+	{
+		CancelPickerButton->OnClicked.RemoveDynamic(this, &USkillScreenWidget::HandleBackClicked);
+	}
+	if (BackButton)
+	{
+		BackButton->OnClicked.RemoveDynamic(this, &USkillScreenWidget::HandleBackClicked);
+	}
+	if (PrevSlotButton)
+	{
+		PrevSlotButton->OnClicked.RemoveDynamic(this, &USkillScreenWidget::HandlePrevSlotClicked);
+	}
+	if (NextSlotButton)
+	{
+		NextSlotButton->OnClicked.RemoveDynamic(this, &USkillScreenWidget::HandleNextSlotClicked);
 	}
 	if (CloseButton)
 	{
@@ -71,10 +110,45 @@ void USkillScreenWidget::NativeDestruct()
 	Super::NativeDestruct();
 }
 
-void USkillScreenWidget::SelectSlot(int32 NewSlotIndex)
+void USkillScreenWidget::OpenSlotPicker(int32 NewSlotIndex)
 {
-	SelectedSlotIndex = NewSlotIndex;
-	SelectedSkillID = 0;
+	if (!Subsystem)
+	{
+		return;
+	}
+	const int32 NumSlots = Subsystem->GetSlotCount();
+	if (NumSlots <= 0)
+	{
+		return;
+	}
+	SelectedSlotIndex = FMath::Clamp(NewSlotIndex, 0, NumSlots - 1);
+	bInPickerView = true;
+
+	const int32 EquippedID = Subsystem->GetEquippedSkill(SelectedSlotIndex);
+	PreviewSkillID = EquippedID;
+	bHasExplicitPreviewRune = false;
+	PreviewRuneID = NAME_None;
+
+	if (PreviewSkillID <= 0)
+	{
+		const TArray<FSkillNodeViewState> States = Subsystem->BuildSlotSkillStates(SelectedSlotIndex);
+		if (States.Num() > 0)
+		{
+			PreviewSkillID = States[0].SkillID;
+		}
+	}
+	if (PreviewSkillID > 0)
+	{
+		PreviewRuneID = Subsystem->GetSelectedSkillRune(PreviewSkillID);
+		bHasExplicitPreviewRune = true;
+	}
+
+	RefreshAll();
+}
+
+void USkillScreenWidget::ReturnToOverview()
+{
+	bInPickerView = false;
 	RefreshAll();
 }
 
@@ -84,15 +158,21 @@ void USkillScreenWidget::RefreshAll()
 	{
 		return;
 	}
-	const int32 NumSlots = Subsystem->GetSlotCount();
-	if (SelectedSlotIndex != FixedNormalAttackTabIndex && NumSlots > 0)
-	{
-		SelectedSlotIndex = FMath::Clamp(SelectedSlotIndex, 0, NumSlots - 1);
-	}
 	RefreshHeader();
-	RefreshSlotTabs();
-	RefreshSkillList();
-	RefreshDetailPanel();
+
+	if (ViewSwitcher)
+	{
+		ViewSwitcher->SetActiveWidgetIndex(bInPickerView ? 1 : 0);
+	}
+
+	if (bInPickerView)
+	{
+		RefreshPickerPage();
+	}
+	else
+	{
+		RefreshOverviewPage();
+	}
 }
 
 void USkillScreenWidget::RefreshHeader()
@@ -117,15 +197,15 @@ void USkillScreenWidget::RefreshHeader()
 	if (AvailablePointsText)
 	{
 		const FString LvText = bMaxLv
-			? FString::Printf(TEXT("角色等级   Lv.%d  MAX"), CurrentLevel)
-			: FString::Printf(TEXT("角色等级   Lv.%d"), CurrentLevel);
+			? FString::Printf(TEXT("Lv.%d  MAX"), CurrentLevel)
+			: FString::Printf(TEXT("Lv.%d"), CurrentLevel);
 		AvailablePointsText->SetText(FText::FromString(LvText));
 	}
 	if (TotalExpText)
 	{
 		const FString ExpLine = bMaxLv
-			? FString::Printf(TEXT("已达满级          累计经验   %lld"), TotalExp)
-			: FString::Printf(TEXT("升级经验   %d  /  %d          累计经验   %lld"), CurExp, ReqExp, TotalExp);
+			? FString::Printf(TEXT("已达满级   ·   累计经验 %lld"), TotalExp)
+			: FString::Printf(TEXT("经验   %d / %d"), CurExp, ReqExp);
 		TotalExpText->SetText(FText::FromString(ExpLine));
 	}
 	if (ExpProgressBar)
@@ -135,116 +215,185 @@ void USkillScreenWidget::RefreshHeader()
 	if (FooterHintText)
 	{
 		FooterHintText->SetText(FText::FromString(
-			TEXT("人物升级自动解锁技能与技能符文，同槽技能和符文可随时自由切换（战斗中切换技能会触发自身冷却）。\n佩戴戒指和项链可获得首饰战纹：强化指定技能符文，或提供跨技能通用效果。")));
+			bInPickerView
+				? TEXT("点击技能或符文可自由预览（含未解锁）   ·   点「确认」生效   ·   Esc 返回总览")
+				: TEXT("点击任意技能槽位更换技能与符文   ·   升级自动解锁技能与符文，随时免费搭配")));
 	}
 }
 
-void USkillScreenWidget::RefreshSlotTabs()
+TSoftObjectPtr<UTexture2D> USkillScreenWidget::GetNormalAttackIcon() const
 {
-	if (!SlotTabsBox || !SkillSlotTabClass)
+	return TSoftObjectPtr<UTexture2D>(FSoftObjectPath(TEXT("/Game/UI/Menu/Art/T_Sword.T_Sword")));
+}
+
+void USkillScreenWidget::RefreshOverviewPage()
+{
+	if (!SkillSlotTabClass)
 	{
 		return;
 	}
 
-	// 上方一排 5 格：固定左键普攻 + 配置表中的 4 个主动技能槽（右键 / Q / E / R）
-	const int32 NumConfigSlots = Subsystem->GetSlotCount();
-	const int32 TotalTabs = 1 + NumConfigSlots;
-	if (SpawnedSlotTabs.Num() != TotalTabs)
+	const bool bUseSplitRows = (MouseSlotsBox != nullptr && ActionSlotsBox != nullptr);
+	if (bUseSplitRows)
+	{
+		MouseSlotsBox->ClearChildren();
+		ActionSlotsBox->ClearChildren();
+	}
+	else if (SlotTabsBox)
 	{
 		SlotTabsBox->ClearChildren();
-		SpawnedSlotTabs.Reset();
-		for (int32 TabIdx = 0; TabIdx < TotalTabs; ++TabIdx)
-		{
-			USkillSlotTabWidget* Tab = CreateWidget<USkillSlotTabWidget>(this, SkillSlotTabClass);
-			if (!Tab) continue;
-			Tab->SlotIndex = (TabIdx == 0) ? FixedNormalAttackTabIndex : (TabIdx - 1);
-			Tab->OnTabClicked.AddUniqueDynamic(this, &USkillScreenWidget::HandleSlotTabClicked);
-			if (UHorizontalBoxSlot* HS = SlotTabsBox->AddChildToHorizontalBox(Tab))
-			{
-				HS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-				HS->SetPadding(FMargin(0.0f, 0.0f, (TabIdx + 1 < TotalTabs) ? 8.0f : 0.0f, 0.0f));
-			}
-			SpawnedSlotTabs.Add(Tab);
-		}
 	}
-
-	if (SpawnedSlotTabs.IsValidIndex(0) && SpawnedSlotTabs[0])
+	else
 	{
-		SpawnedSlotTabs[0]->RefreshDisplay(
+		return;
+	}
+	SpawnedOverviewCards.Reset();
+
+	auto AddCardToRow = [this](UHorizontalBox* Row, USkillSlotTabWidget* Card, bool bAddRightGap, float GapPx)
+	{
+		if (UHorizontalBoxSlot* HS = Row->AddChildToHorizontalBox(Card))
+		{
+			HS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			HS->SetVerticalAlignment(VAlign_Fill);
+			HS->SetPadding(FMargin(0.0f, 0.0f, bAddRightGap ? GapPx : 0.0f, 0.0f));
+		}
+		SpawnedOverviewCards.Add(Card);
+	};
+
+	// 1. 左键固定普攻卡（鼠标技能第 1 张）
+	if (USkillSlotTabWidget* LmbCard = CreateWidget<USkillSlotTabWidget>(this, SkillSlotTabClass))
+	{
+		LmbCard->RefreshOverviewCard(
 			FixedNormalAttackTabIndex,
 			FText::FromString(TEXT("左键")),
 			FText::FromString(TEXT("普攻")),
 			TEXT("普通攻击"),
-			1, 1,
-			SelectedSlotIndex == FixedNormalAttackTabIndex,
+			GetNormalAttackIcon(),
 			FString(),
-			true);
+			false,
+			1, 1, 1, true);
+		AddCardToRow(bUseSplitRows ? MouseSlotsBox.Get() : SlotTabsBox.Get(), LmbCard, true, 22.0f);
 	}
 
+	// 2. 配置表里的 4 个主动槽位：Slot 0（右键）放鼠标技能行，Slot 1/2/3（Q/E/R）放动作技能行
+	const int32 NumConfigSlots = Subsystem->GetSlotCount();
 	for (int32 SlotIdx = 0; SlotIdx < NumConfigSlots; ++SlotIdx)
 	{
-		const int32 TabIdx = SlotIdx + 1;
-		if (!SpawnedSlotTabs.IsValidIndex(TabIdx) || !SpawnedSlotTabs[TabIdx]) continue;
+		USkillSlotTabWidget* Card = CreateWidget<USkillSlotTabWidget>(this, SkillSlotTabClass);
+		if (!Card) continue;
 
-		const FText KeyCap = Subsystem->GetSlotKeyCapLabel(SlotIdx);
-		const FText Title = Subsystem->GetSlotTitle(SlotIdx);
+		const int32 EquippedID = Subsystem->GetEquippedSkill(SlotIdx);
 		const FString EquippedName = Subsystem->GetEquippedSkillDisplayName(SlotIdx);
 		const FString RuneName = Subsystem->GetEquippedSlotRuneDisplayName(SlotIdx);
+		const FName SelectedRuneID = EquippedID > 0 ? Subsystem->GetSelectedSkillRune(EquippedID) : NAME_None;
+		const bool bEmpowered = !SelectedRuneID.IsNone() && Subsystem->HasJewelryWarRune(SelectedRuneID);
+
 		int32 UnlockedCount = 0;
 		int32 TotalCount = 0;
 		Subsystem->GetSlotUnlockCount(SlotIdx, UnlockedCount, TotalCount);
-		SpawnedSlotTabs[TabIdx]->RefreshDisplay(
-			SlotIdx, KeyCap, Title, EquippedName, UnlockedCount, TotalCount,
-			SelectedSlotIndex == SlotIdx, RuneName, false);
+
+		Card->RefreshOverviewCard(
+			SlotIdx,
+			Subsystem->GetSlotKeyCapLabel(SlotIdx),
+			Subsystem->GetSlotTitle(SlotIdx),
+			EquippedName,
+			Subsystem->GetEquippedSkillIcon(SlotIdx),
+			RuneName,
+			bEmpowered,
+			UnlockedCount,
+			TotalCount,
+			Subsystem->GetSlotEarliestUnlockLevel(SlotIdx),
+			false);
+		Card->OnTabClicked.AddUniqueDynamic(this, &USkillScreenWidget::HandleOverviewSlotClicked);
+
+		if (bUseSplitRows)
+		{
+			if (SlotIdx == 0)
+			{
+				AddCardToRow(MouseSlotsBox.Get(), Card, false, 0.0f);
+			}
+			else
+			{
+				const bool bMoreAction = (SlotIdx + 1 < NumConfigSlots);
+				AddCardToRow(ActionSlotsBox.Get(), Card, bMoreAction, 18.0f);
+			}
+		}
+		else
+		{
+			AddCardToRow(SlotTabsBox.Get(), Card, SlotIdx + 1 < NumConfigSlots, 12.0f);
+		}
+	}
+
+	// 3. 底部首饰战纹总览栏
+	if (JewelryRunesSummaryText)
+	{
+		const FString Summary = Subsystem->DescribeAllEquippedJewelryWarRunes();
+		if (Summary.IsEmpty())
+		{
+			JewelryRunesSummaryText->SetText(FText::FromString(TEXT("尚未佩戴附带战纹的戒指或项链（首饰战纹可强化技能符文或提供通用增益）")));
+			JewelryRunesSummaryText->SetColorAndOpacity(FSlateColor(FLinearColor(0.46f, 0.54f, 0.56f, 1.0f)));
+		}
+		else
+		{
+			JewelryRunesSummaryText->SetText(FText::FromString(Summary));
+			JewelryRunesSummaryText->SetColorAndOpacity(FSlateColor(FLinearColor(0.35f, 0.86f, 0.82f, 1.0f)));
+		}
 	}
 }
 
-void USkillScreenWidget::RefreshSkillList()
+void USkillScreenWidget::RefreshPickerPage()
 {
-	if (!SkillListBox)
+	const int32 NumSlots = Subsystem->GetSlotCount();
+	if (NumSlots > 0)
 	{
-		return;
-	}
-
-	SkillListBox->ClearChildren();
-	SpawnedCards.Reset();
-
-	if (SelectedSlotIndex == FixedNormalAttackTabIndex)
-	{
-		if (SelectedSlotHeaderText)
-		{
-			SelectedSlotHeaderText->SetText(FText::FromString(TEXT("普攻    /    左键（固定）")));
-		}
-		SelectedSkillID = 0;
-		return;
+		SelectedSlotIndex = FMath::Clamp(SelectedSlotIndex, 0, NumSlots - 1);
 	}
 
 	if (SelectedSlotHeaderText)
 	{
-		const FString SlotTitle = Subsystem->GetSlotTitle(SelectedSlotIndex).ToString();
-		SelectedSlotHeaderText->SetText(FText::FromString(FString::Printf(TEXT("%s    /    %s"), *SlotTitle, *SlotDisplayLabel(SelectedSlotIndex))));
+		const FString KeyCap = SlotDisplayLabel(SelectedSlotIndex);
+		const FString Title = Subsystem->GetSlotTitle(SelectedSlotIndex).ToString();
+		SelectedSlotHeaderText->SetText(FText::FromString(FString::Printf(TEXT("[ %s ]   %s"), *KeyCap, *Title)));
 	}
 
-	const TArray<FSkillNodeViewState> States = Subsystem->BuildSlotSkillStates(SelectedSlotIndex);
-	if (States.Num() == 0)
+	RefreshSkillStrip();
+	RefreshDetailPanel();
+}
+
+void USkillScreenWidget::RefreshSkillStrip()
+{
+	if (SkillStripBox)
 	{
-		SelectedSkillID = 0;
+		SkillStripBox->ClearChildren();
+	}
+	if (SkillListBox)
+	{
+		SkillListBox->ClearChildren();
+	}
+	SpawnedSkillCards.Reset();
+
+	const TArray<FSkillNodeViewState> States = Subsystem->BuildSlotSkillStates(SelectedSlotIndex);
+	if (States.IsEmpty())
+	{
+		PreviewSkillID = 0;
 		return;
 	}
 
-	bool bSelectedValid = false;
+	bool bPreviewValid = false;
 	for (const FSkillNodeViewState& S : States)
 	{
-		if (S.SkillID == SelectedSkillID)
+		if (S.SkillID == PreviewSkillID)
 		{
-			bSelectedValid = true;
+			bPreviewValid = true;
 			break;
 		}
 	}
-	if (!bSelectedValid)
+	if (!bPreviewValid)
 	{
 		const int32 EquippedID = Subsystem->GetEquippedSkill(SelectedSlotIndex);
-		SelectedSkillID = (EquippedID > 0) ? EquippedID : States[0].SkillID;
+		PreviewSkillID = (EquippedID > 0) ? EquippedID : States[0].SkillID;
+		PreviewRuneID = Subsystem->GetSelectedSkillRune(PreviewSkillID);
+		bHasExplicitPreviewRune = true;
 	}
 
 	if (!SkillNodeCardClass)
@@ -252,83 +401,74 @@ void USkillScreenWidget::RefreshSkillList()
 		return;
 	}
 
-	for (const FSkillNodeViewState& S : States)
+	for (int32 i = 0; i < States.Num(); ++i)
 	{
+		const FSkillNodeViewState& S = States[i];
 		USkillNodeCardWidget* Card = CreateWidget<USkillNodeCardWidget>(this, SkillNodeCardClass);
 		if (!Card) continue;
-		Card->SetSkillState(S, S.SkillID == SelectedSkillID);
+		Card->SetSkillState(S, S.SkillID == PreviewSkillID);
 		Card->OnCardSelected.AddUniqueDynamic(this, &USkillScreenWidget::HandleSkillCardSelected);
-		Card->OnCardActionClicked.AddUniqueDynamic(this, &USkillScreenWidget::HandleSkillCardAction);
-		if (UVerticalBoxSlot* VS = SkillListBox->AddChildToVerticalBox(Card))
+
+		if (SkillStripBox)
 		{
-			VS->SetHorizontalAlignment(HAlign_Fill);
-			VS->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 10.0f));
+			if (UHorizontalBoxSlot* HS = SkillStripBox->AddChildToHorizontalBox(Card))
+			{
+				HS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+				HS->SetVerticalAlignment(VAlign_Fill);
+				HS->SetPadding(FMargin(0.0f, 0.0f, (i + 1 < States.Num()) ? 16.0f : 0.0f, 0.0f));
+			}
 		}
-		SpawnedCards.Add(Card);
+		else if (SkillListBox)
+		{
+			if (UVerticalBoxSlot* VS = SkillListBox->AddChildToVerticalBox(Card))
+			{
+				VS->SetHorizontalAlignment(HAlign_Fill);
+				VS->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 10.0f));
+			}
+		}
+		SpawnedSkillCards.Add(Card);
 	}
 }
 
 void USkillScreenWidget::RefreshDetailPanel()
 {
-	if (SelectedSlotIndex == FixedNormalAttackTabIndex)
-	{
-		if (DetailIcon) DetailIcon->SetVisibility(ESlateVisibility::Collapsed);
-		if (DetailSkillNameText) DetailSkillNameText->SetText(FText::FromString(TEXT("普通攻击")));
-		if (DetailTierText)      DetailTierText->SetText(FText::FromString(TEXT("固定技能  ·  左键")));
-		if (DetailMetaText)      DetailMetaText->SetText(FText::FromString(TEXT("冷却   无            怒气   命中产怒            体力   10")));
-		if (DetailDescText)      DetailDescText->SetText(FText::FromString(TEXT("挥动主手武器攻击前方敌人，享受体力区伤害倍率，有效命中敌人积累怒气。固定绑定在左键，不可替换。")));
-		if (DetailCostText)      DetailCostText->SetText(FText::GetEmpty());
-		if (DetailHintText)      DetailHintText->SetText(FText::FromString(TEXT("左键普攻无符文槽位；可提升体质扩大正常区体力容量。")));
-		if (DetailActionButton)  DetailActionButton->SetIsEnabled(false);
-		if (DetailActionButtonText) DetailActionButtonText->SetText(FText::FromString(TEXT("固定已装备")));
-		RefreshRuneList(0);
-		return;
-	}
-
 	FSkillNodeViewState State;
-	if (SelectedSkillID <= 0 || !Subsystem->BuildSkillViewState(SelectedSkillID, State))
+	if (PreviewSkillID <= 0 || !Subsystem->BuildSkillViewState(PreviewSkillID, State))
 	{
-		if (DetailIcon) DetailIcon->SetVisibility(ESlateVisibility::Collapsed);
 		if (DetailSkillNameText) DetailSkillNameText->SetText(FText::FromString(TEXT("未选择技能")));
 		if (DetailTierText)      DetailTierText->SetText(FText::GetEmpty());
 		if (DetailMetaText)      DetailMetaText->SetText(FText::GetEmpty());
-		if (DetailDescText)      DetailDescText->SetText(FText::FromString(TEXT("请在左侧选择一个技能查看详情与符文。")));
-		if (DetailCostText)      DetailCostText->SetText(FText::GetEmpty());
-		if (DetailHintText)      DetailHintText->SetText(FText::GetEmpty());
+		if (DetailDescText)      DetailDescText->SetText(FText::GetEmpty());
 		if (DetailActionButton)  DetailActionButton->SetIsEnabled(false);
-		if (DetailActionButtonText) DetailActionButtonText->SetText(FText::FromString(TEXT("—")));
-		RefreshRuneList(0);
+		RefreshRuneStrip(0);
 		return;
 	}
 
-	const FString SlotLabel = SlotDisplayLabel(State.SlotIndex);
 	if (DetailIcon)
 	{
 		UTexture2D* IconTexture = State.Icon.LoadSynchronous();
 		DetailIcon->SetBrushFromTexture(IconTexture, false);
 		DetailIcon->SetVisibility(IconTexture ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
-	if (DetailSkillNameText) DetailSkillNameText->SetText(State.DisplayName);
+	if (DetailSkillNameText)
+	{
+		DetailSkillNameText->SetText(State.DisplayName);
+	}
 	if (DetailTierText)
 	{
-		FString Status = State.bIsUnlocked
-			? FString::Printf(TEXT("已解锁（Lv.%d）"), State.UnlockLevel)
+		const FString UnlockStr = State.bIsUnlocked
+			? (State.bIsEquipped ? TEXT("当前已装备") : FString::Printf(TEXT("已解锁（Lv.%d）"), State.UnlockLevel))
 			: FString::Printf(TEXT("未解锁（需人物 Lv.%d）"), State.UnlockLevel);
-		if (State.bIsUnlocked && !State.SelectedRuneName.IsEmpty())
-		{
-			Status += FString::Printf(TEXT("   ·   当前符文：%s%s"),
-				*State.SelectedRuneName,
-				State.bSelectedRuneEmpowered ? TEXT(" [首饰强化]") : TEXT(""));
-		}
-		DetailTierText->SetText(FText::FromString(Status));
+		DetailTierText->SetText(FText::FromString(UnlockStr));
 	}
 	if (DetailMetaText)
 	{
-		const FString Cooldown = State.CooldownSeconds > 0.f
-			? FString::Printf(TEXT("%g 秒"), State.CooldownSeconds)
-			: FString(TEXT("无"));
-		DetailMetaText->SetText(FText::FromString(FString::Printf(
-			TEXT("冷却   %s            怒气   %d            体力   %d"), *Cooldown, State.RageCost, State.StaminaCost)));
+		TArray<FString> Meta;
+		Meta.Add(State.CooldownSeconds > 0.0f ? FString::Printf(TEXT("冷却 %g 秒"), State.CooldownSeconds) : TEXT("无冷却"));
+		if (State.RageCost > 0) Meta.Add(FString::Printf(TEXT("消耗怒气 %d"), State.RageCost));
+		if (State.StaminaCost > 0) Meta.Add(FString::Printf(TEXT("体力 %d"), State.StaminaCost));
+		if (State.bMissingRequiredShield) Meta.Add(TEXT("需装备盾牌"));
+		DetailMetaText->SetText(FText::FromString(FString::Join(Meta, TEXT("   ·   "))));
 	}
 	if (DetailDescText)
 	{
@@ -336,95 +476,211 @@ void USkillScreenWidget::RefreshDetailPanel()
 		const FString GeneralRunes = Subsystem->DescribeActiveGeneralWarRunes(State.SkillID);
 		if (!GeneralRunes.IsEmpty())
 		{
-			Desc += FString::Printf(TEXT("\n\n生效首饰通用战纹：%s"), *GeneralRunes);
+			Desc += FString::Printf(TEXT("   （生效首饰通用战纹：%s）"), *GeneralRunes);
 		}
 		DetailDescText->SetText(FText::FromString(Desc));
 	}
+
+	RefreshRuneStrip(State.SkillID);
+
+	// 确认按钮状态判断：预览技能与预览符文都已解锁才可确认
+	const bool bRuneUnlocked = PreviewRuneID.IsNone() || Subsystem->IsSkillRuneUnlocked(PreviewRuneID);
+	const bool bCanAccept = State.bIsUnlocked && bRuneUnlocked;
+
 	if (DetailCostText)
 	{
-		const FString Req = !State.bIsUnlocked
-			? FString::Printf(TEXT("人物升至 Lv.%d 自动解锁（当前 Lv.%d）"), State.UnlockLevel, Subsystem->GetCharacterLevel())
-			: FString();
+		FString Req;
+		if (!State.bIsUnlocked)
+		{
+			Req = FString::Printf(TEXT("人物升至 Lv.%d 自动解锁该技能（当前 Lv.%d）"), State.UnlockLevel, Subsystem->GetCharacterLevel());
+		}
+		else if (!bRuneUnlocked)
+		{
+			const USkillSystemConfigDataAsset* Config = Subsystem->GetConfig();
+			const FWarRuneEntry* LockedRune = Config ? Config->FindSkillRune(PreviewRuneID) : nullptr;
+			const int32 ReqLv = LockedRune ? FMath::Max(1, LockedRune->UnlockLevel) : 1;
+			Req = FString::Printf(TEXT("人物升至 Lv.%d 自动解锁该符文（当前 Lv.%d）"), ReqLv, Subsystem->GetCharacterLevel());
+		}
 		DetailCostText->SetText(FText::FromString(Req));
+		DetailCostText->SetVisibility(Req.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
+
 	if (DetailHintText)
 	{
 		FString Hint;
-		if (State.bIsUnlocked)
+		if (bCanAccept)
 		{
-			if (State.bMissingRequiredShield) Hint = TEXT("需装备盾牌才能施放。");
-			else if (State.bIsEquipped) Hint = FString::Printf(TEXT("按 %s 施放  ·  可在上方选择技能符文"), *SlotLabel);
-			else Hint = FString::Printf(TEXT("点击下方按钮装备至 %s（战斗中切换会触发冷却）。"), *SlotLabel);
+			const bool bWillSwitchSkill = (Subsystem->GetEquippedSkill(SelectedSlotIndex) != State.SkillID && Subsystem->GetEquippedSkill(SelectedSlotIndex) > 0);
+			if (State.bMissingRequiredShield)
+			{
+				Hint = TEXT("提示：当前未装备盾牌，施放时需佩戴盾牌。");
+			}
+			else if (bWillSwitchSkill)
+			{
+				Hint = FString::Printf(TEXT("确认后装备至 [ %s ]（战斗中切换技能会触发一次冷却）。"), *SlotDisplayLabel(SelectedSlotIndex));
+			}
 		}
 		DetailHintText->SetText(FText::FromString(Hint));
+		DetailHintText->SetVisibility(Hint.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
 
 	if (DetailActionButton && DetailActionButtonText)
 	{
-		if (State.bIsEquipped)
+		DetailActionButton->SetIsEnabled(bCanAccept);
+		if (!State.bIsUnlocked)
 		{
-			DetailActionButtonText->SetText(FText::FromString(TEXT("已装备")));
-			DetailActionButton->SetIsEnabled(false);
+			DetailActionButtonText->SetText(FText::FromString(FString::Printf(TEXT("Lv.%d 解锁"), State.UnlockLevel)));
 		}
-		else if (State.bIsUnlocked)
+		else if (!bRuneUnlocked)
 		{
-			DetailActionButtonText->SetText(FText::FromString(FString::Printf(TEXT("装备至   %s"), *SlotLabel)));
-			DetailActionButton->SetIsEnabled(true);
+			DetailActionButtonText->SetText(FText::FromString(TEXT("符文未解锁")));
 		}
 		else
 		{
-			DetailActionButtonText->SetText(FText::FromString(FString::Printf(TEXT("Lv.%d 解锁"), State.UnlockLevel)));
-			DetailActionButton->SetIsEnabled(false);
+			DetailActionButtonText->SetText(FText::FromString(TEXT("确认")));
 		}
 	}
-
-	RefreshRuneList(State.SkillID);
 }
 
-void USkillScreenWidget::RefreshRuneList(int32 SkillID)
+void USkillScreenWidget::RefreshRuneStrip(int32 SkillID)
 {
-	if (!RuneListBox)
+	if (RuneStripBox)
 	{
-		return;
+		RuneStripBox->ClearChildren();
 	}
-	RuneListBox->ClearChildren();
+	if (RuneListBox)
+	{
+		RuneListBox->ClearChildren();
+	}
 	SpawnedRuneCards.Reset();
 
 	if (SkillID <= 0 || !Subsystem)
 	{
-		if (RuneSectionHeaderText)
-		{
-			RuneSectionHeaderText->SetVisibility(ESlateVisibility::Collapsed);
-		}
+		if (RuneDetailNameText) RuneDetailNameText->SetText(FText::GetEmpty());
+		if (RuneDetailDescText) RuneDetailDescText->SetText(FText::GetEmpty());
 		return;
 	}
 
 	const TArray<FSkillRuneViewState> RuneStates = Subsystem->BuildSkillRuneStates(SkillID);
-	const bool bHasRunes = RuneStates.Num() > 1; // 除首项“无符文”外还有专属符文
+	const bool bHasCustomRunes = RuneStates.Num() > 1;
 	if (RuneSectionHeaderText)
 	{
-		RuneSectionHeaderText->SetVisibility(ESlateVisibility::HitTestInvisible);
 		RuneSectionHeaderText->SetText(FText::FromString(
-			bHasRunes ? TEXT("技能符文（选 1 个，首饰战纹可强化）") : TEXT("技能符文（当前技能暂无可用符文）")));
+			bHasCustomRunes ? TEXT("技能符文（选 1 个，首饰战纹可强化）") : TEXT("技能符文（当前技能暂未配置专属符文）")));
 	}
 
-	if (!SkillRuneCardClass || !bHasRunes)
+	// 确保 PreviewRuneID 属于当前技能的选项列表
+	bool bPreviewRuneInList = false;
+	for (const FSkillRuneViewState& R : RuneStates)
 	{
+		if (R.RuneID == PreviewRuneID)
+		{
+			bPreviewRuneInList = true;
+			break;
+		}
+	}
+	if (!bHasExplicitPreviewRune || !bPreviewRuneInList)
+	{
+		PreviewRuneID = Subsystem->GetSelectedSkillRune(SkillID);
+		bHasExplicitPreviewRune = true;
+	}
+
+	if (SkillRuneCardClass)
+	{
+		for (int32 i = 0; i < RuneStates.Num(); ++i)
+		{
+			const FSkillRuneViewState& R = RuneStates[i];
+			USkillRuneCardWidget* Card = CreateWidget<USkillRuneCardWidget>(this, SkillRuneCardClass);
+			if (!Card) continue;
+			Card->SetRuneState(R, R.RuneID == PreviewRuneID);
+			Card->OnRuneSelected.AddUniqueDynamic(this, &USkillScreenWidget::HandleRuneSelected);
+
+			if (RuneStripBox)
+			{
+				if (UHorizontalBoxSlot* HS = RuneStripBox->AddChildToHorizontalBox(Card))
+				{
+					HS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+					HS->SetVerticalAlignment(VAlign_Fill);
+					HS->SetPadding(FMargin(0.0f, 0.0f, (i + 1 < RuneStates.Num()) ? 10.0f : 0.0f, 0.0f));
+				}
+			}
+			else if (RuneListBox)
+			{
+				if (UVerticalBoxSlot* VS = RuneListBox->AddChildToVerticalBox(Card))
+				{
+					VS->SetHorizontalAlignment(HAlign_Fill);
+					VS->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 6.0f));
+				}
+			}
+			SpawnedRuneCards.Add(Card);
+		}
+	}
+
+	RefreshRuneDetail(RuneStates);
+}
+
+void USkillScreenWidget::RefreshRuneDetail(const TArray<FSkillRuneViewState>& RuneStates)
+{
+	const FSkillRuneViewState* ActiveOpt = RuneStates.FindByPredicate([this](const FSkillRuneViewState& R)
+	{
+		return R.RuneID == PreviewRuneID;
+	});
+	if (!ActiveOpt && RuneStates.Num() > 0)
+	{
+		ActiveOpt = &RuneStates[0];
+	}
+	if (!ActiveOpt)
+	{
+		if (RuneDetailNameText) RuneDetailNameText->SetText(FText::GetEmpty());
+		if (RuneDetailDescText) RuneDetailDescText->SetText(FText::GetEmpty());
 		return;
 	}
 
-	for (const FSkillRuneViewState& RuneState : RuneStates)
+	if (RuneDetailNameText)
 	{
-		USkillRuneCardWidget* Card = CreateWidget<USkillRuneCardWidget>(this, SkillRuneCardClass);
-		if (!Card) continue;
-		Card->SetRuneState(RuneState);
-		Card->OnRuneSelected.AddUniqueDynamic(this, &USkillScreenWidget::HandleRuneSelected);
-		if (UVerticalBoxSlot* VS = RuneListBox->AddChildToVerticalBox(Card))
+		FString Title = ActiveOpt->DisplayName.ToString();
+		if (ActiveOpt->bIsNoneOption)
 		{
-			VS->SetHorizontalAlignment(HAlign_Fill);
-			VS->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 6.0f));
+			Title += TEXT("   ·   原版效果");
 		}
-		SpawnedRuneCards.Add(Card);
+		else if (!ActiveOpt->bIsUnlocked)
+		{
+			Title += FString::Printf(TEXT("   ·   Lv.%d 解锁"), ActiveOpt->UnlockLevel);
+		}
+		else if (ActiveOpt->bIsEmpoweredByJewelry)
+		{
+			Title += TEXT("   ·   ★ 首饰战纹强化中");
+		}
+		else
+		{
+			Title += FString::Printf(TEXT("   ·   已解锁（Lv.%d）"), ActiveOpt->UnlockLevel);
+		}
+		RuneDetailNameText->SetText(FText::FromString(Title));
+		RuneDetailNameText->SetColorAndOpacity(FSlateColor(
+			ActiveOpt->bIsEmpoweredByJewelry ? FLinearColor(0.35f, 0.86f, 0.82f, 1.0f)
+			: (ActiveOpt->bIsUnlocked ? FLinearColor(0.94f, 0.76f, 0.45f, 1.0f) : FLinearColor(0.55f, 0.62f, 0.64f, 1.0f))));
+	}
+
+	if (RuneDetailDescText)
+	{
+		FString FullDesc;
+		const USkillSystemConfigDataAsset* Config = Subsystem ? Subsystem->GetConfig() : nullptr;
+		const FWarRuneEntry* RawRune = (!ActiveOpt->bIsNoneOption && Config) ? Config->FindSkillRune(ActiveOpt->RuneID) : nullptr;
+		if (RawRune)
+		{
+			FullDesc = RawRune->DescLv1.ToString();
+			if (!RawRune->DescLv2.IsEmpty())
+			{
+				FullDesc += ActiveOpt->bIsEmpoweredByJewelry
+					? FString::Printf(TEXT("\n★ 首饰强化已生效：%s"), *RawRune->DescLv2.ToString())
+					: FString::Printf(TEXT("\n首饰战纹强化效果：%s"), *RawRune->DescLv2.ToString());
+			}
+		}
+		else
+		{
+			FullDesc = ActiveOpt->Description.ToString();
+		}
+		RuneDetailDescText->SetText(FText::FromString(FullDesc));
 	}
 }
 
@@ -438,43 +694,71 @@ void USkillScreenWidget::HandleProgressionChanged()
 	RefreshAll();
 }
 
-void USkillScreenWidget::HandleSlotTabClicked(int32 SlotIndex)
+void USkillScreenWidget::HandleOverviewSlotClicked(int32 SlotIndex)
 {
-	SelectSlot(SlotIndex);
+	if (SlotIndex >= 0)
+	{
+		OpenSlotPicker(SlotIndex);
+	}
+}
+
+void USkillScreenWidget::HandleBackClicked()
+{
+	ReturnToOverview();
+}
+
+void USkillScreenWidget::HandlePrevSlotClicked()
+{
+	const int32 NumSlots = Subsystem ? Subsystem->GetSlotCount() : 0;
+	if (NumSlots > 0)
+	{
+		OpenSlotPicker((SelectedSlotIndex - 1 + NumSlots) % NumSlots);
+	}
+}
+
+void USkillScreenWidget::HandleNextSlotClicked()
+{
+	const int32 NumSlots = Subsystem ? Subsystem->GetSlotCount() : 0;
+	if (NumSlots > 0)
+	{
+		OpenSlotPicker((SelectedSlotIndex + 1) % NumSlots);
+	}
 }
 
 void USkillScreenWidget::HandleSkillCardSelected(int32 SkillID)
 {
-	SelectedSkillID = SkillID;
-	RefreshSkillList();
+	PreviewSkillID = SkillID;
+	PreviewRuneID = Subsystem ? Subsystem->GetSelectedSkillRune(SkillID) : NAME_None;
+	bHasExplicitPreviewRune = true;
+	RefreshSkillStrip();
 	RefreshDetailPanel();
-}
-
-void USkillScreenWidget::HandleSkillCardAction(int32 SkillID)
-{
-	if (!Subsystem || SkillID <= 0 || SelectedSlotIndex == FixedNormalAttackTabIndex)
-	{
-		return;
-	}
-	SelectedSkillID = SkillID;
-	if (Subsystem->IsSkillUnlocked(SkillID))
-	{
-		Subsystem->EquipSkillToSlot(SelectedSlotIndex, SkillID);
-	}
 }
 
 void USkillScreenWidget::HandleRuneSelected(FName RuneID)
 {
-	if (!Subsystem || SelectedSkillID <= 0)
+	PreviewRuneID = RuneID;
+	bHasExplicitPreviewRune = true;
+	RefreshDetailPanel();
+}
+
+void USkillScreenWidget::HandleAcceptClicked()
+{
+	if (!Subsystem || PreviewSkillID <= 0)
 	{
 		return;
 	}
-	Subsystem->SelectSkillRune(SelectedSkillID, RuneID);
-}
+	if (!Subsystem->IsSkillUnlocked(PreviewSkillID))
+	{
+		return;
+	}
+	if (!PreviewRuneID.IsNone() && !Subsystem->IsSkillRuneUnlocked(PreviewRuneID))
+	{
+		return;
+	}
 
-void USkillScreenWidget::HandleDetailActionClicked()
-{
-	HandleSkillCardAction(SelectedSkillID);
+	Subsystem->EquipSkillToSlot(SelectedSlotIndex, PreviewSkillID);
+	Subsystem->SelectSkillRune(PreviewSkillID, PreviewRuneID);
+	ReturnToOverview();
 }
 
 void USkillScreenWidget::HandleCloseClicked()

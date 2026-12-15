@@ -13,7 +13,7 @@ class UTextBlock;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSkillNodeEvent, int32, SkillID);
 
 /**
- * 技能面板里的单个技能卡片：显示等级，切换装备。
+ * 暗黑3 式选技页里的单个横向大图标技能卡（居中图标 + 技能名 + 状态/解锁等级）。
  * 对应正式蓝图：/Game/UI/Skill/WBP_SkillNodeCard
  */
 UCLASS(Abstract)
@@ -43,16 +43,16 @@ public:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> TierText;
 
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> MetaText;
 
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> StatusText;
 
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> ActionButton;
 
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> ActionButtonText;
 
 	UPROPERTY(BlueprintAssignable, Category = "SkillCard")

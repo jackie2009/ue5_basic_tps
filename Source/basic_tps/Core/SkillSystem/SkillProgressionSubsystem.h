@@ -102,6 +102,9 @@ public:
 	/** 作用到这个技能的首饰通用战纹文案（例如 "追猎、乘隙"；没有返回空） */
 	FString DescribeActiveGeneralWarRunes(int32 SkillID) const;
 
+	/** 汇总当前穿戴首饰上全部生效的战纹（符文强化 + 通用战纹），用于技能总览页底部栏 */
+	FString DescribeAllEquippedJewelryWarRunes() const;
+
 	/** 调试/测试用：临时覆盖首饰战纹状态（State < 0 恢复穿戴值，0 强制关闭，>0 强制生效） */
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Rune")
 	bool DebugSetWarRune(FName RuneID, int32 State);
@@ -125,6 +128,12 @@ public:
 	/** 获取某个槽位当前装备技能的显示名称（空字符串表示空槽） */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
 	FString GetEquippedSkillDisplayName(int32 SlotIndex) const;
+
+	/** 获取某个槽位当前装备技能的图标（未装备时返回该槽首个技能图标或空） */
+	TSoftObjectPtr<UTexture2D> GetEquippedSkillIcon(int32 SlotIndex) const;
+
+	/** 获取某个槽位下最早的解锁等级（供空槽显示「Lv.N 解锁」） */
+	int32 GetSlotEarliestUnlockLevel(int32 SlotIndex) const;
 
 	/** 获取某个槽位的展示键帽文案（从 DA_SkillSystemConfig 读取，纯展示用途） */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|UI")

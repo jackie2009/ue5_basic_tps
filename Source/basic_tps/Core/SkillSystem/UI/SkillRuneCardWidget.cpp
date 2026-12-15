@@ -6,16 +6,15 @@
 
 namespace SkillRuneCardStyle
 {
-	const FLinearColor GoldText(0.95f, 0.78f, 0.42f, 1.0f);
-	const FLinearColor EmpoweredText(0.38f, 0.88f, 0.85f, 1.0f);
-	const FLinearColor ParchmentText(0.90f, 0.89f, 0.82f, 1.0f);
-	const FLinearColor DescText(0.76f, 0.78f, 0.74f, 1.0f);
-	const FLinearColor MutedText(0.45f, 0.50f, 0.52f, 1.0f);
+	const FLinearColor GoldText(0.95f, 0.78f, 0.44f, 1.0f);
+	const FLinearColor EmpoweredText(0.35f, 0.86f, 0.82f, 1.0f);
+	const FLinearColor ParchmentText(0.91f, 0.92f, 0.87f, 1.0f);
+	const FLinearColor MutedText(0.46f, 0.54f, 0.56f, 1.0f);
 
-	const FLinearColor SelectedBg(0.11f, 0.21f, 0.22f, 0.96f);
-	const FLinearColor EmpoweredBg(0.08f, 0.16f, 0.20f, 0.88f);
-	const FLinearColor NormalBg(0.05f, 0.08f, 0.09f, 0.65f);
-	const FLinearColor LockedBg(0.04f, 0.05f, 0.06f, 0.42f);
+	const FLinearColor SelectedBg(0.115f, 0.225f, 0.245f, 0.98f);
+	const FLinearColor EmpoweredBg(0.075f, 0.165f, 0.195f, 0.92f);
+	const FLinearColor NormalBg(0.055f, 0.095f, 0.110f, 0.82f);
+	const FLinearColor LockedBg(0.042f, 0.060f, 0.070f, 0.62f);
 }
 
 void USkillRuneCardWidget::NativeConstruct()
@@ -38,20 +37,16 @@ void USkillRuneCardWidget::NativeDestruct()
 
 void USkillRuneCardWidget::HandleSelectClicked()
 {
-	if (bCachedUnlocked)
-	{
-		OnRuneSelected.Broadcast(CachedRuneID);
-	}
+	OnRuneSelected.Broadcast(CachedRuneID);
 }
 
-void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState)
+void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState, bool bInPreviewSelected)
 {
 	CachedRuneID = InState.RuneID;
-	bCachedUnlocked = InState.bIsUnlocked;
 
 	if (CardBorder)
 	{
-		const FLinearColor Bg = InState.bIsSelected
+		const FLinearColor Bg = bInPreviewSelected
 			? SkillRuneCardStyle::SelectedBg
 			: (!InState.bIsUnlocked
 				? SkillRuneCardStyle::LockedBg
@@ -59,23 +54,31 @@ void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState)
 		CardBorder->SetBrushColor(Bg);
 	}
 
+	// 允许点击未解锁符文预览说明（确认按钮会按解锁状态置灰）
 	if (SelectButton)
 	{
-		SelectButton->SetIsEnabled(InState.bIsUnlocked);
+		SelectButton->SetIsEnabled(true);
+	}
+
+	if (RuneGlyphText)
+	{
+		FString Glyph = InState.bIsNoneOption ? TEXT("○") : (InState.bIsEmpoweredByJewelry ? TEXT("★") : TEXT("◆"));
+		FLinearColor GlyphColor = !InState.bIsUnlocked
+			? SkillRuneCardStyle::MutedText
+			: (InState.bIsEmpoweredByJewelry
+				? SkillRuneCardStyle::EmpoweredText
+				: (bInPreviewSelected ? SkillRuneCardStyle::GoldText : SkillRuneCardStyle::ParchmentText));
+		RuneGlyphText->SetText(FText::FromString(Glyph));
+		RuneGlyphText->SetColorAndOpacity(FSlateColor(GlyphColor));
 	}
 
 	if (RuneNameText)
 	{
-		FString NameStr = InState.DisplayName.ToString();
-		if (InState.bIsEmpoweredByJewelry)
-		{
-			NameStr += TEXT("  [首饰强化]");
-		}
-		RuneNameText->SetText(FText::FromString(NameStr));
-		const FLinearColor NameColor = !InState.bIsUnlocked
-			? SkillRuneCardStyle::MutedText
-			: (InState.bIsSelected
-				? SkillRuneCardStyle::GoldText
+		RuneNameText->SetText(InState.DisplayName);
+		const FLinearColor NameColor = bInPreviewSelected
+			? SkillRuneCardStyle::GoldText
+			: (!InState.bIsUnlocked
+				? SkillRuneCardStyle::MutedText
 				: (InState.bIsEmpoweredByJewelry ? SkillRuneCardStyle::EmpoweredText : SkillRuneCardStyle::ParchmentText));
 		RuneNameText->SetColorAndOpacity(FSlateColor(NameColor));
 	}
@@ -88,29 +91,27 @@ void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState)
 		{
 			StatusStr = FString::Printf(TEXT("Lv.%d 解锁"), InState.UnlockLevel);
 		}
-		else if (InState.bIsSelected)
-		{
-			StatusStr = InState.bIsEmpoweredByJewelry ? TEXT("已选用 · 强化") : TEXT("已选用");
-			StatusColor = InState.bIsEmpoweredByJewelry ? SkillRuneCardStyle::EmpoweredText : SkillRuneCardStyle::GoldText;
-		}
 		else if (InState.bIsEmpoweredByJewelry)
 		{
-			StatusStr = TEXT("可强化");
+			StatusStr = InState.bIsSelected ? TEXT("已选用 · 强化") : TEXT("首饰强化");
 			StatusColor = SkillRuneCardStyle::EmpoweredText;
+		}
+		else if (InState.bIsSelected)
+		{
+			StatusStr = TEXT("当前选用");
+			StatusColor = SkillRuneCardStyle::GoldText;
 		}
 		else
 		{
-			StatusStr = TEXT("点击选用");
-			StatusColor = SkillRuneCardStyle::DescText;
+			StatusStr = InState.bIsNoneOption ? TEXT("原版") : FString::Printf(TEXT("Lv.%d"), InState.UnlockLevel);
 		}
 		StatusText->SetText(FText::FromString(StatusStr));
 		StatusText->SetColorAndOpacity(FSlateColor(StatusColor));
 	}
 
+	// 横向紧凑符文卡不塞长说明文字，详细描述展示在下方通栏说明区
 	if (RuneDescText)
 	{
-		RuneDescText->SetText(InState.Description);
-		RuneDescText->SetColorAndOpacity(FSlateColor(
-			InState.bIsUnlocked ? SkillRuneCardStyle::DescText : SkillRuneCardStyle::MutedText));
+		RuneDescText->SetVisibility(ESlateVisibility::Collapsed);
 	}
 }

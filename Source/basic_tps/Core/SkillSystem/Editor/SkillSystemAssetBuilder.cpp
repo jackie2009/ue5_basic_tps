@@ -41,6 +41,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Components/WidgetSwitcher.h"
 #include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/Texture2D.h"
@@ -224,9 +225,24 @@ namespace SkillWBPBuilderInternal
 		return WBP;
 	}
 
+	static void RegisterAllWidgetGuids(UWidgetBlueprint* WBP)
+	{
+		if (!WBP || !WBP->WidgetTree) return;
+		TArray<UWidget*> AllWidgets;
+		WBP->WidgetTree->GetAllWidgets(AllWidgets);
+		for (UWidget* W : AllWidgets)
+		{
+			if (W && !WBP->WidgetVariableNameToGuidMap.Contains(W->GetFName()))
+			{
+				WBP->OnVariableAdded(W->GetFName());
+			}
+		}
+	}
+
 	static bool CompileAndSaveWBP(UWidgetBlueprint* WBP)
 	{
 		if (!WBP) return false;
+		RegisterAllWidgetGuids(WBP);
 		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(WBP);
 		FKismetEditorUtilities::CompileBlueprint(WBP, EBlueprintCompileOptions::SkipGarbageCollection);
 		if (WBP->Status == BS_Error)
@@ -829,7 +845,7 @@ bool USkillSystemAssetBuilder::BuildCharacterLevelAndSkillV5Assets()
 		UE_LOG(LogSkillSystemBuilder, Display, TEXT("已保存 DT_CharacterLevel（%d 行）"), DefaultRows.Num());
 	}
 
-	// 2. 更新 DA_SkillSystemConfig 中 10 个技能的解锁等级（保留现有描述、图标、装备被动与战纹）
+	// 2. 更新 DA_SkillSystemConfig 中 10 个技能的解锁等级与专属图标（/Game/UI/Menu/Art/T_*）
 	if (USkillSystemConfigDataAsset* ConfigAsset = LoadObject<USkillSystemConfigDataAsset>(nullptr,
 		TEXT("/Game/Data/Skill/DA_SkillSystemConfig.DA_SkillSystemConfig")))
 	{
@@ -845,6 +861,18 @@ bool USkillSystemAssetBuilder::BuildCharacterLevelAndSkillV5Assets()
 			{ 100015, 8 }, // 风暴战旗
 			{ 100016, 9 }, // 祝福战旗
 		};
+		static const TMap<int32, const TCHAR*> IconPathMap = {
+			{ 100004, TEXT("/Game/UI/Menu/Art/T_HeavyBlow.T_HeavyBlow") },
+			{ 100011, TEXT("/Game/UI/Menu/Art/T_Cyclone.T_Cyclone") },
+			{ 100001, TEXT("/Game/UI/Menu/Art/T_Charge.T_Charge") },
+			{ 100010, TEXT("/Game/UI/Menu/Art/T_Leap.T_Leap") },
+			{ 200010, TEXT("/Game/UI/Menu/Art/T_Disc.T_Disc") },
+			{ 100012, TEXT("/Game/UI/Menu/Art/T_Edict.T_Edict") },
+			{ 100014, TEXT("/Game/UI/Menu/Art/T_Judgement.T_Judgement") },
+			{ 100013, TEXT("/Game/UI/Menu/Art/T_Ward.T_Ward") },
+			{ 100015, TEXT("/Game/UI/Menu/Art/T_Tempest.T_Tempest") },
+			{ 100016, TEXT("/Game/UI/Menu/Art/T_Grace.T_Grace") },
+		};
 		ConfigAsset->Modify();
 		for (FSkillSlotCatalog& Catalog : ConfigAsset->SlotCatalogs)
 		{
@@ -854,196 +882,852 @@ bool USkillSystemAssetBuilder::BuildCharacterLevelAndSkillV5Assets()
 				{
 					Entry.UnlockLevel = *Lv;
 				}
+				if (const TCHAR* const* IconPath = IconPathMap.Find(Entry.SkillID))
+				{
+					if (Entry.Icon.IsNull())
+					{
+						Entry.Icon = TSoftObjectPtr<UTexture2D>(FSoftObjectPath(*IconPath));
+					}
+				}
 			}
 		}
 		SaveAsset(ConfigAsset);
-		UE_LOG(LogSkillSystemBuilder, Display, TEXT("已更新 DA_SkillSystemConfig 技能解锁等级"));
+		UE_LOG(LogSkillSystemBuilder, Display, TEXT("已更新 DA_SkillSystemConfig 技能解锁等级与图标"));
 	}
 
-	// 3. 创建 / 复用 /Game/UI/Skill/WBP_SkillRuneCard (USkillRuneCardWidget)
-	UWidgetBlueprint* WBP_RuneCard = LoadObject<UWidgetBlueprint>(nullptr, TEXT("/Game/UI/Skill/WBP_SkillRuneCard.WBP_SkillRuneCard"));
-	const bool bNeedBuildRuneCard = (WBP_RuneCard == nullptr);
-	if (!WBP_RuneCard)
+	// 公共暗黑3 风格样式工具（沿用 /Game/UI/Menu/Art/ 暗青 + 鎏金视觉体系）
+	UTexture2D* TexShroud     = LoadUITex(TEXT("/Game/UI/Menu/Art/T_Shroud.T_Shroud"));
+	UTexture2D* TexPlate      = LoadUITex(TEXT("/Game/UI/Menu/Art/T_Plate.T_Plate"));
+	UTexture2D* TexSection    = LoadUITex(TEXT("/Game/UI/Menu/Art/T_Section.T_Section"));
+	UTexture2D* TexTile       = LoadUITex(TEXT("/Game/UI/Menu/Art/T_Tile.T_Tile"));
+	UTexture2D* TexSocketWell = LoadUITex(TEXT("/Game/UI/Menu/Art/T_SocketWell.T_SocketWell"));
+	UTexture2D* TexDivider    = LoadUITex(TEXT("/Game/UI/Inventory/Textures/T_UI_Divider.T_UI_Divider"));
+
+	const FLinearColor D3Gold(0.94f, 0.76f, 0.45f, 1.0f);
+	const FLinearColor D3Parchment(0.91f, 0.924f, 0.88f, 1.0f);
+	const FLinearColor D3Jade(0.336f, 0.822f, 0.79f, 1.0f);
+	const FLinearColor D3Muted(0.48f, 0.56f, 0.58f, 1.0f);
+	const FLinearColor D3PanelBg(0.036f, 0.062f, 0.072f, 0.96f);
+	const FLinearColor D3SectionBg(0.028f, 0.052f, 0.062f, 0.88f);
+	const FLinearColor D3CardBg(0.062f, 0.110f, 0.126f, 0.92f);
+
+	auto MakeObsidianBoxBrush = [](UTexture2D* Tex, float MarginRatio, const FLinearColor& FallbackTint) -> FSlateBrush
 	{
-		WBP_RuneCard = CreateFreshWBP(TEXT("WBP_SkillRuneCard"), USkillRuneCardWidget::StaticClass());
-	}
-	if (!WBP_RuneCard)
-	{
-		return false;
-	}
-	if (bNeedBuildRuneCard)
-	{
-		FSlateFontInfo BaseFont = MakeRobotoFont(13, false, false);
-		if (UWidgetBlueprint* ExistingCard = LoadObject<UWidgetBlueprint>(nullptr, TEXT("/Game/UI/Skill/WBP_SkillNodeCard.WBP_SkillNodeCard")))
+		FSlateBrush B;
+		if (Tex)
 		{
-			BaseFont = FindAnyTextFont(ExistingCard->WidgetTree, 13);
+			B.SetResourceObject(Tex);
+			B.DrawAs = ESlateBrushDrawType::Box;
+			B.Margin = FMargin(MarginRatio);
+			B.TintColor = FSlateColor(FLinearColor::White);
 		}
+		else
+		{
+			B.DrawAs = ESlateBrushDrawType::RoundedBox;
+			B.OutlineSettings.CornerRadii = FVector4(6.0f, 6.0f, 6.0f, 6.0f);
+			B.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+			B.OutlineSettings.Width = 1.0f;
+			B.OutlineSettings.Color = FSlateColor(FLinearColor(0.55f, 0.46f, 0.28f, 0.45f));
+			B.TintColor = FSlateColor(FallbackTint);
+		}
+		return B;
+	};
 
-		UWidgetTree* Tree = WBP_RuneCard->WidgetTree;
-		UBorder* CardBorder = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CardBorder"));
-		CardBorder->bIsVariable = true;
-		CardBorder->SetBrushColor(FLinearColor(0.05f, 0.08f, 0.09f, 0.72f));
-		CardBorder->SetPadding(FMargin(10.0f, 8.0f));
+	auto MakeCardButtonStyle = [](bool bAccentGold) -> FButtonStyle
+	{
+		FButtonStyle S;
+		FSlateBrush NormalB, HoverB, PressB, DisB;
+		if (bAccentGold)
+		{
+			NormalB.DrawAs = ESlateBrushDrawType::RoundedBox;
+			NormalB.OutlineSettings.CornerRadii = FVector4(5.0f, 5.0f, 5.0f, 5.0f);
+			NormalB.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+			NormalB.OutlineSettings.Width = 1.5f;
+			NormalB.OutlineSettings.Color = FSlateColor(FLinearColor(0.94f, 0.76f, 0.45f, 0.85f));
+			NormalB.TintColor = FSlateColor(FLinearColor(0.20f, 0.16f, 0.08f, 0.95f));
+
+			HoverB = NormalB;
+			HoverB.TintColor = FSlateColor(FLinearColor(0.30f, 0.23f, 0.11f, 0.98f));
+
+			PressB = NormalB;
+			PressB.TintColor = FSlateColor(FLinearColor(0.15f, 0.12f, 0.06f, 0.98f));
+
+			DisB = NormalB;
+			DisB.OutlineSettings.Color = FSlateColor(FLinearColor(0.35f, 0.42f, 0.44f, 0.40f));
+			DisB.TintColor = FSlateColor(FLinearColor(0.06f, 0.08f, 0.09f, 0.72f));
+		}
+		else
+		{
+			NormalB.DrawAs = ESlateBrushDrawType::NoDrawType;
+			HoverB.DrawAs = ESlateBrushDrawType::RoundedBox;
+			HoverB.OutlineSettings.CornerRadii = FVector4(5.0f, 5.0f, 5.0f, 5.0f);
+			HoverB.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+			HoverB.OutlineSettings.Width = 1.0f;
+			HoverB.OutlineSettings.Color = FSlateColor(FLinearColor(0.94f, 0.76f, 0.45f, 0.48f));
+			HoverB.TintColor = FSlateColor(FLinearColor(0.94f, 0.76f, 0.45f, 0.09f));
+
+			PressB = HoverB;
+			PressB.TintColor = FSlateColor(FLinearColor(0.94f, 0.76f, 0.45f, 0.17f));
+			DisB.DrawAs = ESlateBrushDrawType::NoDrawType;
+		}
+		S.SetNormal(NormalB);
+		S.SetHovered(HoverB);
+		S.SetPressed(PressB);
+		S.SetDisabled(DisB);
+		S.SetNormalPadding(FMargin(0.0f));
+		S.SetPressedPadding(FMargin(0.0f));
+		return S;
+	};
+
+	auto MakeSubtleButtonStyle = []() -> FButtonStyle
+	{
+		FButtonStyle S;
+		FSlateBrush N;
+		N.DrawAs = ESlateBrushDrawType::RoundedBox;
+		N.OutlineSettings.CornerRadii = FVector4(5.0f, 5.0f, 5.0f, 5.0f);
+		N.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+		N.OutlineSettings.Width = 1.0f;
+		N.OutlineSettings.Color = FSlateColor(FLinearColor(0.46f, 0.56f, 0.58f, 0.45f));
+		N.TintColor = FSlateColor(FLinearColor(0.065f, 0.11f, 0.125f, 0.90f));
+		FSlateBrush H = N;
+		H.OutlineSettings.Color = FSlateColor(FLinearColor(0.94f, 0.76f, 0.45f, 0.75f));
+		H.TintColor = FSlateColor(FLinearColor(0.11f, 0.18f, 0.20f, 0.96f));
+		FSlateBrush P = N;
+		P.TintColor = FSlateColor(FLinearColor(0.045f, 0.08f, 0.095f, 0.96f));
+		S.SetNormal(N);
+		S.SetHovered(H);
+		S.SetPressed(P);
+		S.SetDisabled(N);
+		S.SetNormalPadding(FMargin(0.0f));
+		S.SetPressedPadding(FMargin(0.0f));
+		return S;
+	};
+
+	auto LoadOrResetWBP = [](const TCHAR* AssetName, UClass* ParentClass) -> UWidgetBlueprint*
+	{
+		const FString FullPath = FString::Printf(TEXT("/Game/UI/Skill/%s.%s"), AssetName, AssetName);
+		UWidgetBlueprint* WBP = LoadObject<UWidgetBlueprint>(nullptr, *FullPath);
+		if (!WBP)
+		{
+			WBP = CreateFreshWBP(AssetName, ParentClass);
+		}
+		if (!WBP || !WBP->WidgetTree)
+		{
+			return nullptr;
+		}
+		WBP->Modify();
+		if (WBP->ParentClass != ParentClass)
+		{
+			WBP->ParentClass = ParentClass;
+		}
+		TArray<UWidget*> OldWidgets;
+		WBP->WidgetTree->GetAllWidgets(OldWidgets);
+		WBP->WidgetTree->RootWidget = nullptr;
+		for (UWidget* Old : OldWidgets)
+		{
+			if (Old)
+			{
+				WBP->OnVariableRemoved(Old->GetFName());
+				WBP->WidgetTree->RemoveWidget(Old);
+			}
+		}
+		WBP->WidgetVariableNameToGuidMap.Reset();
+		return WBP;
+	};
+
+	auto BindVar = [](UWidgetBlueprint* WBP, UWidget* W)
+	{
+		if (WBP && W)
+		{
+			W->bIsVariable = true;
+			WBP->OnVariableAdded(W->GetFName());
+		}
+	};
+
+	auto AddText = [&BindVar](UWidgetBlueprint* WBP, FName Name, const FString& Str, int32 Size, const FLinearColor& Color,
+		bool bBold = false, bool bOutline = false, bool bVar = false, bool bAutoWrap = false) -> UTextBlock*
+	{
+		UTextBlock* T = WBP->WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name);
+		T->SetText(FText::FromString(Str));
+		T->SetFont(MakeRobotoFont(Size, bBold, bOutline));
+		T->SetColorAndOpacity(FSlateColor(Color));
+		T->SetAutoWrapText(bAutoWrap);
+		T->SetVisibility(ESlateVisibility::HitTestInvisible);
+		if (bVar)
+		{
+			BindVar(WBP, T);
+		}
+		return T;
+	};
+
+	// 3A. 重建 WBP_SkillSlotTab（暗黑3 总览页大卡片：左键 / 右键 / Q / E / R）
+	UWidgetBlueprint* WBP_SlotTab = LoadOrResetWBP(TEXT("WBP_SkillSlotTab"), USkillSlotTabWidget::StaticClass());
+	if (!WBP_SlotTab) return false;
+	{
+		UWidgetTree* Tree = WBP_SlotTab->WidgetTree;
+		UBorder* RootBorder = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("RootBorder"));
+		BindVar(WBP_SlotTab, RootBorder);
+		RootBorder->SetBrush(MakeObsidianBoxBrush(TexTile, 0.18f, D3CardBg));
+		RootBorder->SetBrushColor(D3CardBg);
+		RootBorder->SetPadding(FMargin(4.0f));
 
 		UButton* SelectBtn = Tree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("SelectButton"));
-		SelectBtn->bIsVariable = true;
+		BindVar(WBP_SlotTab, SelectBtn);
+		SelectBtn->SetStyle(MakeCardButtonStyle(false));
+		RootBorder->SetContent(SelectBtn);
+
+		UBorder* InnerPad = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("InnerPad"));
+		InnerPad->SetBrushColor(FLinearColor::Transparent);
+		InnerPad->SetPadding(FMargin(16.0f, 14.0f));
+		SelectBtn->SetContent(InnerPad);
+
+		UHorizontalBox* Row = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("OverviewRow"));
+		InnerPad->SetContent(Row);
+
+		// 左侧 68x68 大技能图标框
+		USizeBox* IconSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("IconSizeBox"));
+		IconSize->SetWidthOverride(68.0f);
+		IconSize->SetHeightOverride(68.0f);
+		UBorder* IconBorder = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("IconBorder"));
+		BindVar(WBP_SlotTab, IconBorder);
+		IconBorder->SetBrush(MakeObsidianBoxBrush(TexSocketWell, 0.2f, D3SectionBg));
+		IconBorder->SetBrushColor(FLinearColor(0.76f, 0.65f, 0.38f, 0.42f));
+		IconBorder->SetPadding(FMargin(6.0f));
+		UOverlay* IconOv = Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("IconOverlay"));
+		IconBorder->SetContent(IconOv);
+
+		UImage* IconImg = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("IconImage"));
+		BindVar(WBP_SlotTab, IconImg);
+		IconImg->SetVisibility(ESlateVisibility::HitTestInvisible);
+		if (UOverlaySlot* OS = IconOv->AddChildToOverlay(IconImg))
 		{
-			FButtonStyle TransparentStyle = SelectBtn->GetStyle();
-			FSlateBrush NoBrush;
-			NoBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
-			TransparentStyle.SetNormal(NoBrush);
-			FSlateBrush HoverBrush;
-			HoverBrush.DrawAs = ESlateBrushDrawType::Box;
-			HoverBrush.TintColor = FSlateColor(FLinearColor(0.95f, 0.80f, 0.45f, 0.12f));
-			TransparentStyle.SetHovered(HoverBrush);
-			FSlateBrush PressBrush;
-			PressBrush.DrawAs = ESlateBrushDrawType::Box;
-			PressBrush.TintColor = FSlateColor(FLinearColor(0.95f, 0.80f, 0.45f, 0.22f));
-			TransparentStyle.SetPressed(PressBrush);
-			TransparentStyle.SetDisabled(NoBrush);
-			TransparentStyle.SetNormalPadding(FMargin(0.0f));
-			TransparentStyle.SetPressedPadding(FMargin(0.0f));
-			SelectBtn->SetStyle(TransparentStyle);
+			OS->SetHorizontalAlignment(HAlign_Fill);
+			OS->SetVerticalAlignment(VAlign_Fill);
 		}
-		CardBorder->SetContent(SelectBtn);
+		UTextBlock* IconFallback = AddText(WBP_SlotTab, TEXT("IconFallbackText"), TEXT("技"), 22, D3Gold, true, true, true);
+		IconFallback->SetJustification(ETextJustify::Center);
+		if (UOverlaySlot* OS = IconOv->AddChildToOverlay(IconFallback))
+		{
+			OS->SetHorizontalAlignment(HAlign_Center);
+			OS->SetVerticalAlignment(VAlign_Center);
+		}
+		IconSize->SetContent(IconBorder);
+		if (UHorizontalBoxSlot* HS = Row->AddChildToHorizontalBox(IconSize))
+		{
+			HS->SetVerticalAlignment(VAlign_Center);
+			HS->SetPadding(FMargin(0.0f, 0.0f, 16.0f, 0.0f));
+		}
 
-		UVerticalBox* VBox = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("RuneContentVBox"));
-		SelectBtn->SetContent(VBox);
-
-		UHorizontalBox* TopRow = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RuneHeaderRow"));
-		VBox->AddChildToVerticalBox(TopRow);
-
-		UTextBlock* NameText = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("RuneNameText"));
-		NameText->bIsVariable = true;
-		FSlateFontInfo NameFont = BaseFont;
-		NameFont.Size = 13;
-		NameText->SetFont(NameFont);
-		NameText->SetText(FText::FromString(TEXT("符文名")));
-		NameText->SetColorAndOpacity(FSlateColor(Gold));
-		if (UHorizontalBoxSlot* HS = TopRow->AddChildToHorizontalBox(NameText))
+		// 右侧文字三行（顶：键帽 + 主题 + 更换提示；中：大号技能名；底：所选符文）
+		UVerticalBox* InfoCol = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("InfoCol"));
+		if (UHorizontalBoxSlot* HS = Row->AddChildToHorizontalBox(InfoCol))
 		{
 			HS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 			HS->SetVerticalAlignment(VAlign_Center);
 		}
 
-		UTextBlock* StatText = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("StatusText"));
-		StatText->bIsVariable = true;
-		FSlateFontInfo StatFont = BaseFont;
-		StatFont.Size = 11;
-		StatText->SetFont(StatFont);
-		StatText->SetText(FText::FromString(TEXT("已选用")));
-		StatText->SetColorAndOpacity(FSlateColor(SubText));
-		if (UHorizontalBoxSlot* HS = TopRow->AddChildToHorizontalBox(StatText))
+		UHorizontalBox* TopLine = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("TopLine"));
+		UTextBlock* KeyCap = AddText(WBP_SlotTab, TEXT("KeyCapText"), TEXT("Q"), 12, D3Gold, true, true, true);
+		if (UHorizontalBoxSlot* HS = TopLine->AddChildToHorizontalBox(KeyCap))
 		{
 			HS->SetVerticalAlignment(VAlign_Center);
-			HS->SetPadding(FMargin(8.0f, 0.0f, 0.0f, 0.0f));
+			HS->SetPadding(FMargin(0.0f, 0.0f, 8.0f, 0.0f));
+		}
+		UTextBlock* SlotTitle = AddText(WBP_SlotTab, TEXT("SlotTitleText"), TEXT("突袭"), 11, D3Muted, false, false, true);
+		if (UHorizontalBoxSlot* HS = TopLine->AddChildToHorizontalBox(SlotTitle))
+		{
+			HS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			HS->SetVerticalAlignment(VAlign_Center);
+		}
+		UTextBlock* ChangeHint = AddText(WBP_SlotTab, TEXT("ChangeHintText"), TEXT("2 / 3  更换 ›"), 11, D3Gold, false, false, true);
+		if (UHorizontalBoxSlot* HS = TopLine->AddChildToHorizontalBox(ChangeHint))
+		{
+			HS->SetVerticalAlignment(VAlign_Center);
+		}
+		InfoCol->AddChildToVerticalBox(TopLine);
+
+		UTextBlock* SkillName = AddText(WBP_SlotTab, TEXT("EquippedSkillText"), TEXT("盾牌冲锋"), 17, D3Parchment, true, true, true);
+		if (UVerticalBoxSlot* VS = InfoCol->AddChildToVerticalBox(SkillName))
+		{
+			VS->SetPadding(FMargin(0.0f, 6.0f, 0.0f, 4.0f));
 		}
 
-		UTextBlock* DescText = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("RuneDescText"));
-		DescText->bIsVariable = true;
-		FSlateFontInfo DescFont = BaseFont;
-		DescFont.Size = 11;
-		DescText->SetFont(DescFont);
-		DescText->SetText(FText::FromString(TEXT("符文效果说明")));
-		DescText->SetAutoWrapText(true);
-		DescText->SetColorAndOpacity(FSlateColor(Parchment));
-		if (UVerticalBoxSlot* VS = VBox->AddChildToVerticalBox(DescText))
+		UTextBlock* RuneLine = AddText(WBP_SlotTab, TEXT("UnlockCountText"), TEXT("◆ 震慑冲锋"), 12, D3Gold, false, false, true);
+		InfoCol->AddChildToVerticalBox(RuneLine);
+
+		Tree->RootWidget = RootBorder;
+		if (!CompileAndSaveWBP(WBP_SlotTab)) return false;
+		UE_LOG(LogSkillSystemBuilder, Display, TEXT("已重建暗黑3 风格 WBP_SkillSlotTab"));
+	}
+
+	// 3B. 重建 WBP_SkillNodeCard（暗黑3 选技页横向大图标技能卡）
+	UWidgetBlueprint* WBP_NodeCard = LoadOrResetWBP(TEXT("WBP_SkillNodeCard"), USkillNodeCardWidget::StaticClass());
+	if (!WBP_NodeCard) return false;
+	{
+		UWidgetTree* Tree = WBP_NodeCard->WidgetTree;
+		UBorder* CardBorder = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CardBorder"));
+		BindVar(WBP_NodeCard, CardBorder);
+		CardBorder->SetBrush(MakeObsidianBoxBrush(TexTile, 0.18f, D3CardBg));
+		CardBorder->SetBrushColor(D3CardBg);
+		CardBorder->SetPadding(FMargin(4.0f));
+
+		UButton* CardBtn = Tree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("CardButton"));
+		BindVar(WBP_NodeCard, CardBtn);
+		CardBtn->SetStyle(MakeCardButtonStyle(false));
+		CardBorder->SetContent(CardBtn);
+
+		UVerticalBox* Col = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("TileCol"));
+		CardBtn->SetContent(Col);
+
+		USizeBox* IconSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("IconSizeBox"));
+		IconSize->SetWidthOverride(58.0f);
+		IconSize->SetHeightOverride(58.0f);
+		UBorder* IconBorder = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("IconBorder"));
+		BindVar(WBP_NodeCard, IconBorder);
+		IconBorder->SetBrush(MakeObsidianBoxBrush(TexSocketWell, 0.2f, D3SectionBg));
+		IconBorder->SetBrushColor(FLinearColor(0.52f, 0.75f, 0.72f, 0.24f));
+		IconBorder->SetPadding(FMargin(5.0f));
+		UOverlay* IconOv = Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("IconOverlay"));
+		IconBorder->SetContent(IconOv);
+
+		UImage* IconImg = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("IconImage"));
+		BindVar(WBP_NodeCard, IconImg);
+		IconImg->SetVisibility(ESlateVisibility::HitTestInvisible);
+		if (UOverlaySlot* OS = IconOv->AddChildToOverlay(IconImg))
 		{
-			VS->SetPadding(FMargin(0.0f, 3.0f, 0.0f, 0.0f));
+			OS->SetHorizontalAlignment(HAlign_Fill);
+			OS->SetVerticalAlignment(VAlign_Fill);
+		}
+		UTextBlock* IconFallback = AddText(WBP_NodeCard, TEXT("IconFallbackText"), TEXT("技"), 20, D3Gold, true, true, true);
+		IconFallback->SetJustification(ETextJustify::Center);
+		if (UOverlaySlot* OS = IconOv->AddChildToOverlay(IconFallback))
+		{
+			OS->SetHorizontalAlignment(HAlign_Center);
+			OS->SetVerticalAlignment(VAlign_Center);
+		}
+		IconSize->SetContent(IconBorder);
+		if (UVerticalBoxSlot* VS = Col->AddChildToVerticalBox(IconSize))
+		{
+			VS->SetHorizontalAlignment(HAlign_Center);
+			VS->SetPadding(FMargin(0.0f, 8.0f, 0.0f, 6.0f));
+		}
+
+		UTextBlock* NameTxt = AddText(WBP_NodeCard, TEXT("SkillNameText"), TEXT("跳斩"), 15, D3Parchment, true, true, true);
+		NameTxt->SetJustification(ETextJustify::Center);
+		if (UVerticalBoxSlot* VS = Col->AddChildToVerticalBox(NameTxt))
+		{
+			VS->SetHorizontalAlignment(HAlign_Center);
+		}
+
+		UTextBlock* TierTxt = AddText(WBP_NodeCard, TEXT("TierText"), TEXT("当前已装备"), 11, D3Jade, false, false, true);
+		TierTxt->SetJustification(ETextJustify::Center);
+		if (UVerticalBoxSlot* VS = Col->AddChildToVerticalBox(TierTxt))
+		{
+			VS->SetHorizontalAlignment(HAlign_Center);
+			VS->SetPadding(FMargin(0.0f, 3.0f, 0.0f, 2.0f));
+		}
+
+		UTextBlock* MetaTxt = AddText(WBP_NodeCard, TEXT("MetaText"), TEXT("◆ 地震"), 11, D3Gold, false, false, true);
+		MetaTxt->SetJustification(ETextJustify::Center);
+		if (UVerticalBoxSlot* VS = Col->AddChildToVerticalBox(MetaTxt))
+		{
+			VS->SetHorizontalAlignment(HAlign_Center);
+			VS->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 6.0f));
 		}
 
 		Tree->RootWidget = CardBorder;
-		if (!CompileAndSaveWBP(WBP_RuneCard))
-		{
-			return false;
-		}
-		UE_LOG(LogSkillSystemBuilder, Display, TEXT("已创建 WBP_SkillRuneCard"));
+		if (!CompileAndSaveWBP(WBP_NodeCard)) return false;
+		UE_LOG(LogSkillSystemBuilder, Display, TEXT("已重建暗黑3 风格 WBP_SkillNodeCard"));
 	}
 
-	// 4. 无损更新 /Game/UI/Skill/WBP_SkillScreen：绑定 SkillRuneCardClass 并插入 RuneSectionHeaderText + RuneListScroll / RuneListBox
-	if (UWidgetBlueprint* WBP_Screen = LoadObject<UWidgetBlueprint>(nullptr, TEXT("/Game/UI/Skill/WBP_SkillScreen.WBP_SkillScreen")))
+	// 3C. 重建 WBP_SkillRuneCard（暗黑3 选技页横向紧凑符文卡）
+	UWidgetBlueprint* WBP_RuneCard = LoadOrResetWBP(TEXT("WBP_SkillRuneCard"), USkillRuneCardWidget::StaticClass());
+	if (!WBP_RuneCard) return false;
 	{
-		WBP_Screen->Modify();
-		UWidgetTree* Tree = WBP_Screen->WidgetTree;
-		if (Tree && !Tree->FindWidget(TEXT("RuneListBox")))
+		UWidgetTree* Tree = WBP_RuneCard->WidgetTree;
+		UBorder* CardBorder = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CardBorder"));
+		BindVar(WBP_RuneCard, CardBorder);
+		CardBorder->SetBrush(MakeObsidianBoxBrush(TexTile, 0.18f, D3CardBg));
+		CardBorder->SetBrushColor(D3CardBg);
+		CardBorder->SetPadding(FMargin(4.0f));
+
+		UButton* SelectBtn = Tree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("SelectButton"));
+		BindVar(WBP_RuneCard, SelectBtn);
+		SelectBtn->SetStyle(MakeCardButtonStyle(false));
+		CardBorder->SetContent(SelectBtn);
+
+		UVerticalBox* VBox = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("RuneCol"));
+		SelectBtn->SetContent(VBox);
+
+		UTextBlock* GlyphTxt = AddText(WBP_RuneCard, TEXT("RuneGlyphText"), TEXT("◆"), 18, D3Gold, true, true, true);
+		GlyphTxt->SetJustification(ETextJustify::Center);
+		if (UVerticalBoxSlot* VS = VBox->AddChildToVerticalBox(GlyphTxt))
 		{
-			UWidget* DescWidget = Tree->FindWidget(TEXT("DetailDescText"));
-			UPanelWidget* DetailParent = DescWidget ? DescWidget->GetParent() : nullptr;
-			FSlateFontInfo BaseFont = FindAnyTextFont(Tree, 13);
+			VS->SetHorizontalAlignment(HAlign_Center);
+			VS->SetPadding(FMargin(0.0f, 8.0f, 0.0f, 4.0f));
+		}
 
-			UTextBlock* HeaderText = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("RuneSectionHeaderText"));
-			HeaderText->bIsVariable = true;
-			FSlateFontInfo HeaderFont = BaseFont;
-			HeaderFont.Size = 13;
-			HeaderText->SetFont(HeaderFont);
-			HeaderText->SetColorAndOpacity(FSlateColor(Gold));
-			HeaderText->SetText(FText::FromString(TEXT("技能符文")));
+		UTextBlock* NameTxt = AddText(WBP_RuneCard, TEXT("RuneNameText"), TEXT("震地余波"), 13, D3Parchment, true, true, true);
+		NameTxt->SetJustification(ETextJustify::Center);
+		if (UVerticalBoxSlot* VS = VBox->AddChildToVerticalBox(NameTxt))
+		{
+			VS->SetHorizontalAlignment(HAlign_Center);
+		}
 
-			UScrollBox* RuneScroll = Tree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("RuneListScroll"));
-			RuneScroll->SetAlwaysShowScrollbar(false);
+		UTextBlock* StatusTxt = AddText(WBP_RuneCard, TEXT("StatusText"), TEXT("Lv.3 解锁"), 11, D3Muted, false, false, true);
+		StatusTxt->SetJustification(ETextJustify::Center);
+		if (UVerticalBoxSlot* VS = VBox->AddChildToVerticalBox(StatusTxt))
+		{
+			VS->SetHorizontalAlignment(HAlign_Center);
+			VS->SetPadding(FMargin(0.0f, 4.0f, 0.0f, 8.0f));
+		}
 
-			UVerticalBox* RuneBox = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("RuneListBox"));
-			RuneBox->bIsVariable = true;
-			RuneScroll->AddChild(RuneBox);
+		Tree->RootWidget = CardBorder;
+		if (!CompileAndSaveWBP(WBP_RuneCard)) return false;
+		UE_LOG(LogSkillSystemBuilder, Display, TEXT("已重建暗黑3 风格 WBP_SkillRuneCard"));
+	}
 
-			WBP_Screen->OnVariableAdded(HeaderText->GetFName());
-			WBP_Screen->OnVariableAdded(RuneScroll->GetFName());
-			WBP_Screen->OnVariableAdded(RuneBox->GetFName());
+	// 4. 重建 WBP_SkillScreen（暗黑3 双视图舒展排版：Page 0 技能总览 / Page 1 选技与符文）
+	UWidgetBlueprint* WBP_Screen = LoadOrResetWBP(TEXT("WBP_SkillScreen"), USkillScreenWidget::StaticClass());
+	if (!WBP_Screen) return false;
+	{
+		UWidgetTree* Tree = WBP_Screen->WidgetTree;
+		UCanvasPanel* Root = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("RootCanvas"));
 
-			if (UVerticalBox* DetailVBox = Cast<UVerticalBox>(DetailParent))
+		// 全屏暗角遮罩
+		if (TexShroud)
+		{
+			UImage* Vig = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Vignette"));
+			FSlateBrush B;
+			B.SetResourceObject(TexShroud);
+			B.DrawAs = ESlateBrushDrawType::Image;
+			Vig->SetBrush(B);
+			Vig->SetColorAndOpacity(FLinearColor(1.0f, 1.0f, 1.0f, 0.92f));
+			Vig->SetVisibility(ESlateVisibility::HitTestInvisible);
+			if (UCanvasPanelSlot* CS = Root->AddChildToCanvas(Vig))
 			{
-				const int32 DescIdx = DetailVBox->GetChildIndex(DescWidget);
-				if (UVerticalBoxSlot* DescSlot = Cast<UVerticalBoxSlot>(DescWidget->Slot))
-				{
-					DescSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
-				}
-				if (UVerticalBoxSlot* HeaderSlot = Cast<UVerticalBoxSlot>(DetailVBox->InsertChildAt(DescIdx + 1, HeaderText)))
-				{
-					HeaderSlot->SetPadding(FMargin(0.0f, 8.0f, 0.0f, 4.0f));
-				}
-				if (UVerticalBoxSlot* ScrollSlot = Cast<UVerticalBoxSlot>(DetailVBox->InsertChildAt(DescIdx + 2, RuneScroll)))
-				{
-					ScrollSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-					ScrollSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 8.0f));
-				}
-			}
-			else if (UCanvasPanel* DetailCanvas = Cast<UCanvasPanel>(DetailParent))
-			{
-				const UCanvasPanelSlot* DescSlot = Cast<UCanvasPanelSlot>(DescWidget->Slot);
-				const FVector2D DescPos = DescSlot ? DescSlot->GetPosition() : FVector2D(0.0f, 120.0f);
-				const FVector2D DescSize = DescSlot ? DescSlot->GetSize() : FVector2D(360.0f, 300.0f);
-				const float NewDescH = FMath::Clamp(DescSize.Y * 0.36f, 70.0f, 140.0f);
-				if (UCanvasPanelSlot* MutableDescSlot = Cast<UCanvasPanelSlot>(DescWidget->Slot))
-				{
-					MutableDescSlot->SetSize(FVector2D(DescSize.X, NewDescH));
-				}
-				const float HeaderY = DescPos.Y + NewDescH + 8.0f;
-				const float ScrollY = HeaderY + 24.0f;
-				const float ScrollH = FMath::Max(110.0f, (DescPos.Y + DescSize.Y) - ScrollY);
-
-				if (UCanvasPanelSlot* HS = DetailCanvas->AddChildToCanvas(HeaderText))
-				{
-					HS->SetPosition(FVector2D(DescPos.X, HeaderY));
-					HS->SetSize(FVector2D(DescSize.X, 22.0f));
-				}
-				if (UCanvasPanelSlot* SS = DetailCanvas->AddChildToCanvas(RuneScroll))
-				{
-					SS->SetPosition(FVector2D(DescPos.X, ScrollY));
-					SS->SetSize(FVector2D(DescSize.X, ScrollH));
-				}
+				CS->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 1.0f));
+				CS->SetOffsets(FMargin(0.0f));
 			}
 		}
 
+		// 居中大画布 1120 × 720（整体下移 28px 给顶部 WBP_GameMenuTabBar 留足空间）
+		USizeBox* FrameSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("MainPanelSizeBox"));
+		FrameSize->SetWidthOverride(1120.0f);
+		FrameSize->SetHeightOverride(720.0f);
+		if (UCanvasPanelSlot* CS = Root->AddChildToCanvas(FrameSize))
+		{
+			CS->SetAnchors(FAnchors(0.5f, 0.5f));
+			CS->SetAlignment(FVector2D(0.5f, 0.5f));
+			CS->SetPosition(FVector2D(0.0f, 28.0f));
+			CS->SetAutoSize(true);
+		}
+
+		UBorder* PanelBg = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Background"));
+		PanelBg->SetBrush(MakeObsidianBoxBrush(TexPlate, 0.14f, D3PanelBg));
+		PanelBg->SetBrushColor(FLinearColor(0.85f, 0.92f, 0.94f, 0.97f));
+		PanelBg->SetPadding(FMargin(38.0f, 26.0f, 38.0f, 22.0f));
+		FrameSize->SetContent(PanelBg);
+
+		UVerticalBox* MainVBox = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("MainVBox"));
+		PanelBg->SetContent(MainVBox);
+
+		// ---- 顶部公共栏：等级徽章 + 细长经验条 + 关闭 ----
+		UHorizontalBox* HeaderRow = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HeaderRow"));
+		if (UVerticalBoxSlot* VS = MainVBox->AddChildToVerticalBox(HeaderRow))
+		{
+			VS->SetHorizontalAlignment(HAlign_Fill);
+			VS->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 12.0f));
+		}
+
+		UTextBlock* LvText = AddText(WBP_Screen, TEXT("AvailablePointsText"), TEXT("Lv.1"), 20, D3Gold, true, true, true);
+		if (UHorizontalBoxSlot* HS = HeaderRow->AddChildToHorizontalBox(LvText))
+		{
+			HS->SetVerticalAlignment(VAlign_Center);
+			HS->SetPadding(FMargin(0.0f, 0.0f, 20.0f, 0.0f));
+		}
+
+		UVerticalBox* ExpCol = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("ExpCol"));
+		if (UHorizontalBoxSlot* HS = HeaderRow->AddChildToHorizontalBox(ExpCol))
+		{
+			HS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			HS->SetVerticalAlignment(VAlign_Center);
+		}
+		UTextBlock* ExpText = AddText(WBP_Screen, TEXT("TotalExpText"), TEXT("经验   0 / 1500"), 11, D3Parchment, false, false, true);
+		ExpCol->AddChildToVerticalBox(ExpText);
+
+		USizeBox* BarSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ExpBarSize"));
+		BarSize->SetHeightOverride(7.0f);
+		UProgressBar* ExpBar = Tree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), TEXT("ExpProgressBar"));
+		BindVar(WBP_Screen, ExpBar);
+		ExpBar->SetPercent(0.0f);
+		ExpBar->SetFillColorAndOpacity(FLinearColor(0.92f, 0.72f, 0.30f, 1.0f));
+		BarSize->SetContent(ExpBar);
+		if (UVerticalBoxSlot* VS = ExpCol->AddChildToVerticalBox(BarSize))
+		{
+			VS->SetPadding(FMargin(0.0f, 5.0f, 0.0f, 0.0f));
+		}
+
+		USizeBox* CloseSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("CloseBtnSize"));
+		CloseSize->SetWidthOverride(72.0f);
+		CloseSize->SetHeightOverride(32.0f);
+		UButton* CloseBtn = Tree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("CloseButton"));
+		BindVar(WBP_Screen, CloseBtn);
+		CloseBtn->SetStyle(MakeSubtleButtonStyle());
+		UTextBlock* CloseTxt = AddText(WBP_Screen, TEXT("CloseButtonText"), TEXT("关闭"), 12, D3Parchment, true, false, false);
+		CloseTxt->SetJustification(ETextJustify::Center);
+		CloseBtn->SetContent(CloseTxt);
+		CloseSize->SetContent(CloseBtn);
+		if (UHorizontalBoxSlot* HS = HeaderRow->AddChildToHorizontalBox(CloseSize))
+		{
+			HS->SetVerticalAlignment(VAlign_Center);
+			HS->SetPadding(FMargin(20.0f, 0.0f, 0.0f, 0.0f));
+		}
+
+		// 分隔线
+		{
+			USizeBox* DivBox = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("DividerBox"));
+			DivBox->SetHeightOverride(10.0f);
+			if (TexDivider)
+			{
+				UImage* DivImg = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("DividerImage"));
+				FSlateBrush DB;
+				DB.SetResourceObject(TexDivider);
+				DB.DrawAs = ESlateBrushDrawType::Image;
+				DivImg->SetBrush(DB);
+				DivImg->SetColorAndOpacity(FLinearColor(0.85f, 0.72f, 0.44f, 0.55f));
+				DivImg->SetVisibility(ESlateVisibility::HitTestInvisible);
+				DivBox->SetContent(DivImg);
+			}
+			if (UVerticalBoxSlot* VS = MainVBox->AddChildToVerticalBox(DivBox))
+			{
+				VS->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 14.0f));
+			}
+		}
+
+		// ---- 双视图切换器（0 = 总览页，1 = 选技与符文页） ----
+		UWidgetSwitcher* Switcher = Tree->ConstructWidget<UWidgetSwitcher>(UWidgetSwitcher::StaticClass(), TEXT("ViewSwitcher"));
+		BindVar(WBP_Screen, Switcher);
+		if (UVerticalBoxSlot* VS = MainVBox->AddChildToVerticalBox(Switcher))
+		{
+			VS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			VS->SetHorizontalAlignment(HAlign_Fill);
+			VS->SetVerticalAlignment(VAlign_Fill);
+		}
+
+		// ==================== Page 0：暗黑3 技能总览页 ====================
+		UVerticalBox* OverviewPage = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("OverviewPage"));
+		Switcher->AddChild(OverviewPage);
+
+		UTextBlock* MouseHeader = AddText(WBP_Screen, TEXT("MouseSectionHeader"), TEXT("鼠标技能"), 13, D3Gold, true, true, false);
+		if (UVerticalBoxSlot* VS = OverviewPage->AddChildToVerticalBox(MouseHeader))
+		{
+			VS->SetPadding(FMargin(2.0f, 0.0f, 0.0f, 10.0f));
+		}
+
+		USizeBox* MouseRowSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("MouseRowSize"));
+		MouseRowSize->SetHeightOverride(146.0f);
+		UHorizontalBox* MouseSlotsBox = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("MouseSlotsBox"));
+		BindVar(WBP_Screen, MouseSlotsBox);
+		MouseRowSize->SetContent(MouseSlotsBox);
+		if (UVerticalBoxSlot* VS = OverviewPage->AddChildToVerticalBox(MouseRowSize))
+		{
+			VS->SetHorizontalAlignment(HAlign_Fill);
+			VS->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 22.0f));
+		}
+
+		UTextBlock* ActionHeader = AddText(WBP_Screen, TEXT("ActionSectionHeader"), TEXT("动作技能"), 13, D3Gold, true, true, false);
+		if (UVerticalBoxSlot* VS = OverviewPage->AddChildToVerticalBox(ActionHeader))
+		{
+			VS->SetPadding(FMargin(2.0f, 0.0f, 0.0f, 10.0f));
+		}
+
+		USizeBox* ActionRowSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ActionRowSize"));
+		ActionRowSize->SetHeightOverride(146.0f);
+		UHorizontalBox* ActionSlotsBox = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("ActionSlotsBox"));
+		BindVar(WBP_Screen, ActionSlotsBox);
+		ActionRowSize->SetContent(ActionSlotsBox);
+		if (UVerticalBoxSlot* VS = OverviewPage->AddChildToVerticalBox(ActionRowSize))
+		{
+			VS->SetHorizontalAlignment(HAlign_Fill);
+			VS->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 22.0f));
+		}
+
+		// 底部：当前首饰战纹通栏
+		UBorder* JewelryBorder = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("JewelryRunesBorder"));
+		JewelryBorder->SetBrush(MakeObsidianBoxBrush(TexSection, 0.16f, D3SectionBg));
+		JewelryBorder->SetBrushColor(D3SectionBg);
+		JewelryBorder->SetPadding(FMargin(20.0f, 14.0f));
+		if (UVerticalBoxSlot* VS = OverviewPage->AddChildToVerticalBox(JewelryBorder))
+		{
+			VS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			VS->SetHorizontalAlignment(HAlign_Fill);
+		}
+		UVerticalBox* JewelryVBox = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("JewelryRunesVBox"));
+		JewelryBorder->SetContent(JewelryVBox);
+		UTextBlock* JewelryHeader = AddText(WBP_Screen, TEXT("JewelryRunesHeader"), TEXT("当前首饰战纹（戒指 · 项链）"), 12, D3Gold, true, false, false);
+		if (UVerticalBoxSlot* VS = JewelryVBox->AddChildToVerticalBox(JewelryHeader))
+		{
+			VS->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 8.0f));
+		}
+		UTextBlock* JewelrySummary = AddText(WBP_Screen, TEXT("JewelryRunesSummaryText"), TEXT("尚未佩戴附带战纹的首饰"), 12, D3Muted, false, false, true, true);
+		JewelryVBox->AddChildToVerticalBox(JewelrySummary);
+
+		// ==================== Page 1：暗黑3 槽位选技与符文页 ====================
+		UVerticalBox* PickerPage = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PickerPage"));
+		Switcher->AddChild(PickerPage);
+
+		// 顶部槽位导航栏：‹ 返回总览　　‹ [Q] 突袭 ›
+		UHorizontalBox* PickerNavRow = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PickerNavRow"));
+		if (UVerticalBoxSlot* VS = PickerPage->AddChildToVerticalBox(PickerNavRow))
+		{
+			VS->SetHorizontalAlignment(HAlign_Fill);
+			VS->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 14.0f));
+		}
+
+		USizeBox* BackSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("BackBtnSize"));
+		BackSize->SetWidthOverride(112.0f);
+		BackSize->SetHeightOverride(34.0f);
+		UButton* BackBtn = Tree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("BackButton"));
+		BindVar(WBP_Screen, BackBtn);
+		BackBtn->SetStyle(MakeSubtleButtonStyle());
+		UTextBlock* BackTxt = AddText(WBP_Screen, TEXT("BackButtonText"), TEXT("‹  返回总览"), 12, D3Parchment, true, false, false);
+		BackTxt->SetJustification(ETextJustify::Center);
+		BackBtn->SetContent(BackTxt);
+		BackSize->SetContent(BackBtn);
+		if (UHorizontalBoxSlot* HS = PickerNavRow->AddChildToHorizontalBox(BackSize))
+		{
+			HS->SetVerticalAlignment(VAlign_Center);
+		}
+
+		USpacer* NavSpacerL = Tree->ConstructWidget<USpacer>(USpacer::StaticClass(), TEXT("NavSpacerL"));
+		if (UHorizontalBoxSlot* HS = PickerNavRow->AddChildToHorizontalBox(NavSpacerL))
+		{
+			HS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		}
+
+		USizeBox* PrevSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PrevSlotSize"));
+		PrevSize->SetWidthOverride(36.0f);
+		PrevSize->SetHeightOverride(34.0f);
+		UButton* PrevBtn = Tree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("PrevSlotButton"));
+		BindVar(WBP_Screen, PrevBtn);
+		PrevBtn->SetStyle(MakeSubtleButtonStyle());
+		UTextBlock* PrevTxt = AddText(WBP_Screen, TEXT("PrevSlotText"), TEXT("‹"), 18, D3Gold, true, false, false);
+		PrevTxt->SetJustification(ETextJustify::Center);
+		PrevBtn->SetContent(PrevTxt);
+		PrevSize->SetContent(PrevBtn);
+		if (UHorizontalBoxSlot* HS = PickerNavRow->AddChildToHorizontalBox(PrevSize))
+		{
+			HS->SetVerticalAlignment(VAlign_Center);
+		}
+
+		UTextBlock* SlotHeader = AddText(WBP_Screen, TEXT("SelectedSlotHeaderText"), TEXT("[ Q ]   突袭"), 18, D3Gold, true, true, true);
+		SlotHeader->SetJustification(ETextJustify::Center);
+		if (UHorizontalBoxSlot* HS = PickerNavRow->AddChildToHorizontalBox(SlotHeader))
+		{
+			HS->SetVerticalAlignment(VAlign_Center);
+			HS->SetPadding(FMargin(22.0f, 0.0f));
+		}
+
+		USizeBox* NextSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("NextSlotSize"));
+		NextSize->SetWidthOverride(36.0f);
+		NextSize->SetHeightOverride(34.0f);
+		UButton* NextBtn = Tree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("NextSlotButton"));
+		BindVar(WBP_Screen, NextBtn);
+		NextBtn->SetStyle(MakeSubtleButtonStyle());
+		UTextBlock* NextTxt = AddText(WBP_Screen, TEXT("NextSlotText"), TEXT("›"), 18, D3Gold, true, false, false);
+		NextTxt->SetJustification(ETextJustify::Center);
+		NextBtn->SetContent(NextTxt);
+		NextSize->SetContent(NextBtn);
+		if (UHorizontalBoxSlot* HS = PickerNavRow->AddChildToHorizontalBox(NextSize))
+		{
+			HS->SetVerticalAlignment(VAlign_Center);
+		}
+
+		USpacer* NavSpacerR = Tree->ConstructWidget<USpacer>(USpacer::StaticClass(), TEXT("NavSpacerR"));
+		if (UHorizontalBoxSlot* HS = PickerNavRow->AddChildToHorizontalBox(NavSpacerR))
+		{
+			HS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		}
+		USpacer* NavRightBalance = Tree->ConstructWidget<USpacer>(USpacer::StaticClass(), TEXT("NavRightBalance"));
+		NavRightBalance->SetSize(FVector2D(112.0f, 1.0f));
+		PickerNavRow->AddChildToHorizontalBox(NavRightBalance);
+
+		// 第 1 区：横向大图标技能条
+		USizeBox* SkillStripSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("SkillStripSize"));
+		SkillStripSize->SetHeightOverride(132.0f);
+		UHorizontalBox* SkillStripBox = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("SkillStripBox"));
+		BindVar(WBP_Screen, SkillStripBox);
+		SkillStripSize->SetContent(SkillStripBox);
+		if (UVerticalBoxSlot* VS = PickerPage->AddChildToVerticalBox(SkillStripSize))
+		{
+			VS->SetHorizontalAlignment(HAlign_Fill);
+			VS->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 12.0f));
+		}
+
+		// 第 2 区：整宽技能说明板
+		UBorder* DetailBorder = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("DetailBackground"));
+		DetailBorder->SetBrush(MakeObsidianBoxBrush(TexSection, 0.16f, D3SectionBg));
+		DetailBorder->SetBrushColor(D3SectionBg);
+		DetailBorder->SetPadding(FMargin(20.0f, 12.0f));
+		if (UVerticalBoxSlot* VS = PickerPage->AddChildToVerticalBox(DetailBorder))
+		{
+			VS->SetHorizontalAlignment(HAlign_Fill);
+			VS->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 14.0f));
+		}
+		UVerticalBox* DetailVBox = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("DetailVBox"));
+		DetailBorder->SetContent(DetailVBox);
+
+		UHorizontalBox* DetailTopRow = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("DetailTopRow"));
+		DetailVBox->AddChildToVerticalBox(DetailTopRow);
+
+		USizeBox* DIconSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("DetailIconSize"));
+		DIconSize->SetWidthOverride(26.0f);
+		DIconSize->SetHeightOverride(26.0f);
+		UImage* DIcon = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("DetailIcon"));
+		BindVar(WBP_Screen, DIcon);
+		DIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
+		DIconSize->SetContent(DIcon);
+		if (UHorizontalBoxSlot* HS = DetailTopRow->AddChildToHorizontalBox(DIconSize))
+		{
+			HS->SetVerticalAlignment(VAlign_Center);
+			HS->SetPadding(FMargin(0.0f, 0.0f, 10.0f, 0.0f));
+		}
+
+		UTextBlock* DName = AddText(WBP_Screen, TEXT("DetailSkillNameText"), TEXT("盾牌冲锋"), 17, D3Gold, true, true, true);
+		if (UHorizontalBoxSlot* HS = DetailTopRow->AddChildToHorizontalBox(DName))
+		{
+			HS->SetVerticalAlignment(VAlign_Center);
+		}
+		UTextBlock* DTier = AddText(WBP_Screen, TEXT("DetailTierText"), TEXT("当前已装备"), 12, D3Jade, false, false, true);
+		if (UHorizontalBoxSlot* HS = DetailTopRow->AddChildToHorizontalBox(DTier))
+		{
+			HS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			HS->SetVerticalAlignment(VAlign_Center);
+			HS->SetPadding(FMargin(14.0f, 0.0f, 0.0f, 0.0f));
+		}
+		UTextBlock* DMeta = AddText(WBP_Screen, TEXT("DetailMetaText"), TEXT("冷却 8 秒"), 12, D3Parchment, false, false, true);
+		if (UHorizontalBoxSlot* HS = DetailTopRow->AddChildToHorizontalBox(DMeta))
+		{
+			HS->SetVerticalAlignment(VAlign_Center);
+		}
+
+		UTextBlock* DDesc = AddText(WBP_Screen, TEXT("DetailDescText"), TEXT("技能说明"), 13, D3Parchment, false, false, true, true);
+		if (UVerticalBoxSlot* VS = DetailVBox->AddChildToVerticalBox(DDesc))
+		{
+			VS->SetPadding(FMargin(0.0f, 7.0f, 0.0f, 0.0f));
+		}
+
+		// 第 3 区：横向技能符文条 + 整宽符文说明板
+		UTextBlock* RuneHeader = AddText(WBP_Screen, TEXT("RuneSectionHeaderText"), TEXT("技能符文（选 1 个，首饰战纹可强化）"), 12, D3Gold, true, false, true);
+		if (UVerticalBoxSlot* VS = PickerPage->AddChildToVerticalBox(RuneHeader))
+		{
+			VS->SetPadding(FMargin(2.0f, 0.0f, 0.0f, 8.0f));
+		}
+
+		USizeBox* RuneStripSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("RuneStripSize"));
+		RuneStripSize->SetHeightOverride(92.0f);
+		UHorizontalBox* RuneStripBox = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RuneStripBox"));
+		BindVar(WBP_Screen, RuneStripBox);
+		RuneStripSize->SetContent(RuneStripBox);
+		if (UVerticalBoxSlot* VS = PickerPage->AddChildToVerticalBox(RuneStripSize))
+		{
+			VS->SetHorizontalAlignment(HAlign_Fill);
+			VS->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 10.0f));
+		}
+
+		UBorder* RuneDetailBorder = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("RuneDetailBackground"));
+		RuneDetailBorder->SetBrush(MakeObsidianBoxBrush(TexSection, 0.16f, D3SectionBg));
+		RuneDetailBorder->SetBrushColor(D3SectionBg);
+		RuneDetailBorder->SetPadding(FMargin(20.0f, 10.0f));
+		if (UVerticalBoxSlot* VS = PickerPage->AddChildToVerticalBox(RuneDetailBorder))
+		{
+			VS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			VS->SetHorizontalAlignment(HAlign_Fill);
+		}
+		UVerticalBox* RuneDetailVBox = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("RuneDetailVBox"));
+		RuneDetailBorder->SetContent(RuneDetailVBox);
+		UTextBlock* RuneDName = AddText(WBP_Screen, TEXT("RuneDetailNameText"), TEXT("无符文（原版）"), 13, D3Gold, true, false, true);
+		RuneDetailVBox->AddChildToVerticalBox(RuneDName);
+		UTextBlock* RuneDDesc = AddText(WBP_Screen, TEXT("RuneDetailDescText"), TEXT("使用技能原始效果。"), 12, D3Parchment, false, false, true, true);
+		if (UVerticalBoxSlot* VS = RuneDetailVBox->AddChildToVerticalBox(RuneDDesc))
+		{
+			VS->SetPadding(FMargin(0.0f, 5.0f, 0.0f, 0.0f));
+		}
+
+		// 底部操作条：解锁/提示 + 居中「确认」「取消」按钮
+		UTextBlock* DCost = AddText(WBP_Screen, TEXT("DetailCostText"), TEXT(""), 12, D3Gold, true, false, true, true);
+		DCost->SetJustification(ETextJustify::Center);
+		if (UVerticalBoxSlot* VS = PickerPage->AddChildToVerticalBox(DCost))
+		{
+			VS->SetHorizontalAlignment(HAlign_Center);
+			VS->SetPadding(FMargin(0.0f, 8.0f, 0.0f, 0.0f));
+		}
+		UTextBlock* DHint = AddText(WBP_Screen, TEXT("DetailHintText"), TEXT(""), 11, D3Muted, false, false, true, true);
+		DHint->SetJustification(ETextJustify::Center);
+		if (UVerticalBoxSlot* VS = PickerPage->AddChildToVerticalBox(DHint))
+		{
+			VS->SetHorizontalAlignment(HAlign_Center);
+			VS->SetPadding(FMargin(0.0f, 2.0f, 0.0f, 0.0f));
+		}
+
+		UHorizontalBox* ActionRow = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PickerActionRow"));
+		if (UVerticalBoxSlot* VS = PickerPage->AddChildToVerticalBox(ActionRow))
+		{
+			VS->SetHorizontalAlignment(HAlign_Center);
+			VS->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 0.0f));
+		}
+
+		USizeBox* AcceptSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("AcceptBtnSize"));
+		AcceptSize->SetWidthOverride(156.0f);
+		AcceptSize->SetHeightOverride(38.0f);
+		UButton* AcceptBtn = Tree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("DetailActionButton"));
+		BindVar(WBP_Screen, AcceptBtn);
+		AcceptBtn->SetStyle(MakeCardButtonStyle(true));
+		UTextBlock* AcceptTxt = AddText(WBP_Screen, TEXT("DetailActionButtonText"), TEXT("确认"), 14, D3Gold, true, true, true);
+		AcceptTxt->SetJustification(ETextJustify::Center);
+		AcceptBtn->SetContent(AcceptTxt);
+		AcceptSize->SetContent(AcceptBtn);
+		if (UHorizontalBoxSlot* HS = ActionRow->AddChildToHorizontalBox(AcceptSize))
+		{
+			HS->SetPadding(FMargin(0.0f, 0.0f, 16.0f, 0.0f));
+		}
+
+		USizeBox* CancelSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("CancelBtnSize"));
+		CancelSize->SetWidthOverride(118.0f);
+		CancelSize->SetHeightOverride(38.0f);
+		UButton* CancelBtn = Tree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("CancelPickerButton"));
+		BindVar(WBP_Screen, CancelBtn);
+		CancelBtn->SetStyle(MakeSubtleButtonStyle());
+		UTextBlock* CancelTxt = AddText(WBP_Screen, TEXT("CancelPickerText"), TEXT("取消"), 13, D3Parchment, true, false, false);
+		CancelTxt->SetJustification(ETextJustify::Center);
+		CancelBtn->SetContent(CancelTxt);
+		CancelSize->SetContent(CancelBtn);
+		ActionRow->AddChildToHorizontalBox(CancelSize);
+
+		// 底部公共提示行
+		UTextBlock* FooterHint = AddText(WBP_Screen, TEXT("FooterHintText"), TEXT("点击任意技能槽位更换技能与符文"), 11, D3Muted, false, false, true);
+		FooterHint->SetJustification(ETextJustify::Center);
+		if (UVerticalBoxSlot* VS = MainVBox->AddChildToVerticalBox(FooterHint))
+		{
+			VS->SetHorizontalAlignment(HAlign_Center);
+			VS->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 0.0f));
+		}
+
+		Tree->RootWidget = Root;
+		RegisterAllWidgetGuids(WBP_Screen);
 		FKismetEditorUtilities::CompileBlueprint(WBP_Screen, EBlueprintCompileOptions::SkipGarbageCollection);
 		if (USkillScreenWidget* CDO = WBP_Screen->GeneratedClass ? Cast<USkillScreenWidget>(WBP_Screen->GeneratedClass->GetDefaultObject()) : nullptr)
 		{
+			CDO->SkillSlotTabClass = WBP_SlotTab->GeneratedClass;
+			CDO->SkillNodeCardClass = WBP_NodeCard->GeneratedClass;
 			CDO->SkillRuneCardClass = WBP_RuneCard->GeneratedClass;
 		}
 		if (!CompileAndSaveWBP(WBP_Screen))
 		{
 			return false;
 		}
-		UE_LOG(LogSkillSystemBuilder, Display, TEXT("已无损更新 WBP_SkillScreen"));
+		UE_LOG(LogSkillSystemBuilder, Display, TEXT("已重建暗黑3 风格双视图 WBP_SkillScreen"));
 	}
 
 	// 5. 无损更新 /Game/UI/WBP_CombatCharater：新增 ExpLevelText 与顶部轻量升级横幅 LevelUpBannerBorder
@@ -1266,12 +1950,16 @@ bool USkillSystemAssetBuilder::VerifySkillSystemWBPAssets()
 
 	Require(Screen->SkillSlotTabClass.Get(), TEXT("WBP_SkillScreen.SkillSlotTabClass"));
 	Require(Screen->SkillNodeCardClass.Get(), TEXT("WBP_SkillScreen.SkillNodeCardClass"));
+	Require(Screen->SkillRuneCardClass.Get(), TEXT("WBP_SkillScreen.SkillRuneCardClass"));
 	Require(Screen->AvailablePointsText, TEXT("WBP_SkillScreen.AvailablePointsText"));
 	Require(Screen->TotalExpText, TEXT("WBP_SkillScreen.TotalExpText"));
 	Require(Screen->ExpProgressBar, TEXT("WBP_SkillScreen.ExpProgressBar"));
-	Require(Screen->SlotTabsBox, TEXT("WBP_SkillScreen.SlotTabsBox"));
+	Require(Screen->ViewSwitcher, TEXT("WBP_SkillScreen.ViewSwitcher"));
+	Require(Screen->MouseSlotsBox, TEXT("WBP_SkillScreen.MouseSlotsBox"));
+	Require(Screen->ActionSlotsBox, TEXT("WBP_SkillScreen.ActionSlotsBox"));
 	Require(Screen->SelectedSlotHeaderText, TEXT("WBP_SkillScreen.SelectedSlotHeaderText"));
-	Require(Screen->SkillListBox, TEXT("WBP_SkillScreen.SkillListBox"));
+	Require(Screen->SkillStripBox, TEXT("WBP_SkillScreen.SkillStripBox"));
+	Require(Screen->RuneStripBox, TEXT("WBP_SkillScreen.RuneStripBox"));
 	Require(Screen->DetailSkillNameText, TEXT("WBP_SkillScreen.DetailSkillNameText"));
 	Require(Screen->DetailDescText, TEXT("WBP_SkillScreen.DetailDescText"));
 	Require(Screen->DetailActionButton, TEXT("WBP_SkillScreen.DetailActionButton"));
@@ -1324,7 +2012,6 @@ bool USkillSystemAssetBuilder::VerifySkillSystemWBPAssets()
 			Require(Card->CardBorder, TEXT("WBP_SkillNodeCard.CardBorder"));
 			Require(Card->IconBorder, TEXT("WBP_SkillNodeCard.IconBorder"));
 			Require(Card->SkillNameText, TEXT("WBP_SkillNodeCard.SkillNameText"));
-			Require(Card->ActionButton, TEXT("WBP_SkillNodeCard.ActionButton"));
 			if (Card->CardBorder)
 			{
 				Require(Card->CardBorder->Background.GetResourceObject(), TEXT("WBP_SkillNodeCard.CardBorder.ResourceObject"));
@@ -1337,6 +2024,22 @@ bool USkillSystemAssetBuilder::VerifySkillSystemWBPAssets()
 			{
 				Require(Card->SkillNameText->GetFont().FontObject, TEXT("WBP_SkillNodeCard.SkillNameText.FontObject"));
 			}
+		}
+	}
+
+	// 验证子蓝图 WBP_SkillRuneCard
+	if (Screen->SkillRuneCardClass)
+	{
+		USkillRuneCardWidget* RuneCard = CreateWidget<USkillRuneCardWidget>(TempWorld, Screen->SkillRuneCardClass);
+		if (Require(RuneCard, TEXT("WBP_SkillRuneCard instance")))
+		{
+			if (FSlateApplication::IsInitialized())
+			{
+				RuneCard->TakeWidget();
+			}
+			Require(RuneCard->CardBorder, TEXT("WBP_SkillRuneCard.CardBorder"));
+			Require(RuneCard->SelectButton, TEXT("WBP_SkillRuneCard.SelectButton"));
+			Require(RuneCard->RuneNameText, TEXT("WBP_SkillRuneCard.RuneNameText"));
 		}
 	}
 

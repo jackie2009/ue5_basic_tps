@@ -8,10 +8,15 @@
 
 namespace SkillCardStyle
 {
-	const FLinearColor GoldText(.94f, .76f, .45f, 1.f);
-	const FLinearColor ParchmentText(.91f, .924f, .88f, 1.f);
-	const FLinearColor MutedText(.43f, .53f, .55f, 1.f);
-	const FLinearColor ReadyText(.336f, .822f, .79f, 1.f);
+	const FLinearColor GoldText(0.94f, 0.76f, 0.45f, 1.0f);
+	const FLinearColor ParchmentText(0.91f, 0.924f, 0.88f, 1.0f);
+	const FLinearColor MutedText(0.45f, 0.54f, 0.56f, 1.0f);
+	const FLinearColor ReadyText(0.336f, 0.822f, 0.79f, 1.0f);
+
+	const FLinearColor SelectedBg(0.11f, 0.22f, 0.24f, 0.98f);
+	const FLinearColor EquippedBg(0.075f, 0.145f, 0.16f, 0.92f);
+	const FLinearColor NormalBg(0.055f, 0.095f, 0.11f, 0.82f);
+	const FLinearColor LockedBg(0.042f, 0.062f, 0.072f, 0.65f);
 }
 
 void USkillNodeCardWidget::NativeConstruct()
@@ -62,10 +67,14 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 
 	if (CardBorder)
 	{
-		CardBorder->SetBrushColor(bInSelected ? FLinearColor(.084f, .175f, .19f, 1.f) : FLinearColor(.06f, .105f, .115f, .33f));
+		const FLinearColor Bg = bInSelected
+			? SkillCardStyle::SelectedBg
+			: (!InState.bIsUnlocked
+				? SkillCardStyle::LockedBg
+				: (InState.bIsEquipped ? SkillCardStyle::EquippedBg : SkillCardStyle::NormalBg));
+		CardBorder->SetBrushColor(Bg);
 	}
 
-	// 图标或技能首字徽章
 	UTexture2D* LoadedIcon = InState.Icon.IsNull() ? nullptr : InState.Icon.LoadSynchronous();
 	if (IconImage)
 	{
@@ -73,7 +82,9 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 		{
 			IconImage->SetBrushFromTexture(LoadedIcon, false);
 			IconImage->SetVisibility(ESlateVisibility::HitTestInvisible);
-			IconImage->SetColorAndOpacity(bInSelected ? SkillCardStyle::GoldText : (InState.bIsUnlocked ? SkillCardStyle::ParchmentText : SkillCardStyle::MutedText));
+			IconImage->SetColorAndOpacity(InState.bIsUnlocked
+				? (bInSelected ? FLinearColor(1.0f, 0.96f, 0.86f, 1.0f) : FLinearColor::White)
+				: FLinearColor(0.42f, 0.48f, 0.50f, 0.55f));
 		}
 		else
 		{
@@ -92,76 +103,70 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 			const FString FirstChar = NameStr.IsEmpty() ? TEXT("技") : NameStr.Left(1);
 			IconFallbackText->SetText(FText::FromString(FirstChar));
 			IconFallbackText->SetColorAndOpacity(FSlateColor(
-				InState.bIsEquipped ? SkillCardStyle::GoldText
+				bInSelected ? SkillCardStyle::GoldText
 				: (InState.bIsUnlocked ? SkillCardStyle::ParchmentText : SkillCardStyle::MutedText)));
 			IconFallbackText->SetVisibility(ESlateVisibility::HitTestInvisible);
 		}
 	}
 	if (IconBorder)
 	{
-		IconBorder->SetBrushColor(bInSelected ? FLinearColor(.76f, .65f, .38f, .28f) : FLinearColor(.52f, .75f, .72f, .13f));
+		IconBorder->SetBrushColor(bInSelected
+			? FLinearColor(0.94f, 0.76f, 0.45f, 0.65f)
+			: (InState.bIsEquipped ? FLinearColor(0.34f, 0.82f, 0.79f, 0.42f) : FLinearColor(0.52f, 0.75f, 0.72f, 0.16f)));
 	}
 
 	if (SkillNameText)
 	{
 		SkillNameText->SetText(InState.DisplayName);
 		SkillNameText->SetColorAndOpacity(FSlateColor(
-			!InState.bIsUnlocked ? SkillCardStyle::MutedText
-			: (bInSelected ? SkillCardStyle::GoldText : SkillCardStyle::ParchmentText)));
+			bInSelected ? SkillCardStyle::GoldText
+			: (InState.bIsUnlocked ? SkillCardStyle::ParchmentText : SkillCardStyle::MutedText)));
 	}
 
 	if (TierText)
 	{
 		FString StateStr;
+		FLinearColor Color = SkillCardStyle::MutedText;
 		if (!InState.bIsUnlocked)
 		{
 			StateStr = FString::Printf(TEXT("Lv.%d 解锁"), InState.UnlockLevel);
 		}
-		else if (!InState.SelectedRuneName.IsEmpty())
+		else if (InState.bIsEquipped)
 		{
-			StateStr = InState.bSelectedRuneEmpowered
-				? FString::Printf(TEXT("符文：%s [强化]"), *InState.SelectedRuneName)
-				: FString::Printf(TEXT("符文：%s"), *InState.SelectedRuneName);
+			StateStr = TEXT("当前已装备");
+			Color = SkillCardStyle::ReadyText;
+		}
+		else
+		{
+			StateStr = FString::Printf(TEXT("Lv.%d 已解锁"), InState.UnlockLevel);
+			Color = SkillCardStyle::MutedText;
 		}
 		TierText->SetText(FText::FromString(StateStr));
-		TierText->SetColorAndOpacity(FSlateColor(
-			!InState.bIsUnlocked ? SkillCardStyle::MutedText
-			: (InState.bSelectedRuneEmpowered ? SkillCardStyle::ReadyText : SkillCardStyle::GoldText)));
+		TierText->SetColorAndOpacity(FSlateColor(Color));
 	}
 
 	if (MetaText)
 	{
-		TArray<FString> Parts;
-		if (InState.CooldownSeconds > 0.0f)
+		if (InState.bIsUnlocked && !InState.SelectedRuneName.IsEmpty())
 		{
-			Parts.Add(FString::Printf(TEXT("冷却 %g 秒"), InState.CooldownSeconds));
+			MetaText->SetText(FText::FromString(InState.bSelectedRuneEmpowered
+				? FString::Printf(TEXT("★ %s"), *InState.SelectedRuneName)
+				: FString::Printf(TEXT("◆ %s"), *InState.SelectedRuneName)));
+			MetaText->SetColorAndOpacity(FSlateColor(InState.bSelectedRuneEmpowered ? SkillCardStyle::ReadyText : SkillCardStyle::GoldText));
+			MetaText->SetVisibility(ESlateVisibility::HitTestInvisible);
 		}
 		else
 		{
-			Parts.Add(TEXT("无冷却"));
+			MetaText->SetVisibility(ESlateVisibility::Collapsed);
 		}
-		if (InState.RageCost > 0)
-		{
-			Parts.Add(FString::Printf(TEXT("怒气 %d"), InState.RageCost));
-		}
-		if (InState.StaminaCost > 0)
-		{
-			Parts.Add(FString::Printf(TEXT("体力 %d"), InState.StaminaCost));
-		}
-		MetaText->SetText(FText::FromString(FString::Join(Parts, TEXT("  ·  "))));
 	}
 
-	const bool bCanEquip = InState.bIsUnlocked && !InState.bIsEquipped;
 	if (StatusText)
 	{
-		StatusText->SetVisibility(bCanEquip ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
-		StatusText->SetText(FText::FromString(
-			InState.bIsEquipped ? TEXT("已装备") : FString::Printf(TEXT("Lv.%d 解锁"), InState.UnlockLevel)));
-		StatusText->SetColorAndOpacity(FSlateColor(InState.bIsEquipped ? SkillCardStyle::ReadyText : SkillCardStyle::MutedText));
+		StatusText->SetVisibility(ESlateVisibility::Collapsed);
 	}
-	if (ActionButton && ActionButtonText)
+	if (ActionButton)
 	{
-		ActionButtonText->SetText(FText::FromString(TEXT("装备")));
-		ActionButton->SetVisibility(bCanEquip ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		ActionButton->SetVisibility(ESlateVisibility::Collapsed);
 	}
 }
