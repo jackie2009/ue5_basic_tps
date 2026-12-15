@@ -29,7 +29,7 @@ void UItemIconWidget::Apply()
 		if (Item.IsValid() && Item.Quality > 0)
 		{
 			FLinearColor Tint = UItemDatabaseSubsystem::GetQualityColor(Item.Quality);
-			Tint.A = 0.35f;
+			Tint.A = 0.45f;
 			Frame->SetBrushColor(Tint);
 		}
 		else
