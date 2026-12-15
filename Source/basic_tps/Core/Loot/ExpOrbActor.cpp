@@ -19,7 +19,7 @@
 #include "basic_tps/Core/Loot/LootSettings.h"
 #include "basic_tps/Core/Loot/LootWorldSubsystem.h"
 #include "basic_tps/Core/Presentation/DamagePopUpSystem.h"
-#include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
+#include "basic_tps/Core/CharacterLevel/CharacterLevelSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogExpOrb, Log, All);
 
@@ -775,9 +775,9 @@ void AExpOrbActor::TriggerAbsorption(APawn* Collector)
 		OnOrbAbsorbed(Collector, ExpAmount, OrbTier);
 		if (ExpAmount > 0 && Collector)
 		{
-			if (USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(Collector))
+			if (UCharacterLevelSubsystem* LevelSub = UCharacterLevelSubsystem::GetForActor(Collector))
 			{
-				SkillSub->AddSkillExp(ExpAmount);
+				LevelSub->AddExp(ExpAmount);
 			}
 		}
 	}

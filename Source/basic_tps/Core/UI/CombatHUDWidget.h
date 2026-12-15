@@ -101,6 +101,7 @@ public:
 protected:
 	virtual void NativePreConstruct() override;
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	// ==================== 绑定自 WBP_CombatCharater 的控件 ====================
@@ -217,6 +218,19 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UBorder> ExpFullFlash = nullptr;
 
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> ExpLevelText = nullptr;
+
+	// 顶部轻量升级提示横幅（不暂停战斗，只显示本级 > 0 的增益与新解锁）
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UBorder> LevelUpBannerBorder = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> LevelUpTitleText = nullptr;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> LevelUpDetailsText = nullptr;
+
 	// 药水格（在 WBP_CombatCharater 中自由摆放与编辑样式）
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<USizeBox> PotionSlot = nullptr;
@@ -241,9 +255,13 @@ private:
 	void UpdateRageFlameDisplay(float CurrentRageValue, int32 MaxCount);
 	void UpdateRageActivationFlash(float DeltaTime);
 	void UpdateExpBar(float DeltaTime);
+	void UpdateLevelUpBanner(float DeltaTime);
 	void UpdatePotionSlot(AHeroCharacter* InHero);
 	void UpdateSkillSlotCooldowns(AHeroCharacter* InHero, float DeltaTime);
 	void ApplyDesignTimePreview();
+
+	UFUNCTION()
+	void HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int32 GainedHP, int32 GainedConstitution);
 
 	AHeroCharacter* ResolveHeroCharacter() const;
 	ACombatCharacter* ResolveEnemyTarget(AHeroCharacter* Hero) const;
@@ -277,8 +295,9 @@ private:
 	float ExpFullFlashAlpha = 0.0f;
 	float ExpAnimTime = 0.0f;
 	int32 ExpPendingWraps = 0;
-	int32 ExpLastEarnedPoints = -1;
+	int32 ExpLastLevel = -1;
 	int64 ExpLastTotal = -1;
+	float LevelUpBannerElapsed = -1.0f;
 
 	int32 LastAppliedZoneCapacities[HeroStaminaDefaults::ZoneCount] = { -1, -1, -1, -1 };
 	int32 LastAppliedMaxRage = -1;

@@ -101,20 +101,6 @@ static void AddToVariable(UObject& Target, FName VarName, double Add, const TCHA
 	}
 }
 
-void USkillLogicBase::ApplyMastery(int32 InMasteryLevel, float InDamageMultiplier)
-{
-	MasteryLevel = FMath::Max(0, InMasteryLevel);
-	MasteryDamageMultiplier = FMath::Max(0.0f, InDamageMultiplier);
-	if (MasteryLevel <= 0)
-	{
-		return;
-	}
-	for (const TPair<FName, float>& Bonus : MasteryBonus)
-	{
-		AddToVariable(*this, Bonus.Key, static_cast<double>(Bonus.Value) * MasteryLevel, TEXT("精通每级效果加成"));
-	}
-}
-
 void USkillLogicBase::ApplyVariableBonus(const TMap<FName, float>& Values, TSubclassOf<USkillModifier> ModifierClass)
 {
 	UObject* Target = this;
@@ -161,10 +147,6 @@ void USkillLogicBase::AdjustFinalDamage_Ref(FCombatResult& InOutResult)
 		InOutResult.FinalDamage = Multiplier > 0.0f
 			? FMath::Max(1, FMath::RoundToInt32(InOutResult.FinalDamage * Multiplier)) : 0;
 	};
-	if (MasteryDamageMultiplier > 1.0f)
-	{
-		ApplyMultiplier(MasteryDamageMultiplier);
-	}
 
 	float BonusPercent = 0.0f;
 	float IndependentMultiplier = 1.0f;

@@ -105,16 +105,28 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 	if (SkillNameText)
 	{
 		SkillNameText->SetText(InState.DisplayName);
-		SkillNameText->SetColorAndOpacity(FSlateColor(bInSelected ? SkillCardStyle::GoldText : SkillCardStyle::ParchmentText));
+		SkillNameText->SetColorAndOpacity(FSlateColor(
+			!InState.bIsUnlocked ? SkillCardStyle::MutedText
+			: (bInSelected ? SkillCardStyle::GoldText : SkillCardStyle::ParchmentText)));
 	}
 
 	if (TierText)
 	{
-		const FString StateStr = InState.bIsUnlocked
-			? (InState.MasteryLevel > 0 ? FString::Printf(TEXT("精通 Lv%d"), InState.MasteryLevel) : FString())
-			: FString(TEXT("未学会"));
+		FString StateStr;
+		if (!InState.bIsUnlocked)
+		{
+			StateStr = FString::Printf(TEXT("Lv.%d 解锁"), InState.UnlockLevel);
+		}
+		else if (!InState.SelectedRuneName.IsEmpty())
+		{
+			StateStr = InState.bSelectedRuneEmpowered
+				? FString::Printf(TEXT("符文：%s [强化]"), *InState.SelectedRuneName)
+				: FString::Printf(TEXT("符文：%s"), *InState.SelectedRuneName);
+		}
 		TierText->SetText(FText::FromString(StateStr));
-		TierText->SetColorAndOpacity(FSlateColor(InState.bIsUnlocked ? SkillCardStyle::GoldText : SkillCardStyle::MutedText));
+		TierText->SetColorAndOpacity(FSlateColor(
+			!InState.bIsUnlocked ? SkillCardStyle::MutedText
+			: (InState.bSelectedRuneEmpowered ? SkillCardStyle::ReadyText : SkillCardStyle::GoldText)));
 	}
 
 	if (MetaText)
@@ -140,16 +152,16 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 	}
 
 	const bool bCanEquip = InState.bIsUnlocked && !InState.bIsEquipped;
-	const bool bShowButton = bCanEquip || InState.bCanLearn;
 	if (StatusText)
 	{
-		StatusText->SetVisibility(bShowButton ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
-		StatusText->SetText(FText::FromString(InState.bIsEquipped ? TEXT("已装备") : TEXT("未学会")));
+		StatusText->SetVisibility(bCanEquip ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		StatusText->SetText(FText::FromString(
+			InState.bIsEquipped ? TEXT("已装备") : FString::Printf(TEXT("Lv.%d 解锁"), InState.UnlockLevel)));
 		StatusText->SetColorAndOpacity(FSlateColor(InState.bIsEquipped ? SkillCardStyle::ReadyText : SkillCardStyle::MutedText));
 	}
 	if (ActionButton && ActionButtonText)
 	{
-		ActionButtonText->SetText(FText::FromString(bCanEquip ? TEXT("装备") : TEXT("学习（1 点）")));
-		ActionButton->SetVisibility(bShowButton ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		ActionButtonText->SetText(FText::FromString(TEXT("装备")));
+		ActionButton->SetVisibility(bCanEquip ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	}
 }

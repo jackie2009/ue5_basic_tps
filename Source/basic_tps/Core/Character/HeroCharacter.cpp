@@ -17,7 +17,9 @@
 #include "Engine/DataTable.h"
 #include "basic_tps/Core/Data/CombatTypes.h"
 #include "basic_tps/Core/Character/SkillComponent.h"
+#include "basic_tps/Core/CharacterLevel/CharacterLevelSubsystem.h"
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
+#include "NiagaraFunctionLibrary.h"
 #include "Equipment/EquipmentComponent.h"
 #include "Equipment/EquipmentPassive.h"
 #include "basic_tps/Core/World/StageFlow.h"
@@ -64,11 +66,13 @@ void AHeroCharacter::BeginPlay()
 	LastBroadcastZone = GetCurrentStaminaZone();
 	LastAttackZoneSnapshot = LastBroadcastZone;
 
-	// 进入关卡立即从技能子系统同步 4 个键位（默认全部未学习时为 0）
+	// 进入关卡立即从技能子系统同步 4 个键位
 	if (USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(this))
 	{
 		SkillSub->SyncEquippedSkillsToHero(this);
 	}
+
+	TryBindCharacterLevel();
 
 	// 从上一个战斗关卡传送过来：生命 / 体力 / 怒气接着用，不补满
 	if (UStageFlowSubsystem* Flow = UStageFlowSubsystem::Get(this))
@@ -92,6 +96,13 @@ void AHeroCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		Equipment->OnEquipmentChanged.RemoveDynamic(this, &AHeroCharacter::HandleEquipmentChanged);
 	}
 	BoundEquipment.Reset();
+
+	if (UCharacterLevelSubsystem* LevelSub = BoundLevelSubsystem.Get())
+	{
+		LevelSub->OnCharacterLevelUp.RemoveDynamic(this, &AHeroCharacter::HandleCharacterLevelUp);
+		LevelSub->OnCharacterExpChanged.RemoveDynamic(this, &AHeroCharacter::HandleCharacterExpChanged);
+	}
+	BoundLevelSubsystem.Reset();
 
 	Super::EndPlay(EndPlayReason);
 }
@@ -187,7 +198,8 @@ TArray<int32> AHeroCharacter::GetNormalizedStaminaZoneCapacities() const
 	{
 		Result[i] = StaminaZoneCapacities.IsValidIndex(i) ? FMath::Max(0, StaminaZoneCapacities[i]) : DefaultValues[i];
 	}
-	// 装备：活力区容量 +、无力区容量 −
+	// 体质：1 点体质 = 正常区（普通区）容量 +1；装备：活力区容量 +、无力区容量 −
+	Result[static_cast<int32>(EStaminaZone::Normal)] += FMath::Max(0, GetHeroAttr(AttributeEnum::Constitution));
 	Result[static_cast<int32>(EStaminaZone::Vigorous)] += FMath::Max(0, GetHeroAttr(AttributeEnum::VigorousCapacity));
 	int32& Exhausted = Result[static_cast<int32>(EStaminaZone::Exhausted)];
 	Exhausted = FMath::Max(0, Exhausted - FMath::Max(0, GetHeroAttr(AttributeEnum::ExhaustedCapacityReduce)));
@@ -671,7 +683,6 @@ bool AHeroCharacter::UseSkillSlot(int32 SlotIndex, int32 CurrentWeaponType, ACom
 		return false;
 	}
 	int32 SkillID = GetEquippedSkillID(SlotIndex);
-	int32 MasteryLevel = 0;
 	if (USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(this))
 	{
 		SkillSub->SyncEquippedSkillsToHero(this);
@@ -680,13 +691,12 @@ bool AHeroCharacter::UseSkillSlot(int32 SlotIndex, int32 CurrentWeaponType, ACom
 		{
 			return false;
 		}
-		MasteryLevel = SkillSub->GetSlotMastery(SlotIndex);
 	}
 	if (SkillID <= 0)
 	{
 		return false;
 	}
-	return SkillComp->UseSkill(SkillID, CurrentWeaponType, MasteryLevel, TryToTarget);
+	return SkillComp->UseSkill(SkillID, CurrentWeaponType, 0, TryToTarget);
 }
 
 FString AHeroCharacter::GetEquippedSkillDisplayName(int32 SlotIndex) const
@@ -908,13 +918,14 @@ void AHeroCharacter::Tick(float DeltaTime)
 	UpdateStaminaRegen(DeltaTime);
 
 	// 装备栏挂在玩家控制器上，打开背包时才会创建：没绑定时每 0.5 秒尝试一次
-	if (!BoundEquipment.IsValid())
+	if (!BoundEquipment.IsValid() || !BoundLevelSubsystem.IsValid())
 	{
 		EquipmentBindRetryTimer -= DeltaTime;
 		if (EquipmentBindRetryTimer <= 0.0f)
 		{
 			EquipmentBindRetryTimer = 0.5f;
 			TryBindEquipment();
+			TryBindCharacterLevel();
 		}
 	}
 
@@ -1005,6 +1016,71 @@ void AHeroCharacter::TryBindEquipment()
 void AHeroCharacter::HandleEquipmentChanged()
 {
 	RefreshEquipmentAttributes();
+}
+
+void AHeroCharacter::TryBindCharacterLevel()
+{
+	UCharacterLevelSubsystem* LevelSub = UCharacterLevelSubsystem::GetForActor(this);
+	if (!LevelSub || BoundLevelSubsystem.Get() == LevelSub)
+	{
+		return;
+	}
+	if (UCharacterLevelSubsystem* OldSub = BoundLevelSubsystem.Get())
+	{
+		OldSub->OnCharacterLevelUp.RemoveDynamic(this, &AHeroCharacter::HandleCharacterLevelUp);
+		OldSub->OnCharacterExpChanged.RemoveDynamic(this, &AHeroCharacter::HandleCharacterExpChanged);
+	}
+	BoundLevelSubsystem = LevelSub;
+	LevelSub->OnCharacterLevelUp.AddUniqueDynamic(this, &AHeroCharacter::HandleCharacterLevelUp);
+	LevelSub->OnCharacterExpChanged.AddUniqueDynamic(this, &AHeroCharacter::HandleCharacterExpChanged);
+	LastAppliedHeroLevel = LevelSub->GetCurrentLevel();
+	RefreshEquipmentAttributes();
+}
+
+void AHeroCharacter::HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int32 GainedHP, int32 GainedConstitution)
+{
+	LastAppliedHeroLevel = NewLevel;
+	RefreshEquipmentAttributes();
+
+	// 17 号文档已定：升级瞬间回满生命，体力补到新的普通上限（已在活力区的不回落）
+	if (IsValid(CharacterDataComp) && IsAlive())
+	{
+		CharacterDataComp->SetCurrentHP(CharacterDataComp->GetMaxHP());
+		const int32 NormalCap = GetNormalStaminaCap();
+		if (CharacterDataComp->GetCurrentMP() < NormalCap)
+		{
+			CharacterDataComp->SetCurrentMP(NormalCap);
+			StaminaRegenAccumulator = 0.0f;
+		}
+		CheckAndBroadcastZoneChange();
+	}
+
+	if (LevelUpVfx)
+	{
+		UNiagaraFunctionLibrary::SpawnSystemAttached(
+			LevelUpVfx, GetRootComponent(), NAME_None, FVector::ZeroVector, FRotator::ZeroRotator,
+			EAttachLocation::SnapToTarget, true);
+	}
+	if (LevelUpSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, LevelUpSound, GetActorLocation());
+	}
+	OnHeroLevelUp(NewLevel, GainedHP, GainedConstitution);
+}
+
+void AHeroCharacter::HandleCharacterExpChanged()
+{
+	const UCharacterLevelSubsystem* LevelSub = BoundLevelSubsystem.Get();
+	if (!LevelSub)
+	{
+		return;
+	}
+	const int32 CurLv = LevelSub->GetCurrentLevel();
+	if (CurLv != LastAppliedHeroLevel)
+	{
+		LastAppliedHeroLevel = CurLv;
+		RefreshEquipmentAttributes();
+	}
 }
 
 // ---------------- 持续举盾 / 药水 ----------------

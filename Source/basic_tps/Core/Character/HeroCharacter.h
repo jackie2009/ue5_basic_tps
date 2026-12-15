@@ -13,6 +13,7 @@
 #include "HeroCharacter.generated.h"
 
 class UAnimMontage;
+class UCharacterLevelSubsystem;
 class USkillVisualDataAsset;
 class UHeroDataComponent;
 class UTargetOutlineComponent;
@@ -450,6 +451,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Combat|Potion")
 	void SetPotionCharges(int32 NewCharges);
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Level", meta = (DisplayName = "升级光效"))
+	TObjectPtr<UNiagaraSystem> LevelUpVfx = nullptr;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Level", meta = (DisplayName = "升级音效"))
+	TObjectPtr<USoundBase> LevelUpSound = nullptr;
+
+	/** 角色升级后触发，供英雄蓝图挂接升级表现 */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Combat|Level")
+	void OnHeroLevelUp(int32 NewLevel, int32 GainedHP, int32 GainedConstitution);
+
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void SelfOnHurt(float Damage, FVector HitLocation, bool bHitReact = true) override;
 
@@ -481,12 +492,21 @@ private:
 	void CheckAndBroadcastZoneChange();
 	int32 GetHeroAttr(int32 AttributeID) const;
 	void TryBindEquipment();
+	void TryBindCharacterLevel();
 
 	UFUNCTION()
 	void HandleEquipmentChanged();
 
+	UFUNCTION()
+	void HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int32 GainedHP, int32 GainedConstitution);
+
+	UFUNCTION()
+	void HandleCharacterExpChanged();
+
 	/** 已绑定的装备栏（挂在玩家控制器上，打开背包时才会创建，所以在 Tick 里定期尝试绑定） */
 	TWeakObjectPtr<UEquipmentComponent> BoundEquipment;
+	TWeakObjectPtr<UCharacterLevelSubsystem> BoundLevelSubsystem;
+	int32 LastAppliedHeroLevel = 1;
 	float EquipmentBindRetryTimer = 0.0f;
 
 	/** 从上一关带过来的生命 / 体力 / 怒气：等装备属性上身后再写入（装备会改上限、按差值加血） */

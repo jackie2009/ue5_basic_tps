@@ -61,6 +61,7 @@ namespace AttributeEnum
 	constexpr int8 MagicFind = 42;               // 魔法物品找寻 %
 	constexpr int8 PoisonOnHit = 43;             // 命中施毒几率 %（主要给怪物）
 	constexpr int8 ArmorPenetration = 44;        // 破甲 %：这一下对方护甲、格挡减伤只按 (1 − 破甲%) 生效（钝器底材 60、斧 35）
+	constexpr int8 Constitution = 45;            // 体质：1 点 = 体力条正常区（普通区）容量 +1
 	constexpr int8 MAX = 48;
 }
 
@@ -71,6 +72,7 @@ static_assert(AttributeEnum::PhysicalHarm == static_cast<int32>(EItemAffixAttr::
 static_assert(AttributeEnum::IceDefence == static_cast<int32>(EItemAffixAttr::IceDefence), "属性 ID 表与 EItemAffixAttr 不一致");
 static_assert(AttributeEnum::PoisonOnHit == static_cast<int32>(EItemAffixAttr::PoisonOnHit), "属性 ID 表与 EItemAffixAttr 不一致");
 static_assert(AttributeEnum::ArmorPenetration == static_cast<int32>(EItemAffixAttr::ArmorPenetration), "属性 ID 表与 EItemAffixAttr 不一致");
+static_assert(AttributeEnum::Constitution == static_cast<int32>(EItemAffixAttr::Constitution), "属性 ID 表与 EItemAffixAttr 不一致");
 static_assert(AttributeEnum::MAX > static_cast<int32>(EItemAffixAttr::MAX), "AttributeEnum::MAX 必须大于 EItemAffixAttr::MAX");
 
 /** 元素伤害下标（FCombatResult 的元素数组、状态效果用） */

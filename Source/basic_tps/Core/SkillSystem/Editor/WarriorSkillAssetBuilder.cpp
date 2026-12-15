@@ -345,7 +345,7 @@ namespace WarriorSkillBuild
 		Entry->DisplayNameOverride = FText::FromString(Name);
 		Entry->DescriptionOverride = FText::FromString(Desc);
 		Entry->Tier = Tier;
-		Entry->bUnlockedByDefault = false;
+		Entry->UnlockLevel = (SkillID == LeapStrikeID) ? 3 : ((SkillID == WhirlwindID) ? 4 : FMath::Max(1, Entry->UnlockLevel));
 		FString Ids;
 		for (const FSkillUnlockEntry& E : Skills) Ids += FString::Printf(TEXT("%d "), E.SkillID);
 		L(FString::Printf(TEXT("槽位 %d 技能：%s"), SlotIndex, *Ids));

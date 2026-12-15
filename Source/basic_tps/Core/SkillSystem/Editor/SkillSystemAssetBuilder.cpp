@@ -57,14 +57,19 @@
 #include "WidgetBlueprintFactory.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
 #include "basic_tps/Core/Character/MonsterCharacter.h"
+#include "basic_tps/Core/CharacterLevel/CharacterLevelSubsystem.h"
 #include "basic_tps/Core/Data/MonsterDataComponent.h"
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 #include "basic_tps/Core/SkillSystem/SkillSystemConfigDataAsset.h"
 #include "basic_tps/Core/SkillSystem/SkillSystemSettings.h"
 #include "basic_tps/Core/SkillSystem/UI/SkillNodeCardWidget.h"
+#include "basic_tps/Core/SkillSystem/UI/SkillRuneCardWidget.h"
 #include "basic_tps/Core/SkillSystem/UI/SkillScreenWidget.h"
 #include "basic_tps/Core/SkillSystem/UI/SkillSlotTabWidget.h"
+#include "basic_tps/Core/CharacterLevel/CharacterLevelRow.h"
 #include "basic_tps/Core/TableData/MonsterBaseVo.h"
+#include "basic_tps/Core/UI/CombatHUDWidget.h"
+#include "basic_tps/Core/UI/CombatHUDSkillSlotWidget.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSkillSystemBuilder, Log, All);
 
@@ -763,6 +768,455 @@ bool USkillSystemAssetBuilder::BuildAllSkillSystemAssets()
 #endif
 }
 
+bool USkillSystemAssetBuilder::BuildCharacterLevelAndSkillV5Assets()
+{
+#if WITH_EDITOR
+	using namespace SkillWBPBuilderInternal;
+
+	auto FindAnyTextFont = [](UWidgetTree* InTree, int32 FallbackSize) -> FSlateFontInfo
+	{
+		if (InTree)
+		{
+			TArray<UWidget*> AllWidgets;
+			InTree->GetAllWidgets(AllWidgets);
+			for (UWidget* W : AllWidgets)
+			{
+				if (const UTextBlock* TB = Cast<UTextBlock>(W))
+				{
+					const FSlateFontInfo ExistingFont = TB->GetFont();
+					if (ExistingFont.HasValidFont())
+					{
+						return ExistingFont;
+					}
+				}
+			}
+		}
+		return MakeRobotoFont(FallbackSize, false, false);
+	};
+
+	// 1. 创建 / 更新 /Game/TableData/DT_CharacterLevel
+	{
+		const FString PkgName = TEXT("/Game/TableData/DT_CharacterLevel");
+		UPackage* Pkg = CreatePackage(*PkgName);
+		UDataTable* Table = FindObject<UDataTable>(Pkg, TEXT("DT_CharacterLevel"));
+		if (!Table)
+		{
+			Table = LoadObject<UDataTable>(nullptr, TEXT("/Game/TableData/DT_CharacterLevel.DT_CharacterLevel"));
+		}
+		if (!Table)
+		{
+			Table = NewObject<UDataTable>(Pkg, TEXT("DT_CharacterLevel"), RF_Public | RF_Standalone);
+			Table->RowStruct = FCharacterLevelRow::StaticStruct();
+		}
+		if (!Table)
+		{
+			UE_LOG(LogSkillSystemBuilder, Error, TEXT("创建 DT_CharacterLevel 失败"));
+			return false;
+		}
+		Table->Modify();
+		Table->EmptyTable();
+		const TArray<FCharacterLevelRow> DefaultRows = UCharacterLevelSubsystem::BuildDefaultLevelRows();
+		for (const FCharacterLevelRow& Row : DefaultRows)
+		{
+			const FName RowName(*FString::Printf(TEXT("Lv%02d"), Row.Level));
+			Table->AddRow(RowName, Row);
+		}
+		if (!SaveAsset(Table))
+		{
+			UE_LOG(LogSkillSystemBuilder, Error, TEXT("保存 DT_CharacterLevel 失败"));
+			return false;
+		}
+		UE_LOG(LogSkillSystemBuilder, Display, TEXT("已保存 DT_CharacterLevel（%d 行）"), DefaultRows.Num());
+	}
+
+	// 2. 更新 DA_SkillSystemConfig 中 10 个技能的解锁等级（保留现有描述、图标、装备被动与战纹）
+	if (USkillSystemConfigDataAsset* ConfigAsset = LoadObject<USkillSystemConfigDataAsset>(nullptr,
+		TEXT("/Game/Data/Skill/DA_SkillSystemConfig.DA_SkillSystemConfig")))
+	{
+		static const TMap<int32, int32> UnlockLevelMap = {
+			{ 100004, 1 }, // 重击
+			{ 100011, 4 }, // 旋风斩
+			{ 100001, 1 }, // 盾牌冲锋
+			{ 100010, 3 }, // 跳斩
+			{ 200010, 6 }, // 盾牌投掷
+			{ 100012, 2 }, // 惩戒律令
+			{ 100014, 7 }, // 裁决律令
+			{ 100013, 5 }, // 神圣护盾
+			{ 100015, 8 }, // 风暴战旗
+			{ 100016, 9 }, // 祝福战旗
+		};
+		ConfigAsset->Modify();
+		for (FSkillSlotCatalog& Catalog : ConfigAsset->SlotCatalogs)
+		{
+			for (FSkillUnlockEntry& Entry : Catalog.Skills)
+			{
+				if (const int32* Lv = UnlockLevelMap.Find(Entry.SkillID))
+				{
+					Entry.UnlockLevel = *Lv;
+				}
+			}
+		}
+		SaveAsset(ConfigAsset);
+		UE_LOG(LogSkillSystemBuilder, Display, TEXT("已更新 DA_SkillSystemConfig 技能解锁等级"));
+	}
+
+	// 3. 创建 / 复用 /Game/UI/Skill/WBP_SkillRuneCard (USkillRuneCardWidget)
+	UWidgetBlueprint* WBP_RuneCard = LoadObject<UWidgetBlueprint>(nullptr, TEXT("/Game/UI/Skill/WBP_SkillRuneCard.WBP_SkillRuneCard"));
+	const bool bNeedBuildRuneCard = (WBP_RuneCard == nullptr);
+	if (!WBP_RuneCard)
+	{
+		WBP_RuneCard = CreateFreshWBP(TEXT("WBP_SkillRuneCard"), USkillRuneCardWidget::StaticClass());
+	}
+	if (!WBP_RuneCard)
+	{
+		return false;
+	}
+	if (bNeedBuildRuneCard)
+	{
+		FSlateFontInfo BaseFont = MakeRobotoFont(13, false, false);
+		if (UWidgetBlueprint* ExistingCard = LoadObject<UWidgetBlueprint>(nullptr, TEXT("/Game/UI/Skill/WBP_SkillNodeCard.WBP_SkillNodeCard")))
+		{
+			BaseFont = FindAnyTextFont(ExistingCard->WidgetTree, 13);
+		}
+
+		UWidgetTree* Tree = WBP_RuneCard->WidgetTree;
+		UBorder* CardBorder = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CardBorder"));
+		CardBorder->bIsVariable = true;
+		CardBorder->SetBrushColor(FLinearColor(0.05f, 0.08f, 0.09f, 0.72f));
+		CardBorder->SetPadding(FMargin(10.0f, 8.0f));
+
+		UButton* SelectBtn = Tree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("SelectButton"));
+		SelectBtn->bIsVariable = true;
+		{
+			FButtonStyle TransparentStyle = SelectBtn->GetStyle();
+			FSlateBrush NoBrush;
+			NoBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
+			TransparentStyle.SetNormal(NoBrush);
+			FSlateBrush HoverBrush;
+			HoverBrush.DrawAs = ESlateBrushDrawType::Box;
+			HoverBrush.TintColor = FSlateColor(FLinearColor(0.95f, 0.80f, 0.45f, 0.12f));
+			TransparentStyle.SetHovered(HoverBrush);
+			FSlateBrush PressBrush;
+			PressBrush.DrawAs = ESlateBrushDrawType::Box;
+			PressBrush.TintColor = FSlateColor(FLinearColor(0.95f, 0.80f, 0.45f, 0.22f));
+			TransparentStyle.SetPressed(PressBrush);
+			TransparentStyle.SetDisabled(NoBrush);
+			TransparentStyle.SetNormalPadding(FMargin(0.0f));
+			TransparentStyle.SetPressedPadding(FMargin(0.0f));
+			SelectBtn->SetStyle(TransparentStyle);
+		}
+		CardBorder->SetContent(SelectBtn);
+
+		UVerticalBox* VBox = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("RuneContentVBox"));
+		SelectBtn->SetContent(VBox);
+
+		UHorizontalBox* TopRow = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("RuneHeaderRow"));
+		VBox->AddChildToVerticalBox(TopRow);
+
+		UTextBlock* NameText = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("RuneNameText"));
+		NameText->bIsVariable = true;
+		FSlateFontInfo NameFont = BaseFont;
+		NameFont.Size = 13;
+		NameText->SetFont(NameFont);
+		NameText->SetText(FText::FromString(TEXT("符文名")));
+		NameText->SetColorAndOpacity(FSlateColor(Gold));
+		if (UHorizontalBoxSlot* HS = TopRow->AddChildToHorizontalBox(NameText))
+		{
+			HS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			HS->SetVerticalAlignment(VAlign_Center);
+		}
+
+		UTextBlock* StatText = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("StatusText"));
+		StatText->bIsVariable = true;
+		FSlateFontInfo StatFont = BaseFont;
+		StatFont.Size = 11;
+		StatText->SetFont(StatFont);
+		StatText->SetText(FText::FromString(TEXT("已选用")));
+		StatText->SetColorAndOpacity(FSlateColor(SubText));
+		if (UHorizontalBoxSlot* HS = TopRow->AddChildToHorizontalBox(StatText))
+		{
+			HS->SetVerticalAlignment(VAlign_Center);
+			HS->SetPadding(FMargin(8.0f, 0.0f, 0.0f, 0.0f));
+		}
+
+		UTextBlock* DescText = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("RuneDescText"));
+		DescText->bIsVariable = true;
+		FSlateFontInfo DescFont = BaseFont;
+		DescFont.Size = 11;
+		DescText->SetFont(DescFont);
+		DescText->SetText(FText::FromString(TEXT("符文效果说明")));
+		DescText->SetAutoWrapText(true);
+		DescText->SetColorAndOpacity(FSlateColor(Parchment));
+		if (UVerticalBoxSlot* VS = VBox->AddChildToVerticalBox(DescText))
+		{
+			VS->SetPadding(FMargin(0.0f, 3.0f, 0.0f, 0.0f));
+		}
+
+		Tree->RootWidget = CardBorder;
+		if (!CompileAndSaveWBP(WBP_RuneCard))
+		{
+			return false;
+		}
+		UE_LOG(LogSkillSystemBuilder, Display, TEXT("已创建 WBP_SkillRuneCard"));
+	}
+
+	// 4. 无损更新 /Game/UI/Skill/WBP_SkillScreen：绑定 SkillRuneCardClass 并插入 RuneSectionHeaderText + RuneListScroll / RuneListBox
+	if (UWidgetBlueprint* WBP_Screen = LoadObject<UWidgetBlueprint>(nullptr, TEXT("/Game/UI/Skill/WBP_SkillScreen.WBP_SkillScreen")))
+	{
+		WBP_Screen->Modify();
+		UWidgetTree* Tree = WBP_Screen->WidgetTree;
+		if (Tree && !Tree->FindWidget(TEXT("RuneListBox")))
+		{
+			UWidget* DescWidget = Tree->FindWidget(TEXT("DetailDescText"));
+			UPanelWidget* DetailParent = DescWidget ? DescWidget->GetParent() : nullptr;
+			FSlateFontInfo BaseFont = FindAnyTextFont(Tree, 13);
+
+			UTextBlock* HeaderText = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("RuneSectionHeaderText"));
+			HeaderText->bIsVariable = true;
+			FSlateFontInfo HeaderFont = BaseFont;
+			HeaderFont.Size = 13;
+			HeaderText->SetFont(HeaderFont);
+			HeaderText->SetColorAndOpacity(FSlateColor(Gold));
+			HeaderText->SetText(FText::FromString(TEXT("技能符文")));
+
+			UScrollBox* RuneScroll = Tree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("RuneListScroll"));
+			RuneScroll->SetAlwaysShowScrollbar(false);
+
+			UVerticalBox* RuneBox = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("RuneListBox"));
+			RuneBox->bIsVariable = true;
+			RuneScroll->AddChild(RuneBox);
+
+			WBP_Screen->OnVariableAdded(HeaderText->GetFName());
+			WBP_Screen->OnVariableAdded(RuneScroll->GetFName());
+			WBP_Screen->OnVariableAdded(RuneBox->GetFName());
+
+			if (UVerticalBox* DetailVBox = Cast<UVerticalBox>(DetailParent))
+			{
+				const int32 DescIdx = DetailVBox->GetChildIndex(DescWidget);
+				if (UVerticalBoxSlot* DescSlot = Cast<UVerticalBoxSlot>(DescWidget->Slot))
+				{
+					DescSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+				}
+				if (UVerticalBoxSlot* HeaderSlot = Cast<UVerticalBoxSlot>(DetailVBox->InsertChildAt(DescIdx + 1, HeaderText)))
+				{
+					HeaderSlot->SetPadding(FMargin(0.0f, 8.0f, 0.0f, 4.0f));
+				}
+				if (UVerticalBoxSlot* ScrollSlot = Cast<UVerticalBoxSlot>(DetailVBox->InsertChildAt(DescIdx + 2, RuneScroll)))
+				{
+					ScrollSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+					ScrollSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 8.0f));
+				}
+			}
+			else if (UCanvasPanel* DetailCanvas = Cast<UCanvasPanel>(DetailParent))
+			{
+				const UCanvasPanelSlot* DescSlot = Cast<UCanvasPanelSlot>(DescWidget->Slot);
+				const FVector2D DescPos = DescSlot ? DescSlot->GetPosition() : FVector2D(0.0f, 120.0f);
+				const FVector2D DescSize = DescSlot ? DescSlot->GetSize() : FVector2D(360.0f, 300.0f);
+				const float NewDescH = FMath::Clamp(DescSize.Y * 0.36f, 70.0f, 140.0f);
+				if (UCanvasPanelSlot* MutableDescSlot = Cast<UCanvasPanelSlot>(DescWidget->Slot))
+				{
+					MutableDescSlot->SetSize(FVector2D(DescSize.X, NewDescH));
+				}
+				const float HeaderY = DescPos.Y + NewDescH + 8.0f;
+				const float ScrollY = HeaderY + 24.0f;
+				const float ScrollH = FMath::Max(110.0f, (DescPos.Y + DescSize.Y) - ScrollY);
+
+				if (UCanvasPanelSlot* HS = DetailCanvas->AddChildToCanvas(HeaderText))
+				{
+					HS->SetPosition(FVector2D(DescPos.X, HeaderY));
+					HS->SetSize(FVector2D(DescSize.X, 22.0f));
+				}
+				if (UCanvasPanelSlot* SS = DetailCanvas->AddChildToCanvas(RuneScroll))
+				{
+					SS->SetPosition(FVector2D(DescPos.X, ScrollY));
+					SS->SetSize(FVector2D(DescSize.X, ScrollH));
+				}
+			}
+		}
+
+		FKismetEditorUtilities::CompileBlueprint(WBP_Screen, EBlueprintCompileOptions::SkipGarbageCollection);
+		if (USkillScreenWidget* CDO = WBP_Screen->GeneratedClass ? Cast<USkillScreenWidget>(WBP_Screen->GeneratedClass->GetDefaultObject()) : nullptr)
+		{
+			CDO->SkillRuneCardClass = WBP_RuneCard->GeneratedClass;
+		}
+		if (!CompileAndSaveWBP(WBP_Screen))
+		{
+			return false;
+		}
+		UE_LOG(LogSkillSystemBuilder, Display, TEXT("已无损更新 WBP_SkillScreen"));
+	}
+
+	// 5. 无损更新 /Game/UI/WBP_CombatCharater：新增 ExpLevelText 与顶部轻量升级横幅 LevelUpBannerBorder
+	if (UWidgetBlueprint* WBP_HUD = LoadObject<UWidgetBlueprint>(nullptr, TEXT("/Game/UI/WBP_CombatCharater.WBP_CombatCharater")))
+	{
+		WBP_HUD->Modify();
+		UWidgetTree* Tree = WBP_HUD->WidgetTree;
+		if (Tree)
+		{
+			FSlateFontInfo HudFont = FindAnyTextFont(Tree, 14);
+
+			if (!Tree->FindWidget(TEXT("ExpLevelText")))
+			{
+				if (UWidget* ExpContainer = Tree->FindWidget(TEXT("ExpBarContainer")))
+				{
+					if (UCanvasPanel* ExpParentCanvas = Cast<UCanvasPanel>(ExpContainer->GetParent()))
+					{
+						UTextBlock* LvText = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ExpLevelText"));
+						LvText->bIsVariable = true;
+						FSlateFontInfo LvFont = HudFont;
+						LvFont.Size = 13;
+						LvFont.OutlineSettings.OutlineSize = 2;
+						LvFont.OutlineSettings.OutlineColor = Ink;
+						LvText->SetFont(LvFont);
+						LvText->SetColorAndOpacity(FSlateColor(Gold));
+						LvText->SetText(FText::FromString(TEXT("Lv.1")));
+						LvText->SetVisibility(ESlateVisibility::HitTestInvisible);
+						WBP_HUD->OnVariableAdded(LvText->GetFName());
+
+						if (UCanvasPanelSlot* LvSlot = ExpParentCanvas->AddChildToCanvas(LvText))
+						{
+							if (const UCanvasPanelSlot* ExpSlot = Cast<UCanvasPanelSlot>(ExpContainer->Slot))
+							{
+								LvSlot->SetAnchors(ExpSlot->GetAnchors());
+								LvSlot->SetAlignment(FVector2D(0.0f, 1.0f));
+								const FVector2D ExpPos = ExpSlot->GetPosition();
+								const FVector2D ExpSize = ExpSlot->GetSize();
+								const FVector2D ExpAlign = ExpSlot->GetAlignment();
+								const float LeftX = ExpPos.X - ExpSize.X * ExpAlign.X;
+								const float TopY = ExpPos.Y - ExpSize.Y * ExpAlign.Y;
+								LvSlot->SetPosition(FVector2D(LeftX, TopY - 4.0f));
+								LvSlot->SetAutoSize(true);
+							}
+							else
+							{
+								LvSlot->SetAnchors(FAnchors(0.5f, 1.0f));
+								LvSlot->SetAlignment(FVector2D(0.5f, 1.0f));
+								LvSlot->SetPosition(FVector2D(0.0f, -26.0f));
+								LvSlot->SetAutoSize(true);
+							}
+						}
+					}
+				}
+			}
+
+			if (!Tree->FindWidget(TEXT("LevelUpBannerBorder")))
+			{
+				if (UCanvasPanel* RootCanvas = Cast<UCanvasPanel>(Tree->RootWidget))
+				{
+					UBorder* Banner = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("LevelUpBannerBorder"));
+					Banner->bIsVariable = true;
+					Banner->SetBrushColor(FLinearColor(0.06f, 0.05f, 0.04f, 0.86f));
+					Banner->SetPadding(FMargin(28.0f, 12.0f));
+					Banner->SetVisibility(ESlateVisibility::Collapsed);
+
+					UVerticalBox* BannerVBox = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("LevelUpBannerVBox"));
+					Banner->SetContent(BannerVBox);
+
+					UTextBlock* Title = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("LevelUpTitleText"));
+					Title->bIsVariable = true;
+					FSlateFontInfo TitleFont = HudFont;
+					TitleFont.Size = 22;
+					TitleFont.OutlineSettings.OutlineSize = 2;
+					TitleFont.OutlineSettings.OutlineColor = Ink;
+					Title->SetFont(TitleFont);
+					Title->SetColorAndOpacity(FSlateColor(Gold));
+					Title->SetJustification(ETextJustify::Center);
+					Title->SetText(FText::FromString(TEXT("等级提升   Lv.2")));
+					if (UVerticalBoxSlot* TS = BannerVBox->AddChildToVerticalBox(Title))
+					{
+						TS->SetHorizontalAlignment(HAlign_Center);
+					}
+
+					UTextBlock* Details = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("LevelUpDetailsText"));
+					Details->bIsVariable = true;
+					FSlateFontInfo DetFont = HudFont;
+					DetFont.Size = 14;
+					DetFont.OutlineSettings.OutlineSize = 1;
+					DetFont.OutlineSettings.OutlineColor = Ink;
+					Details->SetFont(DetFont);
+					Details->SetColorAndOpacity(FSlateColor(Parchment));
+					Details->SetJustification(ETextJustify::Center);
+					Details->SetAutoWrapText(true);
+					Details->SetText(FText::FromString(TEXT("生命 +15")));
+					if (UVerticalBoxSlot* DS = BannerVBox->AddChildToVerticalBox(Details))
+					{
+						DS->SetHorizontalAlignment(HAlign_Center);
+						DS->SetPadding(FMargin(0.0f, 4.0f, 0.0f, 0.0f));
+					}
+
+					WBP_HUD->OnVariableAdded(Banner->GetFName());
+					WBP_HUD->OnVariableAdded(BannerVBox->GetFName());
+					WBP_HUD->OnVariableAdded(Title->GetFName());
+					WBP_HUD->OnVariableAdded(Details->GetFName());
+
+					if (UCanvasPanelSlot* BS = RootCanvas->AddChildToCanvas(Banner))
+					{
+						BS->SetAnchors(FAnchors(0.5f, 0.17f));
+						BS->SetAlignment(FVector2D(0.5f, 0.5f));
+						BS->SetPosition(FVector2D(0.0f, 0.0f));
+						BS->SetAutoSize(true);
+					}
+				}
+			}
+		}
+
+		if (!CompileAndSaveWBP(WBP_HUD))
+		{
+			return false;
+		}
+		UE_LOG(LogSkillSystemBuilder, Display, TEXT("已无损更新 WBP_CombatCharater"));
+	}
+
+	// 6. 无损更新 /Game/UI/HUD/WBP_HUD_SkillSlot：新增可选 RuneLabelText
+	if (UWidgetBlueprint* WBP_Slot = LoadObject<UWidgetBlueprint>(nullptr, TEXT("/Game/UI/HUD/WBP_HUD_SkillSlot.WBP_HUD_SkillSlot")))
+	{
+		WBP_Slot->Modify();
+		UWidgetTree* Tree = WBP_Slot->WidgetTree;
+		if (Tree && !Tree->FindWidget(TEXT("RuneLabelText")))
+		{
+			if (UTextBlock* Label = Cast<UTextBlock>(Tree->FindWidget(TEXT("LabelText"))))
+			{
+				UTextBlock* RuneTxt = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("RuneLabelText"));
+				RuneTxt->bIsVariable = true;
+				FSlateFontInfo RFont = Label->GetFont();
+				RFont.Size = FMath::Clamp(RFont.Size - 2, 9, 11);
+				RuneTxt->SetFont(RFont);
+				RuneTxt->SetColorAndOpacity(FSlateColor(Gold));
+				RuneTxt->SetJustification(ETextJustify::Center);
+				RuneTxt->SetVisibility(ESlateVisibility::Collapsed);
+				WBP_Slot->OnVariableAdded(RuneTxt->GetFName());
+
+				if (UVerticalBox* VBox = Cast<UVerticalBox>(Label->GetParent()))
+				{
+					const int32 Idx = VBox->GetChildIndex(Label);
+					if (UVerticalBoxSlot* VS = Cast<UVerticalBoxSlot>(VBox->InsertChildAt(Idx + 1, RuneTxt)))
+					{
+						VS->SetHorizontalAlignment(HAlign_Center);
+					}
+				}
+				else if (UHorizontalBox* HBox = Cast<UHorizontalBox>(Label->GetParent()))
+				{
+					if (UHorizontalBoxSlot* HS = HBox->AddChildToHorizontalBox(RuneTxt))
+					{
+						HS->SetVerticalAlignment(VAlign_Center);
+						HS->SetPadding(FMargin(4.0f, 0.0f, 0.0f, 0.0f));
+					}
+				}
+			}
+		}
+		if (!CompileAndSaveWBP(WBP_Slot))
+		{
+			return false;
+		}
+		UE_LOG(LogSkillSystemBuilder, Display, TEXT("已无损更新 WBP_HUD_SkillSlot"));
+	}
+
+	return true;
+#else
+	return false;
+#endif
+}
+
 bool USkillSystemAssetBuilder::VerifySkillSystemWBPAssets()
 {
 #if WITH_EDITOR
@@ -1245,70 +1699,76 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 {
 	ULocalPlayer* TestLocalPlayer = NewObject<ULocalPlayer>(GEngine);
+	UCharacterLevelSubsystem* LevelSub = NewObject<UCharacterLevelSubsystem>(TestLocalPlayer);
 	USkillProgressionSubsystem* Sub = NewObject<USkillProgressionSubsystem>(TestLocalPlayer);
+
+	// 1. 验证角色逐级表升级、溢出与累计血量 / 体质
+	LevelSub->OverrideLevelRowsForTest(UCharacterLevelSubsystem::BuildDefaultLevelRows());
+	TestEqual(TEXT("Initial level is 1"), LevelSub->GetCurrentLevel(), 1);
+	TestEqual(TEXT("Initial bonus HP is 0"), LevelSub->GetLevelBonusHP(), 0);
+	TestEqual(TEXT("Initial bonus Constitution is 0"), LevelSub->GetLevelBonusConstitution(), 0);
+
+	TestEqual(TEXT("1499 XP not enough for Lv.2"), LevelSub->AddExp(1499), 0);
+	TestEqual(TEXT("1 more XP reaches Lv.2"), LevelSub->AddExp(1), 1);
+	TestEqual(TEXT("Lv.2 reached"), LevelSub->GetCurrentLevel(), 2);
+	TestEqual(TEXT("Lv.2 bonus HP is 15"), LevelSub->GetLevelBonusHP(), 15);
+	TestEqual(TEXT("Lv.2 bonus Constitution is 0"), LevelSub->GetLevelBonusConstitution(), 0);
+
+	// 一次加 2000 经验升到 Lv.3（体质 +2）
+	TestEqual(TEXT("2000 XP reaches Lv.3"), LevelSub->AddExp(2000), 1);
+	TestEqual(TEXT("Lv.3 bonus HP is 25"), LevelSub->GetLevelBonusHP(), 25);
+	TestEqual(TEXT("Lv.3 bonus Constitution is 2"), LevelSub->GetLevelBonusConstitution(), 2);
+
+	// 2. 验证技能系统按等级解锁、选符文与首饰战纹强化
 	USkillSystemConfigDataAsset* Config = NewObject<USkillSystemConfigDataAsset>(GetTransientPackage());
 	Config->PopulateDefaults();
-	Config->ExpThresholdsPerPoint = { 300, 400 };
+	{
+		FWarRuneEntry& Rune = Config->SkillRunes.AddDefaulted_GetRef();
+		Rune.RuneID = TEXT("TestHeavyWave");
+		Rune.DisplayName = FText::FromString(TEXT("测试余波"));
+		Rune.SkillID = 100004;
+		Rune.UnlockLevel = 1;
+		Rune.BonusLv1.Add(TEXT("AftershockPercent"), 50.0f);
+		Rune.BonusLv2.Add(TEXT("AftershockPercent"), 80.0f);
+	}
+	{
+		FWarRuneEntry& General = Config->GeneralWarRunes.AddDefaulted_GetRef();
+		General.RuneID = TEXT("TestOpening");
+		General.DisplayName = FText::FromString(TEXT("测试乘隙"));
+		General.SkillID = 0;
+		General.SlotIndex = -1;
+		General.BonusLv1.Add(TEXT("BonusPercent"), 25.0f);
+	}
 	Sub->OverrideConfigForTest(Config);
 
-	// 1. 初始：只会开局技能，没有点数
-	TestEqual(TEXT("Initial available points is 0"), Sub->GetAvailableSkillPoints(), 0);
-	TestTrue(TEXT("Default skill learned"), Sub->IsSkillUnlocked(100004));
-	TestEqual(TEXT("Default skill equipped"), Sub->GetEquippedSkill(0), 100004);
-	TestFalse(TEXT("Cannot equip unlearned 100010"), Sub->EquipSkillToSlot(1, 100010));
-	TestFalse(TEXT("Cannot learn without points"), Sub->LearnSkill(100010));
+	TestTrue(TEXT("Lv.1 HeavyStrike unlocked"), Sub->IsSkillUnlocked(100004));
+	TestEqual(TEXT("Default slot 0 equipped HeavyStrike"), Sub->GetEquippedSkill(0), 100004);
+	TestFalse(TEXT("Lv.4 Whirlwind locked at Lv.1 fallback"), Sub->IsSkillUnlocked(100011));
+	TestFalse(TEXT("Cannot equip locked Whirlwind"), Sub->EquipSkillToSlot(0, 100011));
 
-	// 2. 经验够了得技能点
-	TestEqual(TEXT("299 XP not enough"), Sub->AddSkillExp(299), 0);
-	TestEqual(TEXT("1 more XP -> 1 point"), Sub->AddSkillExp(1), 1);
-
-	// 3. 花 1 点学技能，学会后同槽可切换，不能装到别的槽，不能重复学
-	TestTrue(TEXT("Learn 100010"), Sub->LearnSkill(100010));
-	TestEqual(TEXT("Point spent"), Sub->GetAvailableSkillPoints(), 0);
-	TestFalse(TEXT("Cannot learn twice"), Sub->CanLearnSkill(100010));
-	TestTrue(TEXT("Equip learned skill"), Sub->EquipSkillToSlot(1, 100010));
-	TestFalse(TEXT("Cannot equip into another slot"), Sub->EquipSkillToSlot(0, 100010));
-
-	// 4. 槽位精通：每级 1 点，最高 MasteryMaxLevel，同槽技能共享
-	TestFalse(TEXT("Mastery needs a point"), Sub->UpgradeSlotMastery(1));
-	Sub->AddBonusSkillPoints(10);
-	for (int32 i = 0; i < Config->MasteryMaxLevel; ++i)
+	// 选符文（未强化 Lv1 = 50%）
+	TestTrue(TEXT("Select skill rune"), Sub->SelectSkillRune(100004, TEXT("TestHeavyWave")));
 	{
-		TestTrue(TEXT("Upgrade mastery"), Sub->UpgradeSlotMastery(1));
-	}
-	TestFalse(TEXT("Mastery capped"), Sub->UpgradeSlotMastery(1));
-	TestEqual(TEXT("Slot mastery max"), Sub->GetSlotMastery(1), Config->MasteryMaxLevel);
-	TestEqual(TEXT("Skill uses slot mastery"), Sub->GetSkillMastery(100010), Config->MasteryMaxLevel);
-	TestEqual(TEXT("Other slot untouched"), Sub->GetSkillMastery(100004), 0);
-	TestTrue(TEXT("Damage multiplier grows"), Config->GetMasteryDamageMultiplier(5) > 1.3f);
-	TestTrue(TEXT("Cooldown multiplier shrinks"), Config->GetMasteryCooldownMultiplier(5) < 0.85f);
-
-	// 5. 验证战纹作用范围与强化参数
-	{
-		FWarRuneEntry& Exclusive = Config->WarRunes.AddDefaulted_GetRef();
-		Exclusive.RuneID = TEXT("TestLeap");
-		Exclusive.SkillID = 100010;
-		Exclusive.BonusLv1.Add(TEXT("AreaRadiusPercent"), 35.0f);
-		Exclusive.BonusLv2.Add(TEXT("AreaRadiusPercent"), 65.0f);
-	}
-	TestTrue(TEXT("Override rune for skill filtering"), Sub->DebugSetRune(TEXT("TestLeap"), 2));
-	{
-		TArray<const FWarRuneEntry*> Bonuses;
-		Sub->CollectRuneBonuses(100010, 1, Bonuses);
-		TestEqual(TEXT("Rune applies to its skill"), Bonuses.Num(), 1);
-		TestTrue(TEXT("Upgraded bonus used"), Bonuses.Num() == 1 && Bonuses[0]->GetBonus(Sub->GetRuneLevel(Bonuses[0]->RuneID)).FindRef(TEXT("AreaRadiusPercent")) == 65.0f);
-		Bonuses.Reset();
-		Sub->CollectRuneBonuses(100001, 1, Bonuses);
-		TestEqual(TEXT("Exclusive rune does not apply to other skill"), Bonuses.Num(), 0);
+		TArray<TPair<const FWarRuneEntry*, int32>> Active;
+		Sub->CollectActiveRunes(100004, 0, Active);
+		TestEqual(TEXT("1 active rune (selected skill rune)"), Active.Num(), 1);
+		TestTrue(TEXT("Base rune bonus 50"), Active.Num() == 1 && Active[0].Value == 1 && Active[0].Key->GetBonus(Active[0].Value).FindRef(TEXT("AftershockPercent")) == 50.0f);
 	}
 
-	// 6. 重置回开局
+	// 开启首饰战纹强化 + 通用战纹（Lv2 = 80%，共 2 条生效）
+	TestTrue(TEXT("Enable jewelry empower"), Sub->DebugSetWarRune(TEXT("TestHeavyWave"), 1));
+	TestTrue(TEXT("Enable general war rune"), Sub->DebugSetWarRune(TEXT("TestOpening"), 1));
+	{
+		TArray<TPair<const FWarRuneEntry*, int32>> Active;
+		Sub->CollectActiveRunes(100004, 0, Active);
+		TestEqual(TEXT("2 active runes (empowered skill rune + general)"), Active.Num(), 2);
+		TestTrue(TEXT("Empowered bonus 80"), Active.Num() >= 1 && Active[0].Value == 2 && Active[0].Key->GetBonus(Active[0].Value).FindRef(TEXT("AftershockPercent")) == 80.0f);
+	}
+
+	// 重置清理
 	Sub->ResetProgression();
-	TestEqual(TEXT("Reset clears runes"), Sub->GetRuneLevel(TEXT("TestLeap")), 0);
-	TestFalse(TEXT("Reset forgets learned skills"), Sub->IsSkillUnlocked(100010));
-	TestTrue(TEXT("Reset keeps default skills"), Sub->IsSkillUnlocked(100004));
-	TestEqual(TEXT("Reset clears mastery"), Sub->GetSlotMastery(1), 0);
-	TestEqual(TEXT("Reset clears points"), Sub->GetAvailableSkillPoints(), 0);
+	TestFalse(TEXT("Reset clears debug war rune"), Sub->HasJewelryWarRune(TEXT("TestHeavyWave")));
+	TestTrue(TEXT("Reset clears selected rune"), Sub->GetSelectedSkillRune(100004).IsNone());
 	return true;
 }
 

@@ -18,7 +18,7 @@ void UCombatHUDSkillSlotWidget::SetKeyLabel(const FString& InKeyCap)
 	}
 }
 
-void UCombatHUDSkillSlotWidget::RefreshSlotDisplay(const FString& InSkillName, bool bVisible, bool bUsable)
+void UCombatHUDSkillSlotWidget::RefreshSlotDisplay(const FString& InSkillName, bool bVisible, bool bUsable, const FString& InRuneName)
 {
 	SetVisibility(bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 
@@ -28,6 +28,19 @@ void UCombatHUDSkillSlotWidget::RefreshSlotDisplay(const FString& InSkillName, b
 	{
 		LabelText->SetText(FText::FromString(InSkillName));
 		LabelText->SetRenderOpacity(TextOpacity);
+	}
+	if (IsValid(RuneLabelText))
+	{
+		if (InRuneName.IsEmpty())
+		{
+			RuneLabelText->SetVisibility(ESlateVisibility::Collapsed);
+		}
+		else
+		{
+			RuneLabelText->SetText(FText::FromString(InRuneName));
+			RuneLabelText->SetVisibility(ESlateVisibility::HitTestInvisible);
+			RuneLabelText->SetRenderOpacity(TextOpacity);
+		}
 	}
 	if (IsValid(KeyText))
 	{

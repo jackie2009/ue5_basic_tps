@@ -31,4 +31,8 @@ public:
 	/** 创建重击技能（ID=100004）：SSH_Attack_15_Seq_Montage + BP_SKLG_HeavyStrike(300%/无元素/1怒气) + 写入 SkillBaseVo 与 DA_SkillSystemConfig */
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Editor")
 	static bool BuildHeavyStrikeSkillAssets();
+
+	/** 创建/无损更新角色升级与暗黑3 式技能系统资产（DT_CharacterLevel、WBP_SkillRuneCard、WBP_SkillScreen、WBP_CombatCharater、WBP_HUD_SkillSlot、DA_SkillSystemConfig） */
+	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Editor")
+	static bool BuildCharacterLevelAndSkillV5Assets();
 };

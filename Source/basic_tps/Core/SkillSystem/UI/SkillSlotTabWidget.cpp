@@ -28,7 +28,7 @@ void USkillSlotTabWidget::HandleClicked()
 }
 
 void USkillSlotTabWidget::RefreshDisplay(int32 InSlotIndex, const FText& InKeyCap, const FText& InSlotTitle, const FString& InEquippedName,
-	int32 InUnlockedCount, int32 InTotalCount, bool bInSelected, int32 InMasteryLevel)
+	int32 InUnlockedCount, int32 InTotalCount, bool bInSelected, const FString& InEquippedRuneName, bool bInFixedSlot)
 {
 	SlotIndex = InSlotIndex;
 	if (RootBorder)
@@ -46,18 +46,20 @@ void USkillSlotTabWidget::RefreshDisplay(int32 InSlotIndex, const FText& InKeyCa
 	if (EquippedSkillText)
 	{
 		const bool bHasEquipped = !InEquippedName.IsEmpty();
-		EquippedSkillText->SetText(FText::FromString(bHasEquipped ? InEquippedName : TEXT("未装备")));
+		FString Display = bHasEquipped ? InEquippedName : TEXT("未解锁");
+		if (bHasEquipped && !InEquippedRuneName.IsEmpty())
+		{
+			Display += FString::Printf(TEXT(" · %s"), *InEquippedRuneName);
+		}
+		EquippedSkillText->SetText(FText::FromString(Display));
 		EquippedSkillText->SetColorAndOpacity(FSlateColor(
 			bHasEquipped ? FLinearColor(.92f, .92f, .85f, 1.f) : FLinearColor(.49f, .57f, .58f, 1.f)));
 	}
 	if (UnlockCountText)
 	{
-		// 已学 / 总数，后面跟槽位精通等级
-		FString CountStr = FString::Printf(TEXT("%d  /  %d"), InUnlockedCount, InTotalCount);
-		if (InMasteryLevel > 0)
-		{
-			CountStr += FString::Printf(TEXT("    精通 Lv%d"), InMasteryLevel);
-		}
+		const FString CountStr = bInFixedSlot
+			? FString(TEXT("固定"))
+			: FString::Printf(TEXT("%d / %d"), InUnlockedCount, InTotalCount);
 		UnlockCountText->SetText(FText::FromString(CountStr));
 	}
 }

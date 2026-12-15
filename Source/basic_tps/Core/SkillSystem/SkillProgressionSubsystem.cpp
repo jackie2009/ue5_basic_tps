@@ -6,6 +6,7 @@
 #include "UI/SkillScreenWidget.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
 #include "basic_tps/Core/Character/SkillComponent.h"
+#include "basic_tps/Core/CharacterLevel/CharacterLevelSubsystem.h"
 #include "basic_tps/Core/Effect/SkillLogicBase.h"
 #include "basic_tps/Core/ItemSystem/UI/Subsystem/ItemSystemUISubsystem.h"
 #include "basic_tps/Core/TableData/SkillBaseVo.h"
@@ -24,10 +25,10 @@
 
 namespace SkillConsoleCommands
 {
-	static USkillProgressionSubsystem* ResolveSubsystem(UWorld* World)
+	static USkillProgressionSubsystem* ResolveSubsystem(UWorld* InWorld)
 	{
-		if (!World) return nullptr;
-		if (APlayerController* PC = UGameplayStatics::GetPlayerController(World, 0))
+		if (!InWorld) return nullptr;
+		if (APlayerController* PC = UGameplayStatics::GetPlayerController(InWorld, 0))
 		{
 			if (ULocalPlayer* LP = PC->GetLocalPlayer())
 			{
@@ -46,95 +47,12 @@ namespace SkillConsoleCommands
 		}
 	}
 
-	static FAutoConsoleCommandWithWorldAndArgs CmdAddSkillExp(
-		TEXT("Skill.AddExp"),
-		TEXT("增加总技能经验并自动按阈值转化为技能点。用法: Skill.AddExp [数量，默认1000]"),
-		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
-		{
-			USkillProgressionSubsystem* Sub = ResolveSubsystem(World);
-			if (!Sub)
-			{
-				NotifyScreenAndLog(TEXT("Skill.AddExp 失败：未找到本地玩家技能子系统（请在 PIE 中使用）"), FColor::Red);
-				return;
-			}
-			const int32 Amount = (Args.Num() > 0 && Args[0].IsNumeric()) ? FCString::Atoi(*Args[0]) : 1000;
-			if (Amount <= 0)
-			{
-				NotifyScreenAndLog(TEXT("Skill.AddExp 需要正整数参数，例如: Skill.AddExp 1000"), FColor::Red);
-				return;
-			}
-			const int32 GainedPts = Sub->AddSkillExp(Amount);
-			NotifyScreenAndLog(FString::Printf(
-				TEXT("获得技能经验 +%d（转化技能点 +%d）| 总经验: %lld | 可用技能点: %d"),
-				Amount, GainedPts, Sub->GetTotalSkillExp(), Sub->GetAvailableSkillPoints()),
-				FColor(245, 210, 100));
-		}));
-
-	static FAutoConsoleCommandWithWorldAndArgs CmdAddSkillPoints(
-		TEXT("Skill.AddPoints"),
-		TEXT("直接增加技能点。用法: Skill.AddPoints [数量，默认5]"),
-		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
-		{
-			USkillProgressionSubsystem* Sub = ResolveSubsystem(World);
-			if (!Sub)
-			{
-				NotifyScreenAndLog(TEXT("Skill.AddPoints 失败：未找到本地玩家技能子系统（请在 PIE 中使用）"), FColor::Red);
-				return;
-			}
-			const int32 Amount = (Args.Num() > 0 && Args[0].IsNumeric()) ? FCString::Atoi(*Args[0]) : 5;
-			if (Amount <= 0)
-			{
-				NotifyScreenAndLog(TEXT("Skill.AddPoints 需要正整数参数，例如: Skill.AddPoints 5"), FColor::Red);
-				return;
-			}
-			Sub->AddBonusSkillPoints(Amount);
-			NotifyScreenAndLog(FString::Printf(
-				TEXT("获得技能点 +%d | 当前可用技能点: %d"),
-				Amount, Sub->GetAvailableSkillPoints()),
-				FColor(140, 235, 140));
-		}));
-
-	static FAutoConsoleCommandWithWorldAndArgs CmdLearnSkill(
-		TEXT("Skill.Learn"),
-		TEXT("直接学会（不花点）并装备。用法: Skill.Learn <技能ID> [0 = 忘掉]，例如 Skill.Learn 100010"),
-		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
-		{
-			USkillProgressionSubsystem* Sub = ResolveSubsystem(World);
-			if (!Sub || Args.Num() < 1 || !Args[0].IsNumeric())
-			{
-				NotifyScreenAndLog(TEXT("用法: Skill.Learn <技能ID> [0]（请在 PIE 中使用）"), FColor::Red);
-				return;
-			}
-			const int32 SkillID = FCString::Atoi(*Args[0]);
-			const bool bLearn = !(Args.Num() > 1 && Args[1] == TEXT("0"));
-			const bool bOk = Sub->DebugSetLearned(SkillID, bLearn);
-			NotifyScreenAndLog(FString::Printf(TEXT("Skill.Learn %d %s：%s"), SkillID, bLearn ? TEXT("学会") : TEXT("忘掉"),
-				bOk ? TEXT("成功") : TEXT("失败（技能不在配置里？）")), bOk ? FColor(140, 235, 140) : FColor::Red);
-		}));
-
-	static FAutoConsoleCommandWithWorldAndArgs CmdSetMastery(
-		TEXT("Skill.Mastery"),
-		TEXT("直接设槽位精通（不花点）。用法: Skill.Mastery <槽位 0~3> <等级>，例如 Skill.Mastery 1 5"),
-		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
-		{
-			USkillProgressionSubsystem* Sub = ResolveSubsystem(World);
-			if (!Sub || Args.Num() < 2 || !Args[0].IsNumeric() || !Args[1].IsNumeric())
-			{
-				NotifyScreenAndLog(TEXT("用法: Skill.Mastery <槽位> <等级>（请在 PIE 中使用）"), FColor::Red);
-				return;
-			}
-			const int32 SlotIndex = FCString::Atoi(*Args[0]);
-			const bool bOk = Sub->DebugSetSlotMastery(SlotIndex, FCString::Atoi(*Args[1]));
-			NotifyScreenAndLog(FString::Printf(TEXT("Skill.Mastery 槽 %d → Lv%d：%s"), SlotIndex, Sub->GetSlotMastery(SlotIndex),
-				bOk ? TEXT("成功") : TEXT("失败")), bOk ? FColor(140, 235, 140) : FColor::Red);
-		}));
-
-	static FAutoConsoleCommandWithWorldAndArgs CmdSetRune(
+	static FAutoConsoleCommandWithWorldAndArgs CmdSetWarRune(
 		TEXT("Skill.Rune"),
-		TEXT("调试覆盖首饰战纹等级（0 恢复穿戴值）。用法: Skill.Rune <战纹ID> [等级 0~2，默认 1]，例如 Skill.Rune HeavyShockwave 2；不带参数列出全部战纹"),
-		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		TEXT("调试覆盖首饰战纹（符文强化 / 通用战纹；-1 恢复穿戴值，0 关闭，1 开启）。用法: Skill.Rune [战纹ID] [状态，默认1]；不带参数列出全部"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* InWorld)
 		{
-			USkillProgressionSubsystem* Sub = ResolveSubsystem(World);
+			USkillProgressionSubsystem* Sub = ResolveSubsystem(InWorld);
 			const USkillSystemConfigDataAsset* Config = Sub ? Sub->GetConfig() : nullptr;
 			if (!Config)
 			{
@@ -143,27 +61,57 @@ namespace SkillConsoleCommands
 			}
 			if (Args.Num() < 1)
 			{
-				for (const FWarRuneEntry& Rune : Config->WarRunes)
+				for (const FWarRuneEntry& Rune : Config->SkillRunes)
 				{
-					NotifyScreenAndLog(FString::Printf(TEXT("%s  %s  Lv%d"), *Rune.RuneID.ToString(), *Rune.DisplayName.ToString(), Sub->GetRuneLevel(Rune.RuneID)));
+					NotifyScreenAndLog(FString::Printf(TEXT("[符文强化] %s  %s (Lv.%d)  首饰强化:%s"),
+						*Rune.RuneID.ToString(), *Rune.DisplayName.ToString(), Rune.UnlockLevel,
+						Sub->HasJewelryWarRune(Rune.RuneID) ? TEXT("是") : TEXT("否")));
+				}
+				for (const FWarRuneEntry& Rune : Config->GeneralWarRunes)
+				{
+					NotifyScreenAndLog(FString::Printf(TEXT("[通用战纹] %s  %s  生效:%s"),
+						*Rune.RuneID.ToString(), *Rune.DisplayName.ToString(),
+						Sub->HasJewelryWarRune(Rune.RuneID) ? TEXT("是") : TEXT("否")));
 				}
 				return;
 			}
-			const int32 Level = (Args.Num() > 1 && Args[1].IsNumeric()) ? FCString::Atoi(*Args[1]) : 1;
-			const bool bOk = Sub->DebugSetRune(FName(*Args[0]), Level);
-			NotifyScreenAndLog(FString::Printf(TEXT("Skill.Rune %s → Lv%d：%s"), *Args[0], Level, bOk ? TEXT("成功") : TEXT("失败（没有这个战纹）")),
+			const int32 State = (Args.Num() > 1 && Args[1].IsNumeric()) ? FCString::Atoi(*Args[1]) : 1;
+			const bool bOk = Sub->DebugSetWarRune(FName(*Args[0]), State);
+			NotifyScreenAndLog(FString::Printf(TEXT("Skill.Rune %s → %s：%s"),
+				*Args[0], State < 0 ? TEXT("恢复穿戴") : (State > 0 ? TEXT("开启") : TEXT("关闭")),
+				bOk ? TEXT("成功") : TEXT("失败（没有这个战纹）")),
+				bOk ? FColor(140, 235, 140) : FColor::Red);
+		}));
+
+	static FAutoConsoleCommandWithWorldAndArgs CmdSelectSkillRune(
+		TEXT("Skill.SelectRune"),
+		TEXT("为技能切换技能符文。用法: Skill.SelectRune <技能ID> <符文ID|None>"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* InWorld)
+		{
+			USkillProgressionSubsystem* Sub = ResolveSubsystem(InWorld);
+			if (!Sub || Args.Num() < 2 || !Args[0].IsNumeric())
+			{
+				NotifyScreenAndLog(TEXT("用法: Skill.SelectRune <技能ID> <符文ID|None>"), FColor::Red);
+				return;
+			}
+			const int32 SkillID = FCString::Atoi(*Args[0]);
+			const FName RuneID = Args[1].Equals(TEXT("None"), ESearchCase::IgnoreCase) ? NAME_None : FName(*Args[1]);
+			const bool bOk = Sub->SelectSkillRune(SkillID, RuneID);
+			NotifyScreenAndLog(FString::Printf(TEXT("Skill.SelectRune %d → %s：%s"),
+				SkillID, RuneID.IsNone() ? TEXT("无符文") : *RuneID.ToString(),
+				bOk ? TEXT("成功") : TEXT("失败（技能或符文未解锁？）")),
 				bOk ? FColor(140, 235, 140) : FColor::Red);
 		}));
 
 	static FAutoConsoleCommandWithWorldAndArgs CmdResetSkills(
 		TEXT("Skill.Reset"),
-		TEXT("重置技能经验、技能点、已学技能与槽位精通（回到开局状态）"),
-		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		TEXT("重置已选技能槽位、技能符文与战纹调试覆盖（角色等级请用 Hero.ResetLevel）"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* InWorld)
 		{
-			USkillProgressionSubsystem* Sub = ResolveSubsystem(World);
+			USkillProgressionSubsystem* Sub = ResolveSubsystem(InWorld);
 			if (!Sub) return;
 			Sub->ResetProgression();
-			NotifyScreenAndLog(TEXT("技能系统已重置：只剩开局技能，经验、技能点、槽位精通归零"), FColor::Silver);
+			NotifyScreenAndLog(TEXT("技能槽位与符文选择已重置"), FColor::Silver);
 		}));
 }
 
@@ -187,6 +135,14 @@ private:
 void USkillProgressionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	Collection.InitializeDependency<UCharacterLevelSubsystem>();
+
+	if (UCharacterLevelSubsystem* LevelSub = GetCharacterLevelSubsystem())
+	{
+		LevelSub->OnCharacterLevelUp.AddUniqueDynamic(this, &USkillProgressionSubsystem::HandleCharacterLevelUp);
+		LevelSub->OnCharacterExpChanged.AddUniqueDynamic(this, &USkillProgressionSubsystem::HandleCharacterExpChanged);
+	}
+
 	if (FSlateApplication::IsInitialized())
 	{
 		InputProcessor = MakeShared<FSkillSystemInputProcessor>(this);
@@ -198,17 +154,22 @@ void USkillProgressionSubsystem::Initialize(FSubsystemCollectionBase& Collection
 
 void USkillProgressionSubsystem::Deinitialize()
 {
+	if (UCharacterLevelSubsystem* LevelSub = GetCharacterLevelSubsystem())
+	{
+		LevelSub->OnCharacterLevelUp.RemoveDynamic(this, &USkillProgressionSubsystem::HandleCharacterLevelUp);
+		LevelSub->OnCharacterExpChanged.RemoveDynamic(this, &USkillProgressionSubsystem::HandleCharacterExpChanged);
+	}
+	if (PreLoadMapHandle.IsValid())
+	{
+		FCoreUObjectDelegates::PreLoadMap.Remove(PreLoadMapHandle);
+		PreLoadMapHandle.Reset();
+	}
 	if (InputProcessor.IsValid() && FSlateApplication::IsInitialized())
 	{
 		FSlateApplication::Get().UnregisterInputPreProcessor(InputProcessor);
 	}
 	InputProcessor.Reset();
-	FCoreUObjectDelegates::PreLoadMap.Remove(PreLoadMapHandle);
-	if (SkillScreen)
-	{
-		SkillScreen->RemoveFromParent();
-		SkillScreen = nullptr;
-	}
+	CloseSkillScreen();
 	Super::Deinitialize();
 }
 
@@ -235,11 +196,11 @@ USkillProgressionSubsystem* USkillProgressionSubsystem::GetForActor(const AActor
 			}
 		}
 	}
-	if (const UWorld* World = WorldContextActor->GetWorld())
+	if (UWorld* ActorWorld = WorldContextActor->GetWorld())
 	{
-		if (APlayerController* FirstPC = UGameplayStatics::GetPlayerController(World, 0))
+		if (APlayerController* PC = UGameplayStatics::GetPlayerController(ActorWorld, 0))
 		{
-			if (ULocalPlayer* LP = FirstPC->GetLocalPlayer())
+			if (ULocalPlayer* LP = PC->GetLocalPlayer())
 			{
 				return LP->GetSubsystem<USkillProgressionSubsystem>();
 			}
@@ -250,23 +211,20 @@ USkillProgressionSubsystem* USkillProgressionSubsystem::GetForActor(const AActor
 
 const USkillSystemConfigDataAsset* USkillProgressionSubsystem::GetConfig() const
 {
-	if (IsValid(CachedConfig))
+	if (!CachedConfig)
 	{
-		return CachedConfig;
-	}
-
-	if (const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>())
-	{
-		if (!Settings->SkillConfigAsset.IsNull())
+		if (const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>())
 		{
-			CachedConfig = Settings->SkillConfigAsset.LoadSynchronous();
+			if (!Settings->SkillConfigAsset.IsNull())
+			{
+				CachedConfig = Settings->SkillConfigAsset.LoadSynchronous();
+			}
 		}
-	}
-
-	if (!IsValid(CachedConfig))
-	{
-		USkillSystemConfigDataAsset* Fallback = NewObject<USkillSystemConfigDataAsset>(const_cast<USkillProgressionSubsystem*>(this));
-		CachedConfig = Fallback;
+		if (!CachedConfig)
+		{
+			CachedConfig = NewObject<USkillSystemConfigDataAsset>(GetTransientPackage());
+			CachedConfig->PopulateDefaults();
+		}
 	}
 	return CachedConfig;
 }
@@ -284,332 +242,360 @@ void USkillProgressionSubsystem::EnsureInitialized()
 		return;
 	}
 	bProgressionInitialized = true;
-	ApplyDefaultUnlocks();
-}
-
-void USkillProgressionSubsystem::ApplyDefaultUnlocks()
-{
-	LearnedSkills.Reset();
-	SlotMastery.Reset();
-	EquippedSkillSlots.Reset();
-
-	const USkillSystemConfigDataAsset* Config = GetConfig();
-	if (!Config)
-	{
-		return;
-	}
-
-	const int32 NumSlots = Config->GetSlotCount();
-	EquippedSkillSlots.SetNumZeroed(NumSlots);
-	SlotMastery.SetNumZeroed(NumSlots);
-
-	for (int32 SlotIdx = 0; SlotIdx < NumSlots; ++SlotIdx)
-	{
-		const FSkillSlotCatalog& Slot = Config->SlotCatalogs[SlotIdx];
-		for (const FSkillUnlockEntry& Entry : Slot.Skills)
-		{
-			if (Entry.SkillID > 0 && Entry.bUnlockedByDefault)
-			{
-				LearnedSkills.Add(Entry.SkillID);
-				if (EquippedSkillSlots[SlotIdx] == 0)
-				{
-					EquippedSkillSlots[SlotIdx] = Entry.SkillID;
-				}
-			}
-		}
-	}
+	ReconcileSlotsWithCurrentLevel(true);
 }
 
 void USkillProgressionSubsystem::ResetProgression()
 {
-	TotalSkillExp = 0;
-	ExpConsumedForEarnedPoints = 0;
-	EarnedSkillPoints = 0;
-	BonusSkillPoints = 0;
-	SpentSkillPoints = 0;
 	bProgressionInitialized = true;
-	DebugRuneLevels.Reset();
-	ApplyDefaultUnlocks();
+	bHasUnseenUnlocks = false;
+	EquippedSkillSlots.Reset();
+	SelectedSkillRunes.Reset();
+	DebugWarRunes.Reset();
+	ReconcileSlotsWithCurrentLevel(true);
 	SyncToCurrentLocalHero();
 	OnSkillProgressionChanged.Broadcast();
 }
 
-int32 USkillProgressionSubsystem::AddSkillExp(int32 RawExpAmount)
+void USkillProgressionSubsystem::ReconcileSlotsWithCurrentLevel(bool bAutoFillEmptySlots)
 {
-	EnsureInitialized();
-	if (RawExpAmount <= 0)
-	{
-		return 0;
-	}
-
-	const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
-	const float Mult = Settings ? FMath::Max(0.0f, Settings->SkillExpMultiplier) : 1.0f;
-	const int32 FinalExp = FMath::RoundToInt(static_cast<float>(RawExpAmount) * Mult);
-	if (FinalExp <= 0)
-	{
-		return 0;
-	}
-
 	const USkillSystemConfigDataAsset* Config = GetConfig();
-	if (!Config)
-	{
-		return 0;
-	}
+	const int32 NumSlots = Config ? Config->GetSlotCount() : 0;
+	EquippedSkillSlots.SetNumZeroed(NumSlots);
 
-	TotalSkillExp += FinalExp;
-	int32 GainedPoints = 0;
-
-	while (true)
+	for (int32 SlotIdx = 0; SlotIdx < NumSlots; ++SlotIdx)
 	{
-		const int32 Required = Config->GetExpRequiredForPointIndex(EarnedSkillPoints);
-		const int64 Remaining = TotalSkillExp - ExpConsumedForEarnedPoints;
-		if (Remaining < Required)
+		const int32 CurSkill = EquippedSkillSlots[SlotIdx];
+		if (CurSkill > 0 && !IsSkillUnlocked(CurSkill))
 		{
-			break;
+			EquippedSkillSlots[SlotIdx] = 0;
 		}
-		ExpConsumedForEarnedPoints += Required;
-		++EarnedSkillPoints;
-		++GainedPoints;
-	}
-
-	OnSkillProgressionChanged.Broadcast();
-	if (GainedPoints > 0)
-	{
-		OnSkillPointsEarned.Broadcast(GainedPoints, GetAvailableSkillPoints());
-	}
-	return GainedPoints;
-}
-
-void USkillProgressionSubsystem::AddBonusSkillPoints(int32 BonusPoints)
-{
-	EnsureInitialized();
-	if (BonusPoints <= 0)
-	{
-		return;
-	}
-	BonusSkillPoints += BonusPoints;
-	OnSkillProgressionChanged.Broadcast();
-	OnSkillPointsEarned.Broadcast(BonusPoints, GetAvailableSkillPoints());
-}
-
-bool USkillProgressionSubsystem::DebugSetLearned(int32 SkillID, bool bLearn)
-{
-	EnsureInitialized();
-	const USkillSystemConfigDataAsset* Config = GetConfig();
-	int32 SlotIndex = INDEX_NONE;
-	if (!Config || !Config->FindSkillEntry(SkillID, &SlotIndex) || SlotIndex == INDEX_NONE)
-	{
-		return false;
-	}
-	if (EquippedSkillSlots.Num() <= SlotIndex)
-	{
-		EquippedSkillSlots.SetNumZeroed(SlotIndex + 1);
-	}
-	if (bLearn)
-	{
-		LearnedSkills.Add(SkillID);
-		EquippedSkillSlots[SlotIndex] = SkillID;
-	}
-	else
-	{
-		LearnedSkills.Remove(SkillID);
-		if (EquippedSkillSlots[SlotIndex] == SkillID)
+		if (EquippedSkillSlots[SlotIdx] == 0 && bAutoFillEmptySlots && Config)
 		{
-			EquippedSkillSlots[SlotIndex] = 0;
+			if (const FSkillSlotCatalog* Catalog = Config->FindSlotCatalog(SlotIdx))
+			{
+				// 优先自动装备解锁等级最低的已解锁技能（开局 Lv.1 装重击/盾冲；Lv.2 装惩戒；Lv.5 装神圣护盾）
+				int32 BestSkillID = 0;
+				int32 BestUnlockLv = MAX_int32;
+				for (const FSkillUnlockEntry& Entry : Catalog->Skills)
+				{
+					if (Entry.SkillID > 0 && IsSkillUnlocked(Entry.SkillID) && Entry.UnlockLevel < BestUnlockLv)
+					{
+						BestUnlockLv = Entry.UnlockLevel;
+						BestSkillID = Entry.SkillID;
+					}
+				}
+				if (BestSkillID > 0)
+				{
+					EquippedSkillSlots[SlotIdx] = BestSkillID;
+				}
+			}
 		}
 	}
+
+	// 清理因调试降级而重新锁定的已选符文
+	for (auto It = SelectedSkillRunes.CreateIterator(); It; ++It)
+	{
+		if (!IsSkillUnlocked(It->Key) || (!It->Value.IsNone() && !IsSkillRuneUnlocked(It->Value)))
+		{
+			It.RemoveCurrent();
+		}
+	}
+}
+
+void USkillProgressionSubsystem::HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int32 GainedHP, int32 GainedConstitution)
+{
+	EnsureInitialized();
+	TArray<FString> NewSkills;
+	TArray<FString> NewRunes;
+	CollectUnlocksForLevelRange(OldLevel, NewLevel, NewSkills, NewRunes);
+	if (!NewSkills.IsEmpty() || !NewRunes.IsEmpty())
+	{
+		bHasUnseenUnlocks = true;
+	}
+
+	const TArray<int32> PrevSlots = EquippedSkillSlots;
+	ReconcileSlotsWithCurrentLevel(true);
 	SyncToCurrentLocalHero();
-	OnSkillSlotEquippedChanged.Broadcast(SlotIndex, EquippedSkillSlots[SlotIndex]);
+
+	for (int32 SlotIdx = 0; SlotIdx < EquippedSkillSlots.Num(); ++SlotIdx)
+	{
+		const int32 OldID = PrevSlots.IsValidIndex(SlotIdx) ? PrevSlots[SlotIdx] : 0;
+		if (EquippedSkillSlots[SlotIdx] != OldID)
+		{
+			OnSkillSlotEquippedChanged.Broadcast(SlotIdx, EquippedSkillSlots[SlotIdx]);
+		}
+	}
 	OnSkillProgressionChanged.Broadcast();
-	return true;
 }
 
-bool USkillProgressionSubsystem::DebugSetSlotMastery(int32 SlotIndex, int32 Level)
+void USkillProgressionSubsystem::HandleCharacterExpChanged()
 {
 	EnsureInitialized();
-	if (SlotIndex < 0 || SlotIndex >= GetSlotCount())
+	const TArray<int32> PrevSlots = EquippedSkillSlots;
+	ReconcileSlotsWithCurrentLevel(true);
+	SyncToCurrentLocalHero();
+	for (int32 SlotIdx = 0; SlotIdx < EquippedSkillSlots.Num(); ++SlotIdx)
 	{
-		return false;
+		const int32 OldID = PrevSlots.IsValidIndex(SlotIdx) ? PrevSlots[SlotIdx] : 0;
+		if (EquippedSkillSlots[SlotIdx] != OldID)
+		{
+			OnSkillSlotEquippedChanged.Broadcast(SlotIdx, EquippedSkillSlots[SlotIdx]);
+		}
 	}
-	if (SlotMastery.Num() <= SlotIndex)
-	{
-		SlotMastery.SetNumZeroed(SlotIndex + 1);
-	}
-	SlotMastery[SlotIndex] = FMath::Clamp(Level, 0, GetMasteryMaxLevel());
 	OnSkillProgressionChanged.Broadcast();
-	return true;
 }
 
-int32 USkillProgressionSubsystem::GetAvailableSkillPoints() const
+int32 USkillProgressionSubsystem::GetCharacterLevel() const
 {
-	const USkillSystemConfigDataAsset* Config = GetConfig();
-	const int32 Starting = Config ? FMath::Max(0, Config->StartingSkillPoints) : 0;
-	return FMath::Max(0, Starting + EarnedSkillPoints + BonusSkillPoints - SpentSkillPoints);
-}
-
-void USkillProgressionSubsystem::GetNextPointExpProgress(int32& OutExpInCurrentStep, int32& OutExpRequiredForNext, float& OutPercent) const
-{
-	const USkillSystemConfigDataAsset* Config = GetConfig();
-	OutExpRequiredForNext = Config ? Config->GetExpRequiredForPointIndex(EarnedSkillPoints) : 500;
-	OutExpInCurrentStep = static_cast<int32>(FMath::Max<int64>(0, TotalSkillExp - ExpConsumedForEarnedPoints));
-	OutPercent = (OutExpRequiredForNext > 0)
-		? FMath::Clamp(static_cast<float>(OutExpInCurrentStep) / static_cast<float>(OutExpRequiredForNext), 0.0f, 1.0f)
-		: 0.0f;
-}
-
-int32 USkillProgressionSubsystem::GetSlotCount() const
-{
-	const USkillSystemConfigDataAsset* Config = GetConfig();
-	return Config ? Config->GetSlotCount() : EquippedSkillSlots.Num();
+	const UCharacterLevelSubsystem* LevelSub = GetCharacterLevelSubsystem();
+	return LevelSub ? LevelSub->GetCurrentLevel() : 1;
 }
 
 bool USkillProgressionSubsystem::IsSkillUnlocked(int32 SkillID) const
 {
-	return LearnedSkills.Contains(SkillID);
-}
-
-int32 USkillProgressionSubsystem::GetSkillLearnCost() const
-{
 	const USkillSystemConfigDataAsset* Config = GetConfig();
-	return Config ? FMath::Max(0, Config->SkillLearnCost) : 1;
+	const FSkillUnlockEntry* Entry = Config ? Config->FindSkillEntry(SkillID) : nullptr;
+	return Entry && GetCharacterLevel() >= FMath::Max(1, Entry->UnlockLevel);
 }
 
-bool USkillProgressionSubsystem::CanLearnSkill(int32 SkillID) const
+int32 USkillProgressionSubsystem::GetSkillUnlockLevel(int32 SkillID) const
 {
 	const USkillSystemConfigDataAsset* Config = GetConfig();
 	const FSkillUnlockEntry* Entry = Config ? Config->FindSkillEntry(SkillID) : nullptr;
-	if (!Entry || IsSkillUnlocked(SkillID) || GetAvailableSkillPoints() < GetSkillLearnCost())
-	{
-		return false;
-	}
-	return Entry->PrerequisiteSkillID <= 0 || IsSkillUnlocked(Entry->PrerequisiteSkillID);
+	return Entry ? FMath::Max(1, Entry->UnlockLevel) : 1;
 }
 
-bool USkillProgressionSubsystem::LearnSkill(int32 SkillID)
+bool USkillProgressionSubsystem::IsSkillRuneUnlocked(FName RuneID) const
 {
-	EnsureInitialized();
-	if (!CanLearnSkill(SkillID))
+	if (RuneID.IsNone())
 	{
-		return false;
+		return true;
 	}
-	int32 SlotIndex = INDEX_NONE;
-	GetConfig()->FindSkillEntry(SkillID, &SlotIndex);
-	LearnedSkills.Add(SkillID);
-	SpentSkillPoints += GetSkillLearnCost();
-
-	if (EquippedSkillSlots.Num() <= SlotIndex)
-	{
-		EquippedSkillSlots.SetNumZeroed(SlotIndex + 1);
-	}
-	const bool bAutoEquipped = (EquippedSkillSlots[SlotIndex] == 0);
-	if (bAutoEquipped)
-	{
-		EquippedSkillSlots[SlotIndex] = SkillID;
-		SyncToCurrentLocalHero();
-		OnSkillSlotEquippedChanged.Broadcast(SlotIndex, SkillID);
-	}
-	OnSkillProgressionChanged.Broadcast();
-	return true;
-}
-
-int32 USkillProgressionSubsystem::GetSlotMastery(int32 SlotIndex) const
-{
-	return SlotMastery.IsValidIndex(SlotIndex) ? SlotMastery[SlotIndex] : 0;
-}
-
-int32 USkillProgressionSubsystem::GetMasteryMaxLevel() const
-{
 	const USkillSystemConfigDataAsset* Config = GetConfig();
-	return Config ? FMath::Max(0, Config->MasteryMaxLevel) : 5;
+	const FWarRuneEntry* Rune = Config ? Config->FindSkillRune(RuneID) : nullptr;
+	return Rune && Rune->IsSkillRune()
+		&& IsSkillUnlocked(Rune->SkillID)
+		&& GetCharacterLevel() >= FMath::Max(1, Rune->UnlockLevel);
 }
 
-int32 USkillProgressionSubsystem::GetSkillMastery(int32 SkillID) const
+void USkillProgressionSubsystem::CollectUnlocksForLevelRange(int32 OldLevel, int32 NewLevel, TArray<FString>& OutSkillNames, TArray<FString>& OutRuneNames) const
 {
-	const USkillSystemConfigDataAsset* Config = GetConfig();
-	int32 SlotIndex = INDEX_NONE;
-	return (Config && Config->FindSkillEntry(SkillID, &SlotIndex)) ? GetSlotMastery(SlotIndex) : 0;
-}
-
-bool USkillProgressionSubsystem::CanUpgradeSlotMastery(int32 SlotIndex) const
-{
-	return SlotIndex >= 0 && SlotIndex < GetSlotCount()
-		&& GetSlotMastery(SlotIndex) < GetMasteryMaxLevel()
-		&& GetAvailableSkillPoints() >= 1;
-}
-
-bool USkillProgressionSubsystem::UpgradeSlotMastery(int32 SlotIndex)
-{
-	EnsureInitialized();
-	if (!CanUpgradeSlotMastery(SlotIndex))
+	OutSkillNames.Reset();
+	OutRuneNames.Reset();
+	if (NewLevel <= OldLevel)
 	{
-		return false;
+		return;
 	}
-	if (SlotMastery.Num() <= SlotIndex)
-	{
-		SlotMastery.SetNumZeroed(SlotIndex + 1);
-	}
-	++SlotMastery[SlotIndex];
-	++SpentSkillPoints;
-	OnSkillProgressionChanged.Broadcast();
-	return true;
-}
-
-FString USkillProgressionSubsystem::DescribeMastery(int32 MasteryLevel) const
-{
-	const USkillSystemConfigDataAsset* Config = GetConfig();
-	if (!Config || MasteryLevel <= 0)
-	{
-		return FString();
-	}
-	const int32 DamagePct = FMath::RoundToInt((Config->GetMasteryDamageMultiplier(MasteryLevel) - 1.0f) * 100.0f);
-	const int32 CooldownPct = FMath::RoundToInt((1.0f - Config->GetMasteryCooldownMultiplier(MasteryLevel)) * 100.0f);
-	return FString::Printf(TEXT("伤害 +%d%%  ·  冷却 −%d%%"), DamagePct, CooldownPct);
-}
-
-int32 USkillProgressionSubsystem::GetRuneLevel(FName RuneID) const
-{
-	if (const int32* OverrideLevel = DebugRuneLevels.Find(RuneID)) return *OverrideLevel;
-	const APlayerController* PC = GetPlayerController();
-	const UEquipmentComponent* Gear = PC ? PC->FindComponentByClass<UEquipmentComponent>() : nullptr;
-	if (!Gear || RuneID.IsNone()) return 0;
-
-	const TArray<FItemInstance>& Equipped = Gear->GetAllSlots();
-	int32 Level = 0;
-	for (const EEquipSlot JewelrySlot : JewelrySlots)
-	{
-		const FItemInstance& Item = Equipped[static_cast<int32>(JewelrySlot)];
-		if (Item.IsValid() && Item.PassiveIDs.Contains(RuneID)) ++Level;
-	}
-	return FMath::Min(Level, 2);
-}
-
-bool USkillProgressionSubsystem::DoesRuneApplyTo(const FWarRuneEntry& Rune, int32 SkillID, int32 SlotIndex) const
-{
-	if (Rune.IsExclusive())
-	{
-		return Rune.SkillID == SkillID;
-	}
-	return Rune.SlotIndex < 0 || Rune.SlotIndex == SlotIndex;
-}
-
-void USkillProgressionSubsystem::CollectRuneBonuses(int32 SkillID, int32 SlotIndex, TArray<const FWarRuneEntry*>& OutBonuses) const
-{
 	const USkillSystemConfigDataAsset* Config = GetConfig();
 	if (!Config)
 	{
 		return;
 	}
-	for (const FWarRuneEntry& Rune : Config->WarRunes)
+
+	for (const FSkillSlotCatalog& Catalog : Config->SlotCatalogs)
 	{
-		const int32 Level = GetRuneLevel(Rune.RuneID);
-		if (Level > 0 && DoesRuneApplyTo(Rune, SkillID, SlotIndex))
+		for (const FSkillUnlockEntry& Entry : Catalog.Skills)
 		{
-			OutBonuses.Add(&Rune);
+			const int32 Req = FMath::Max(1, Entry.UnlockLevel);
+			if (Req > OldLevel && Req <= NewLevel)
+			{
+				OutSkillNames.Add(ResolveSkillName(Entry.SkillID, Entry.DisplayNameOverride));
+			}
+		}
+	}
+	for (const FWarRuneEntry& Rune : Config->SkillRunes)
+	{
+		const int32 Req = FMath::Max(1, Rune.UnlockLevel);
+		if (Rune.IsSkillRune() && Req > OldLevel && Req <= NewLevel)
+		{
+			OutRuneNames.Add(Rune.DisplayName.IsEmpty() ? Rune.RuneID.ToString() : Rune.DisplayName.ToString());
 		}
 	}
 }
 
-FString USkillProgressionSubsystem::DescribeSkillRunes(int32 SkillID) const
+void USkillProgressionSubsystem::MarkUnlocksSeen()
+{
+	if (bHasUnseenUnlocks)
+	{
+		bHasUnseenUnlocks = false;
+		OnSkillProgressionChanged.Broadcast();
+	}
+}
+
+FName USkillProgressionSubsystem::GetSelectedSkillRune(int32 SkillID) const
+{
+	const FName* Found = SelectedSkillRunes.Find(SkillID);
+	if (!Found || Found->IsNone())
+	{
+		return NAME_None;
+	}
+	return IsSkillRuneUnlocked(*Found) ? *Found : NAME_None;
+}
+
+bool USkillProgressionSubsystem::SelectSkillRune(int32 SkillID, FName RuneID)
+{
+	EnsureInitialized();
+	if (!IsSkillUnlocked(SkillID))
+	{
+		return false;
+	}
+
+	if (RuneID.IsNone())
+	{
+		if (SelectedSkillRunes.Remove(SkillID) > 0)
+		{
+			OnSkillProgressionChanged.Broadcast();
+		}
+		return true;
+	}
+
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	const FWarRuneEntry* Rune = Config ? Config->FindSkillRune(RuneID) : nullptr;
+	if (!Rune || Rune->SkillID != SkillID || !IsSkillRuneUnlocked(RuneID))
+	{
+		return false;
+	}
+
+	if (const FName* Existing = SelectedSkillRunes.Find(SkillID); Existing && *Existing == RuneID)
+	{
+		return true;
+	}
+	SelectedSkillRunes.Add(SkillID, RuneID);
+	OnSkillProgressionChanged.Broadcast();
+	return true;
+}
+
+FString USkillProgressionSubsystem::GetSelectedSkillRuneDisplayName(int32 SkillID) const
+{
+	const FName RuneID = GetSelectedSkillRune(SkillID);
+	if (RuneID.IsNone())
+	{
+		return FString();
+	}
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	const FWarRuneEntry* Rune = Config ? Config->FindSkillRune(RuneID) : nullptr;
+	return Rune ? Rune->DisplayName.ToString() : FString();
+}
+
+FString USkillProgressionSubsystem::GetEquippedSlotRuneDisplayName(int32 SlotIndex) const
+{
+	const int32 SkillID = GetEquippedSkill(SlotIndex);
+	return SkillID > 0 ? GetSelectedSkillRuneDisplayName(SkillID) : FString();
+}
+
+bool USkillProgressionSubsystem::HasJewelryWarRune(FName RuneID) const
+{
+	if (RuneID.IsNone())
+	{
+		return false;
+	}
+	if (const bool* OverrideState = DebugWarRunes.Find(RuneID))
+	{
+		return *OverrideState;
+	}
+	const APlayerController* PC = GetPlayerController();
+	const UEquipmentComponent* Gear = PC ? PC->FindComponentByClass<UEquipmentComponent>() : nullptr;
+	if (!Gear)
+	{
+		return false;
+	}
+
+	const TArray<FItemInstance>& Equipped = Gear->GetAllSlots();
+	for (const EEquipSlot JewelrySlot : JewelrySlots)
+	{
+		const int32 Idx = static_cast<int32>(JewelrySlot);
+		if (Equipped.IsValidIndex(Idx) && Equipped[Idx].IsValid() && Equipped[Idx].PassiveIDs.Contains(RuneID))
+		{
+			return true; // 同名战纹不叠加
+		}
+	}
+	return false;
+}
+
+void USkillProgressionSubsystem::CollectActiveRunes(int32 SkillID, int32 SlotIndex, TArray<TPair<const FWarRuneEntry*, int32>>& OutRunes) const
+{
+	OutRunes.Reset();
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	if (!Config)
+	{
+		return;
+	}
+
+	// 1. 当前技能选中的技能符文（无首饰强化 = 1 级基础值；佩戴对应符文强化首饰 = 2 级强化值）
+	const FName SelectedRune = GetSelectedSkillRune(SkillID);
+	if (!SelectedRune.IsNone())
+	{
+		if (const FWarRuneEntry* SkillRune = Config->FindSkillRune(SelectedRune))
+		{
+			const int32 EffLevel = HasJewelryWarRune(SkillRune->RuneID) ? 2 : 1;
+			OutRunes.Emplace(SkillRune, EffLevel);
+		}
+	}
+
+	// 2. 首饰通用战纹（佩戴即生效，同名不叠加，按基础档生效）
+	for (const FWarRuneEntry& GeneralRune : Config->GeneralWarRunes)
+	{
+		if ((GeneralRune.SlotIndex < 0 || GeneralRune.SlotIndex == SlotIndex) && HasJewelryWarRune(GeneralRune.RuneID))
+		{
+			OutRunes.Emplace(&GeneralRune, 1);
+		}
+	}
+}
+
+TArray<FSkillRuneViewState> USkillProgressionSubsystem::BuildSkillRuneStates(int32 SkillID) const
+{
+	TArray<FSkillRuneViewState> Result;
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	if (!Config || SkillID <= 0)
+	{
+		return Result;
+	}
+
+	const bool bSkillUnlocked = IsSkillUnlocked(SkillID);
+	const FName SelectedRuneID = GetSelectedSkillRune(SkillID);
+
+	// 首项：无符文（原版技能）
+	{
+		FSkillRuneViewState NoneOpt;
+		NoneOpt.RuneID = NAME_None;
+		NoneOpt.DisplayName = FText::FromString(TEXT("无符文（原版）"));
+		NoneOpt.Description = FText::FromString(TEXT("使用技能原始效果，不附加符文变化。"));
+		NoneOpt.UnlockLevel = GetSkillUnlockLevel(SkillID);
+		NoneOpt.bIsUnlocked = bSkillUnlocked;
+		NoneOpt.bIsSelected = bSkillUnlocked && SelectedRuneID.IsNone();
+		NoneOpt.bIsNoneOption = true;
+		Result.Add(MoveTemp(NoneOpt));
+	}
+
+	TArray<const FWarRuneEntry*> SkillRunes;
+	Config->GetSkillRunesForSkill(SkillID, SkillRunes);
+	for (const FWarRuneEntry* Rune : SkillRunes)
+	{
+		if (!Rune) continue;
+		FSkillRuneViewState Opt;
+		Opt.RuneID = Rune->RuneID;
+		Opt.DisplayName = Rune->DisplayName.IsEmpty() ? FText::FromName(Rune->RuneID) : Rune->DisplayName;
+		Opt.UnlockLevel = FMath::Max(1, Rune->UnlockLevel);
+		Opt.bIsUnlocked = IsSkillRuneUnlocked(Rune->RuneID);
+		Opt.bIsSelected = Opt.bIsUnlocked && (SelectedRuneID == Rune->RuneID);
+		Opt.bIsEmpoweredByJewelry = HasJewelryWarRune(Rune->RuneID);
+		Opt.EmpoweredDescription = Rune->DescLv2;
+		if (Opt.bIsEmpoweredByJewelry && !Rune->DescLv2.IsEmpty())
+		{
+			Opt.Description = FText::FromString(FString::Printf(TEXT("%s\n[首饰强化] %s"),
+				*Rune->DescLv1.ToString(), *Rune->DescLv2.ToString()));
+		}
+		else
+		{
+			Opt.Description = Rune->DescLv1;
+		}
+		Result.Add(MoveTemp(Opt));
+	}
+	return Result;
+}
+
+FString USkillProgressionSubsystem::DescribeActiveGeneralWarRunes(int32 SkillID) const
 {
 	const USkillSystemConfigDataAsset* Config = GetConfig();
 	int32 SlotIndex = INDEX_NONE;
@@ -618,34 +604,39 @@ FString USkillProgressionSubsystem::DescribeSkillRunes(int32 SkillID) const
 		return FString();
 	}
 	TArray<FString> Names;
-	for (const FWarRuneEntry& Rune : Config->WarRunes)
+	for (const FWarRuneEntry& Rune : Config->GeneralWarRunes)
 	{
-		const int32 Level = GetRuneLevel(Rune.RuneID);
-		if (Level > 0 && DoesRuneApplyTo(Rune, SkillID, SlotIndex))
+		if ((Rune.SlotIndex < 0 || Rune.SlotIndex == SlotIndex) && HasJewelryWarRune(Rune.RuneID))
 		{
-			Names.Add(Rune.DisplayName.ToString() + (Level >= 2 ? TEXT("（强化）") : TEXT("")));
+			Names.Add(Rune.DisplayName.ToString());
 		}
 	}
 	return FString::Join(Names, TEXT("、"));
 }
 
-bool USkillProgressionSubsystem::DebugSetRune(FName RuneID, int32 Level)
+bool USkillProgressionSubsystem::DebugSetWarRune(FName RuneID, int32 State)
 {
 	const USkillSystemConfigDataAsset* Config = GetConfig();
 	if (!Config || !Config->FindRune(RuneID))
 	{
 		return false;
 	}
-	if (Level <= 0)
+	if (State < 0)
 	{
-		DebugRuneLevels.Remove(RuneID);
+		DebugWarRunes.Remove(RuneID);
 	}
 	else
 	{
-		DebugRuneLevels.Add(RuneID, FMath::Min(Level, 2));
+		DebugWarRunes.Add(RuneID, State > 0);
 	}
 	OnSkillProgressionChanged.Broadcast();
 	return true;
+}
+
+int32 USkillProgressionSubsystem::GetSlotCount() const
+{
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	return Config ? Config->GetSlotCount() : EquippedSkillSlots.Num();
 }
 
 bool USkillProgressionSubsystem::EquipSkillToSlot(int32 SlotIndex, int32 SkillID)
@@ -669,13 +660,24 @@ bool USkillProgressionSubsystem::EquipSkillToSlot(int32 SlotIndex, int32 SkillID
 		EquippedSkillSlots.SetNumZeroed(SlotIndex + 1);
 	}
 
-	if (EquippedSkillSlots[SlotIndex] == SkillID)
+	const int32 PrevSkillID = EquippedSkillSlots[SlotIndex];
+	if (PrevSkillID == SkillID)
 	{
 		return true;
 	}
 
 	EquippedSkillSlots[SlotIndex] = SkillID;
 	SyncToCurrentLocalHero();
+
+	// 11 号文档 §2.1：战斗中切换不同技能后，新技能先进入一次自身冷却，防止切技能刷 CD（营地自由试招不罚冷却）
+	if (PrevSkillID > 0 && !IsInCampLevel())
+	{
+		if (AHeroCharacter* Hero = GetCurrentLocalHero(); IsValid(Hero) && IsValid(Hero->SkillComp))
+		{
+			Hero->SkillComp->StartSkillCooldown(SkillID);
+		}
+	}
+
 	OnSkillSlotEquippedChanged.Broadcast(SlotIndex, SkillID);
 	OnSkillProgressionChanged.Broadcast();
 	return true;
@@ -746,13 +748,13 @@ void USkillProgressionSubsystem::GetSlotUnlockCount(int32 SlotIndex, int32& OutU
 	OutUnlockedCount = 0;
 	OutTotalCount = 0;
 	const USkillSystemConfigDataAsset* Config = GetConfig();
-	const FSkillSlotCatalog* Slot = Config ? Config->FindSlotCatalog(SlotIndex) : nullptr;
-	if (!Slot)
+	const FSkillSlotCatalog* Catalog = Config ? Config->FindSlotCatalog(SlotIndex) : nullptr;
+	if (!Catalog)
 	{
 		return;
 	}
-	OutTotalCount = Slot->Skills.Num();
-	for (const FSkillUnlockEntry& Entry : Slot->Skills)
+	OutTotalCount = Catalog->Skills.Num();
+	for (const FSkillUnlockEntry& Entry : Catalog->Skills)
 	{
 		if (IsSkillUnlocked(Entry.SkillID))
 		{
@@ -765,13 +767,13 @@ TArray<FSkillNodeViewState> USkillProgressionSubsystem::BuildSlotSkillStates(int
 {
 	TArray<FSkillNodeViewState> Result;
 	const USkillSystemConfigDataAsset* Config = GetConfig();
-	const FSkillSlotCatalog* Slot = Config ? Config->FindSlotCatalog(SlotIndex) : nullptr;
-	if (!Slot)
+	const FSkillSlotCatalog* Catalog = Config ? Config->FindSlotCatalog(SlotIndex) : nullptr;
+	if (!Catalog)
 	{
 		return Result;
 	}
 
-	for (const FSkillUnlockEntry& Entry : Slot->Skills)
+	for (const FSkillUnlockEntry& Entry : Catalog->Skills)
 	{
 		FSkillNodeViewState State;
 		if (BuildSkillViewState(Entry.SkillID, State))
@@ -782,6 +784,7 @@ TArray<FSkillNodeViewState> USkillProgressionSubsystem::BuildSlotSkillStates(int
 
 	Result.Sort([](const FSkillNodeViewState& A, const FSkillNodeViewState& B)
 	{
+		if (A.UnlockLevel != B.UnlockLevel) return A.UnlockLevel < B.UnlockLevel;
 		if (A.Tier != B.Tier) return A.Tier < B.Tier;
 		return A.SkillID < B.SkillID;
 	});
@@ -804,15 +807,8 @@ bool USkillProgressionSubsystem::BuildSkillViewState(int32 SkillID, FSkillNodeVi
 	OutState.DisplayName = FText::FromString(ResolveSkillName(Entry->SkillID, Entry->DisplayNameOverride));
 	OutState.Icon = Entry->Icon;
 	OutState.Tier = FMath::Clamp(Entry->Tier, 1, 4);
-	OutState.PrerequisiteSkillID = Entry->PrerequisiteSkillID;
-	OutState.MasteryLevel = GetSlotMastery(SlotIndex);
+	OutState.UnlockLevel = FMath::Max(1, Entry->UnlockLevel);
 	OutState.Description = FText::FromString(ResolveSkillDescription(Entry->SkillID, Entry->DescriptionOverride));
-	if (Entry->PrerequisiteSkillID > 0)
-	{
-		const FSkillUnlockEntry* PreEntry = Config->FindSkillEntry(Entry->PrerequisiteSkillID);
-		OutState.PrerequisiteName = FText::FromString(
-			ResolveSkillName(Entry->PrerequisiteSkillID, PreEntry ? PreEntry->DisplayNameOverride : FText::GetEmpty()));
-	}
 
 	const FSkillBaseVo* Vo = nullptr;
 	if (UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::Get())
@@ -824,7 +820,7 @@ bool USkillProgressionSubsystem::BuildSkillViewState(int32 SkillID, FSkillNodeVi
 	}
 	if (Vo)
 	{
-		OutState.CooldownSeconds = FMath::Max(0.0f, Vo->CD * 0.001f) * Config->GetMasteryCooldownMultiplier(OutState.MasteryLevel);
+		OutState.CooldownSeconds = FMath::Max(0.0f, Vo->CD * 0.001f);
 		OutState.StaminaCost = FMath::Max(0, Vo->Spell);
 	}
 
@@ -838,7 +834,9 @@ bool USkillProgressionSubsystem::BuildSkillViewState(int32 SkillID, FSkillNodeVi
 
 	OutState.bIsUnlocked = IsSkillUnlocked(Entry->SkillID);
 	OutState.bIsEquipped = OutState.bIsUnlocked && (GetEquippedSkill(SlotIndex) == Entry->SkillID);
-	OutState.bCanLearn = CanLearnSkill(Entry->SkillID);
+	OutState.SelectedRuneID = GetSelectedSkillRune(Entry->SkillID);
+	OutState.SelectedRuneName = GetSelectedSkillRuneDisplayName(Entry->SkillID);
+	OutState.bSelectedRuneEmpowered = !OutState.SelectedRuneID.IsNone() && HasJewelryWarRune(OutState.SelectedRuneID);
 	return true;
 }
 
@@ -863,7 +861,6 @@ FString USkillProgressionSubsystem::ResolveSkillName(int32 SkillID, const FText&
 
 FString USkillProgressionSubsystem::ResolveSkillDescription(int32 SkillID, const FText& OverrideDesc) const
 {
-	// 技能表里的描述优先，没有再用配置表的描述覆盖
 	FString Desc;
 	const FSkillBaseVo* LevelVo = nullptr;
 	if (UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::Get())
@@ -879,10 +876,9 @@ FString USkillProgressionSubsystem::ResolveSkillDescription(int32 SkillID, const
 	}
 	if (Desc.IsEmpty())
 	{
-		Desc = !OverrideDesc.IsEmpty() ? OverrideDesc.ToString() : FString(TEXT("用技能点学会后可在同槽随时切换。"));
+		Desc = !OverrideDesc.IsEmpty() ? OverrideDesc.ToString() : FString(TEXT("达到解锁等级后可在同槽随时切换。"));
 	}
 
-	// 技能破甲直接取技能逻辑蓝图上的“技能破甲%”自动补在描述后面，不用在表里手写（改数值不会漏改描述）
 	if (const USkillLogicBase* Logic = USkillComponent::LoadSkillLogicCDO(LevelVo))
 	{
 		const int32 Pen = FMath::Clamp(Logic->ArmorPenetrationPercent, 0, 100);
@@ -892,6 +888,12 @@ FString USkillProgressionSubsystem::ResolveSkillDescription(int32 SkillID, const
 		}
 	}
 	return Desc;
+}
+
+UCharacterLevelSubsystem* USkillProgressionSubsystem::GetCharacterLevelSubsystem() const
+{
+	const ULocalPlayer* LP = GetLocalPlayer();
+	return LP ? LP->GetSubsystem<UCharacterLevelSubsystem>() : nullptr;
 }
 
 APlayerController* USkillProgressionSubsystem::GetPlayerController() const
@@ -910,6 +912,14 @@ bool USkillProgressionSubsystem::IsGameViewportFocused() const
 {
 	const ULocalPlayer* LP = GetLocalPlayer();
 	return LP && LP->ViewportClient && LP->ViewportClient->Viewport && LP->ViewportClient->Viewport->HasFocus();
+}
+
+bool USkillProgressionSubsystem::IsInCampLevel() const
+{
+	const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
+	const APlayerController* PC = GetPlayerController();
+	return Settings && !Settings->CampLevel.IsNull() && PC
+		&& UGameplayStatics::GetCurrentLevelName(PC, true) == Settings->CampLevel.GetAssetName();
 }
 
 bool USkillProgressionSubsystem::IsSkillScreenOpen() const
@@ -962,6 +972,8 @@ void USkillProgressionSubsystem::OpenSkillScreen()
 		if (!CombatPawn->IsAlive()) return;
 	}
 
+	MarkUnlocksSeen();
+
 	if (ULocalPlayer* LP = GetLocalPlayer())
 	{
 		if (UItemSystemUISubsystem* InvSub = LP->GetSubsystem<UItemSystemUISubsystem>())
@@ -1013,5 +1025,5 @@ void USkillProgressionSubsystem::CloseSkillScreen()
 void USkillProgressionSubsystem::HandlePreLoadMap(const FString& MapName)
 {
 	CloseSkillScreen();
-	DebugRuneLevels.Reset();
+	DebugWarRunes.Reset();
 }

@@ -89,6 +89,7 @@ enum class EItemAffixAttr : uint8
 	MagicFind = 42 UMETA(DisplayName = "魔法物品找寻%"),
 	PoisonOnHit = 43 UMETA(DisplayName = "命中施毒几率%"),
 	ArmorPenetration = 44 UMETA(DisplayName = "破甲%"),
+	Constitution = 45 UMETA(DisplayName = "体质"),
 	MAX UMETA(Hidden)
 };
 

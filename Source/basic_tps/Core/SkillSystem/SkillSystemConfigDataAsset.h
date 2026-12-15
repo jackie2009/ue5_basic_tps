@@ -7,7 +7,8 @@
 #include "SkillSystemConfigDataAsset.generated.h"
 
 /**
- * 技能学习与技能槽位数组配置表（策划直接在编辑器中配置，槽位数量与按键展示文案完全数据驱动）。
+ * 技能槽位池、技能符文、首饰战纹与装备被动配置表（规则见 游戏设计/11_技能与战纹.md v5.0）。
+ * 角色经验与升级表独立在 DT_CharacterLevel（UCharacterLevelSubsystem），本资产不再包含技能点与槽位精通配置。
  * 资产路径默认：/Game/Data/Skill/DA_SkillSystemConfig
  */
 UCLASS(BlueprintType)
@@ -25,61 +26,35 @@ public:
 	void RollEquipmentPassives(EEquipSlot ItemSlot, FItemInstance& Item, FRandomStream& Rng) const;
 
 	/** 技能槽位数组（下标 0, 1, 2, 3... 即槽位编号，按键标签纯为 UI 展示文案） */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SkillSlots")
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SkillSlots", meta = (DisplayName = "技能槽位"))
 	TArray<FSkillSlotCatalog> SlotCatalogs;
 
-	/**
-	 * 永久技能经验：每转化 1 点技能点所需的【单级经验增量】表（不随回营地清空）。
-	 * 索引 0 = 第 1 点所需经验，索引 1 = 第 2 点所需经验……
-	 * 超出表长度后按上一级增量 × OverflowGrowthMultiplier 自动递增。
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Progression", meta = (ClampMin = "1"))
-	TArray<int32> ExpThresholdsPerPoint;
+	/** 技能符文池（每个技能若干条，随人物等级解锁、技能面板选 1 个；Weight > 0 时同步进入首饰「符文强化」战纹池） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SkillRune", meta = (DisplayName = "技能符文", TitleProperty = "DisplayName"))
+	TArray<FWarRuneEntry> SkillRunes;
 
-	/** 超出 ExpThresholdsPerPoint 表后的递推倍率 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Progression", meta = (ClampMin = "1.0", ClampMax = "3.0"))
-	float OverflowGrowthMultiplier = 1.25f;
+	/** 首饰通用战纹池（不指名技能，按槽位或全部生效，佩戴即生效、同名不叠加） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "WarRune", meta = (DisplayName = "首饰通用战纹", TitleProperty = "DisplayName"))
+	TArray<FWarRuneEntry> GeneralWarRunes;
 
-	/** 新建角色初始附带的技能点数（默认 0，全靠打怪获取经验转化；测试时可临时调大） */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Progression", meta = (ClampMin = "0"))
-	int32 StartingSkillPoints = 0;
-
-	/** 学会一个技能花多少技能点 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mastery", meta = (ClampMin = "0", DisplayName = "学技能花费"))
-	int32 SkillLearnCost = 1;
-
-	/** 槽位精通最高等级（每级花 1 点） */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mastery", meta = (ClampMin = "0", ClampMax = "20", DisplayName = "槽位精通最高等级"))
-	int32 MasteryMaxLevel = 5;
-
-	/** 槽位精通每级：这个槽所有技能直接伤害 +X% */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mastery", meta = (ClampMin = "0", DisplayName = "精通每级伤害%"))
-	float MasteryDamagePercentPerLevel = 8.0f;
-
-	/** 槽位精通每级：这个槽所有技能冷却 −X%（总量最多 −60%） */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mastery", meta = (ClampMin = "0", ClampMax = "12", DisplayName = "精通每级冷却缩短%"))
-	float MasteryCooldownPercentPerLevel = 4.0f;
-
-	/** 战纹池（专属 + 通用） */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "WarRune", meta = (DisplayName = "战纹", TitleProperty = "DisplayName"))
-	TArray<FWarRuneEntry> WarRunes;
-
+	/** 在技能符文与通用战纹中按 ID 查找 */
 	const FWarRuneEntry* FindRune(FName RuneID) const;
 
-	/** 精通 Lv 时的伤害倍率 / 冷却倍率 */
-	float GetMasteryDamageMultiplier(int32 MasteryLevel) const;
-	float GetMasteryCooldownMultiplier(int32 MasteryLevel) const;
+	/** 仅在技能符文中查找 */
+	const FWarRuneEntry* FindSkillRune(FName RuneID) const;
 
-	/** 填充默认的 4 槽位技能池与第一章经验曲线配置 */
+	/** 仅在首饰通用战纹中查找 */
+	const FWarRuneEntry* FindGeneralWarRune(FName RuneID) const;
+
+	/** 获取某个技能的全部技能符文（按 UnlockLevel 升序排列） */
+	void GetSkillRunesForSkill(int32 SkillID, TArray<const FWarRuneEntry*>& OutRunes) const;
+
+	/** 填充默认的 4 槽位 10 个战士技能与解锁等级（对应 11 号文档 §2.2） */
 	void PopulateDefaults();
 
 	/** 配置的技能槽位总数 */
 	UFUNCTION(BlueprintPure, Category = "SkillSlots")
 	int32 GetSlotCount() const { return SlotCatalogs.Num(); }
-
-	/** 查询第 PointIndex（从 0 开始）点技能点所需的单级经验增量 */
-	UFUNCTION(BlueprintPure, Category = "Progression")
-	int32 GetExpRequiredForPointIndex(int32 PointIndex) const;
 
 	/** 按数组下标查找槽位配置 */
 	const FSkillSlotCatalog* FindSlotCatalog(int32 SlotIndex) const;

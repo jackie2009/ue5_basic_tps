@@ -6,6 +6,7 @@
 #include "CharacterDataComponent.h"
 #include "basic_tps/Core/Character/CombatCharacter.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
+#include "basic_tps/Core/CharacterLevel/CharacterLevelSubsystem.h"
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Equipment/EquipmentComponent.h"
@@ -70,6 +71,13 @@ void UHeroDataComponent::CalBaseAttributes()
 		{
 			NewBase[i + 1] = levelBaseVo->Attributes[i];
 		}
+	}
+
+	// 1.5 角色升级成长：只累加生命（属性 1）与体质（属性 45），不随等级加攻防
+	if (const UCharacterLevelSubsystem* LevelSub = UCharacterLevelSubsystem::GetForActor(GetOwner()))
+	{
+		NewBase[AttributeEnum::HP] += LevelSub->GetLevelBonusHP();
+		NewBase[AttributeEnum::Constitution] += LevelSub->GetLevelBonusConstitution();
 	}
 
 	// 2. 装备属性（装备栏挂在玩家控制器上，由 ItemSystemUI 创建）

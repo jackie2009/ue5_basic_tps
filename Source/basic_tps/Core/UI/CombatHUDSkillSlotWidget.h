@@ -30,8 +30,11 @@ public:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> LabelText = nullptr;
 
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> RuneLabelText = nullptr;
+
 	void SetKeyLabel(const FString& InKeyCap);
-	void RefreshSlotDisplay(const FString& InSkillName, bool bVisible, bool bUsable);
+	void RefreshSlotDisplay(const FString& InSkillName, bool bVisible, bool bUsable, const FString& InRuneName = FString());
 	void UpdateCooldownVisual(float CooldownFraction, bool bHasValidSkill, float DeltaTime);
 	void SetDesignTimePreview(const FString& InKeyCap, const FString& InSkillName, float PreviewCooldownFill = -1.0f);
 	FString GetDisplayedLabelText() const;

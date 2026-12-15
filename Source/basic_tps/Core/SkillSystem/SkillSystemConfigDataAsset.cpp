@@ -13,17 +13,28 @@ void USkillSystemConfigDataAsset::RollEquipmentPassives(EEquipSlot ItemSlot, FIt
 
 	if (MakeArrayView(JewelrySlots).Contains(ItemSlot))
 	{
-		// 从战纹池按权重无放回抽取。掉落、购买共用物品的随机流，不依赖当前技能栏。
+		// 首饰战纹池 = 技能符文（符文强化） + 首饰通用战纹，按权重无放回抽取，同件不重复。
+		TArray<const FWarRuneEntry*> Pool;
+		Pool.Reserve(SkillRunes.Num() + GeneralWarRunes.Num());
+		for (const FWarRuneEntry& Rune : SkillRunes)
+		{
+			if (!Rune.RuneID.IsNone() && Rune.Weight > 0.f) Pool.Add(&Rune);
+		}
+		for (const FWarRuneEntry& Rune : GeneralWarRunes)
+		{
+			if (!Rune.RuneID.IsNone() && Rune.Weight > 0.f) Pool.Add(&Rune);
+		}
+
 		const int32 Count = FMath::Min(Item.Quality, static_cast<int32>(EItemQuality::Unique));
 		for (int32 PickIndex = 0; PickIndex < Count; ++PickIndex)
 		{
 			float TotalWeight = 0.f;
 			const FWarRuneEntry* Selected = nullptr;
-			for (const FWarRuneEntry& Rune : WarRunes)
+			for (const FWarRuneEntry* Rune : Pool)
 			{
-				if (Rune.RuneID.IsNone() || Rune.Weight <= 0.f || Item.PassiveIDs.Contains(Rune.RuneID)) continue;
-				TotalWeight += Rune.Weight;
-				if (Rng.FRand() * TotalWeight < Rune.Weight) Selected = &Rune;
+				if (Item.PassiveIDs.Contains(Rune->RuneID)) continue;
+				TotalWeight += Rune->Weight;
+				if (Rng.FRand() * TotalWeight < Rune->Weight) Selected = Rune;
 			}
 			if (!Selected) break;
 			Item.PassiveIDs.Add(Selected->RuneID);
@@ -58,169 +69,147 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 {
 	SlotCatalogs.Reset();
 
-	// 槽位 0（键位 右键）
+	// 槽位 0（右键：重击）
 	{
 		FSkillSlotCatalog& Slot = SlotCatalogs.AddDefaulted_GetRef();
 		Slot.KeyCapLabel = FText::FromString(TEXT("右键"));
-		Slot.SlotTitle = FText::FromString(TEXT("重击 · 战术"));
+		Slot.SlotTitle = FText::FromString(TEXT("重击"));
 
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
-			E.SkillID = 100004; // 重击
+			E.SkillID = 100004;
 			E.DisplayNameOverride = FText::FromString(TEXT("重击"));
-			E.DescriptionOverride = FText::FromString(TEXT("消耗 1 点怒气，高举武器全力下劈造成 300% 纯物理伤害（不触发元素效果）。"));
 			E.Tier = 1;
-			E.bUnlockedByDefault = true;
+			E.UnlockLevel = 1;
 		}
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
-			E.SkillID = 100011; // 旋风斩
+			E.SkillID = 100011;
 			E.DisplayNameOverride = FText::FromString(TEXT("旋风斩"));
-			E.DescriptionOverride = FText::FromString(TEXT("按住持续旋转，每 0.5 秒对身边敌人造成 60% 武器伤害（带武器元素），每下消耗 8 体力，打中获得 0.1 怒气；松开或体力进入无力区时收招。"));
 			E.Tier = 2;
-			E.bUnlockedByDefault = false;
-		}
-		{
-			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
-			E.SkillID = 200008; // 火球
-			E.DisplayNameOverride = FText::FromString(TEXT("火球术"));
-			E.DescriptionOverride = FText::FromString(TEXT("朝前方释放一枚炽烈火球，对命中目标造成火焰伤害并有机会触发灼烧。"));
-			E.Tier = 2;
-			E.bUnlockedByDefault = false;
-		}
-		{
-			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
-			E.SkillID = 200006; // 标记
-			E.DisplayNameOverride = FText::FromString(TEXT("猎杀标记"));
-			E.DescriptionOverride = FText::FromString(TEXT("锁定并标记敌方目标，使其在持续时间内更易遭受致命打击。"));
-			E.Tier = 3;
-			E.bUnlockedByDefault = false;
+			E.UnlockLevel = 4;
 		}
 	}
 
-	// 槽位 1（当前默认展示键位文案：Q）
+	// 槽位 1（Q：突袭）
 	{
 		FSkillSlotCatalog& Slot = SlotCatalogs.AddDefaulted_GetRef();
 		Slot.KeyCapLabel = FText::FromString(TEXT("Q"));
-		Slot.SlotTitle = FText::FromString(TEXT("突进 · 先手"));
+		Slot.SlotTitle = FText::FromString(TEXT("突袭"));
 
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
-			E.SkillID = 100001; // 盾牌冲锋
+			E.SkillID = 100001;
 			E.DisplayNameOverride = FText::FromString(TEXT("盾牌冲锋"));
-			E.DescriptionOverride = FText::FromString(TEXT("举盾向前猛烈冲撞，击退并重创前方敌人。"));
 			E.Tier = 1;
-			E.bUnlockedByDefault = true;
+			E.UnlockLevel = 1;
 		}
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
-			E.SkillID = 100010; // 跳斩（替换原疾风突进 200004）
+			E.SkillID = 100010;
 			E.DisplayNameOverride = FText::FromString(TEXT("跳斩"));
-			E.DescriptionOverride = FText::FromString(TEXT("跳向准星落点（最远 10 米，也可以跳向空地撤离），滞空时不受伤害，落地对周围敌人造成 200% 武器伤害，打中获得 0.5 怒气。只耗体力。"));
 			E.Tier = 2;
-			E.bUnlockedByDefault = false;
+			E.UnlockLevel = 3;
+		}
+		{
+			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
+			E.SkillID = 200010;
+			E.DisplayNameOverride = FText::FromString(TEXT("盾牌投掷"));
+			E.Tier = 3;
+			E.UnlockLevel = 6;
 		}
 	}
 
-	// 槽位 2（当前默认展示键位文案：E）
+	// 槽位 2（E：律令）
 	{
 		FSkillSlotCatalog& Slot = SlotCatalogs.AddDefaulted_GetRef();
 		Slot.KeyCapLabel = FText::FromString(TEXT("E"));
-		Slot.SlotTitle = FText::FromString(TEXT("投掷 · 远程"));
+		Slot.SlotTitle = FText::FromString(TEXT("律令"));
 
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
-			E.SkillID = 200010; // 盾牌投掷
-			E.DisplayNameOverride = FText::FromString(TEXT("盾牌投掷"));
-			E.DescriptionOverride = FText::FromString(TEXT("将盾牌全力掷出打击远处的敌人。"));
+			E.SkillID = 100012;
+			E.DisplayNameOverride = FText::FromString(TEXT("惩戒律令"));
 			E.Tier = 1;
-			E.bUnlockedByDefault = false;
+			E.UnlockLevel = 2;
 		}
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
-			E.SkillID = 200001; // 投掷冰弹
-			E.DisplayNameOverride = FText::FromString(TEXT("投掷冰弹"));
-			E.DescriptionOverride = FText::FromString(TEXT("掷出凝聚寒霜的冰弹，对目标造成冰霜伤害并施加减速与冻结威胁。"));
+			E.SkillID = 100014;
+			E.DisplayNameOverride = FText::FromString(TEXT("裁决律令"));
 			E.Tier = 2;
-			E.bUnlockedByDefault = false;
+			E.UnlockLevel = 7;
 		}
 	}
 
-	// 槽位 3（当前默认展示键位文案：R）
+	// 槽位 3（R：终极技）
 	{
 		FSkillSlotCatalog& Slot = SlotCatalogs.AddDefaulted_GetRef();
 		Slot.KeyCapLabel = FText::FromString(TEXT("R"));
-		Slot.SlotTitle = FText::FromString(TEXT("防护 · 秘术"));
+		Slot.SlotTitle = FText::FromString(TEXT("终极技"));
 
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
-			E.SkillID = 200002; // 寒冰盾
-			E.DisplayNameOverride = FText::FromString(TEXT("寒冰护盾"));
-			E.DescriptionOverride = FText::FromString(TEXT("唤起寒冰护壁包裹自身，抵御袭来的致命伤害并震慑近身之敌。"));
+			E.SkillID = 100013;
+			E.DisplayNameOverride = FText::FromString(TEXT("神圣护盾"));
 			E.Tier = 1;
-			E.bUnlockedByDefault = false;
+			E.UnlockLevel = 5;
 		}
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
-			E.SkillID = 200005; // 被动-雷电
-			E.DisplayNameOverride = FText::FromString(TEXT("雷霆灌注"));
-			E.DescriptionOverride = FText::FromString(TEXT("引导雷电之力附着战斗姿态，使攻击伴随落雷打击。"));
+			E.SkillID = 100015;
+			E.DisplayNameOverride = FText::FromString(TEXT("风暴战旗"));
 			E.Tier = 2;
-			E.bUnlockedByDefault = false;
+			E.UnlockLevel = 8;
 		}
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
-			E.SkillID = 200007; // 被动-雷电链
-			E.DisplayNameOverride = FText::FromString(TEXT("连锁闪电"));
-			E.DescriptionOverride = FText::FromString(TEXT("高阶雷电秘术，触发的电弧会在周围多名敌人之间跳跃传导。"));
+			E.SkillID = 100016;
+			E.DisplayNameOverride = FText::FromString(TEXT("祝福战旗"));
 			E.Tier = 3;
-			E.PrerequisiteSkillID = 200005;
-			E.bUnlockedByDefault = false;
+			E.UnlockLevel = 9;
 		}
 	}
-
-	// 永久技能经验转技能点（累计 1,500 / 3,500 / 6,000 / 9,000 / 13,000 / 18,000 / 24,000 / 30,500：打通第一章学完 8 个技能；之后每点 ×1.06，用来升槽位精通）
-	ExpThresholdsPerPoint = { 1500, 2000, 2500, 3000, 4000, 5000, 6000, 6500 };
-	OverflowGrowthMultiplier = 1.06f;
-	StartingSkillPoints = 0;
 }
 
 const FWarRuneEntry* USkillSystemConfigDataAsset::FindRune(FName RuneID) const
 {
-	return WarRunes.FindByPredicate([RuneID](const FWarRuneEntry& R) { return R.RuneID == RuneID; });
+	if (const FWarRuneEntry* Found = FindSkillRune(RuneID))
+	{
+		return Found;
+	}
+	return FindGeneralWarRune(RuneID);
 }
 
-int32 USkillSystemConfigDataAsset::GetExpRequiredForPointIndex(int32 PointIndex) const
+const FWarRuneEntry* USkillSystemConfigDataAsset::FindSkillRune(FName RuneID) const
 {
-	if (PointIndex < 0)
-	{
-		return 1;
-	}
-	if (ExpThresholdsPerPoint.Num() == 0)
-	{
-		return 500;
-	}
-	if (PointIndex < ExpThresholdsPerPoint.Num())
-	{
-		return FMath::Max(1, ExpThresholdsPerPoint[PointIndex]);
-	}
-
-	const int32 LastBase = FMath::Max(1, ExpThresholdsPerPoint.Last());
-	const int32 ExtraSteps = PointIndex - (ExpThresholdsPerPoint.Num() - 1);
-	const float Growth = FMath::Max(1.0f, OverflowGrowthMultiplier);
-	const double Scaled = static_cast<double>(LastBase) * FMath::Pow(static_cast<double>(Growth), static_cast<double>(ExtraSteps));
-	return FMath::Clamp(static_cast<int32>(FMath::RoundToDouble(Scaled)), 1, MAX_int32 / 2);
+	return SkillRunes.FindByPredicate([RuneID](const FWarRuneEntry& R) { return R.RuneID == RuneID; });
 }
 
-float USkillSystemConfigDataAsset::GetMasteryDamageMultiplier(int32 MasteryLevel) const
+const FWarRuneEntry* USkillSystemConfigDataAsset::FindGeneralWarRune(FName RuneID) const
 {
-	return 1.0f + FMath::Max(0, MasteryLevel) * FMath::Max(0.0f, MasteryDamagePercentPerLevel) / 100.0f;
+	return GeneralWarRunes.FindByPredicate([RuneID](const FWarRuneEntry& R) { return R.RuneID == RuneID; });
 }
 
-float USkillSystemConfigDataAsset::GetMasteryCooldownMultiplier(int32 MasteryLevel) const
+void USkillSystemConfigDataAsset::GetSkillRunesForSkill(int32 SkillID, TArray<const FWarRuneEntry*>& OutRunes) const
 {
-	const float Reduce = FMath::Max(0, MasteryLevel) * FMath::Max(0.0f, MasteryCooldownPercentPerLevel) / 100.0f;
-	return FMath::Clamp(1.0f - Reduce, 0.4f, 1.0f);
+	OutRunes.Reset();
+	if (SkillID <= 0)
+	{
+		return;
+	}
+	for (const FWarRuneEntry& Rune : SkillRunes)
+	{
+		if (Rune.SkillID == SkillID && !Rune.RuneID.IsNone())
+		{
+			OutRunes.Add(&Rune);
+		}
+	}
+	OutRunes.Sort([](const FWarRuneEntry& A, const FWarRuneEntry& B)
+	{
+		if (A.UnlockLevel != B.UnlockLevel) return A.UnlockLevel < B.UnlockLevel;
+		return A.RuneID.LexicalLess(B.RuneID);
+	});
 }
 
 const FSkillSlotCatalog* USkillSystemConfigDataAsset::FindSlotCatalog(int32 SlotIndex) const

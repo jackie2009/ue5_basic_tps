@@ -15,7 +15,7 @@ class UStaticMeshComponent;
 UENUM(BlueprintType)
 enum class EExpOrbPayloadType : uint8
 {
-	/** 技能经验球：入账 USkillProgressionSubsystem */
+	/** 经验球：入账 UCharacterLevelSubsystem（枚举名保留兼容已有资产） */
 	SkillExp = 0,
 	/** 金币球：入账玩家背包 UInventoryGridComponent::AddGold */
 	Gold = 1

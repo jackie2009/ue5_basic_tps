@@ -3,6 +3,7 @@
 #include "HeroCharacter.h"
 
 #include "basic_tps/Core/Character/BuffComponent.h"
+#include "basic_tps/Core/CharacterLevel/CharacterLevelSubsystem.h"
 #include "basic_tps/Core/Effect/BuffLogicBase.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/Data/CombatTypes.h"
@@ -68,6 +69,18 @@ void AHeroCharacter::GetCharacterStatSections(TArray<FCharacterStatSection>& Out
 	{
 		FCharacterStatSection& S = OutSections.AddDefaulted_GetRef();
 		S.Title = TEXT("状态");
+		if (const UCharacterLevelSubsystem* LevelSub = UCharacterLevelSubsystem::GetForActor(this))
+		{
+			int32 CurExp = 0;
+			int32 ReqExp = 0;
+			float Pct = 0.0f;
+			bool bMaxLv = false;
+			LevelSub->GetLevelExpProgress(CurExp, ReqExp, Pct, bMaxLv);
+			const FString LevelText = bMaxLv
+				? FString::Printf(TEXT("Lv.%d（已满级）"), LevelSub->GetCurrentLevel())
+				: FString::Printf(TEXT("Lv.%d（%d / %d）"), LevelSub->GetCurrentLevel(), CurExp, ReqExp);
+			S.Lines.Emplace(TEXT("等级"), LevelText);
+		}
 		S.Lines.Emplace(TEXT("生命"), FString::Printf(TEXT("%d / %d"), D->GetCurrentHP(), D->GetMaxHP()));
 		S.Lines.Emplace(TEXT("体力"), FString::Printf(TEXT("%d / %d"), FMath::FloorToInt(GetCurrentStaminaFloat()), GetTotalStaminaMax()));
 
@@ -170,6 +183,10 @@ void AHeroCharacter::GetCharacterStatSections(TArray<FCharacterStatSection>& Out
 	{
 		FCharacterStatSection& S = OutSections.AddDefaulted_GetRef();
 		S.Title = TEXT("体力与怒气");
+		const int32 ConVal = Attr(AttributeEnum::Constitution);
+		S.Lines.Emplace(TEXT("体质"),
+			ConVal > 0 ? FString::Printf(TEXT("+%d（正常区 +%d）"), ConVal, ConVal) : FString(TEXT("0")),
+			ConVal == 0 ? EmZero : EmNormal);
 		S.Lines.Emplace(TEXT("体力恢复"), FString::Printf(TEXT("%.1f / 秒"), GetEffectiveStaminaRegenRate()));
 		AddPct(S.Lines, TEXT("体力恢复速度"), Attr(AttributeEnum::StaminaRegenPercent));
 		const int32 AttackCost = GetAdjustedAttackStaminaCost(DefaultAttackStaminaCost);

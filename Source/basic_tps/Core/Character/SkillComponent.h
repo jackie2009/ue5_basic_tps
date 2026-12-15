@@ -52,8 +52,12 @@ public:
 
 
 	UFUNCTION(BlueprintCallable, Category = "Combat",meta=(ExpandBoolAsExecs="ReturnValue"))
-    /** MasteryLevel：英雄技能所在槽位的精通等级（怪物填 0） */
-    bool  UseSkill(   int32 SkillID,int32 CurrentWeaponType,int32 MasteryLevel=0,ACombatCharacter* TryToTarget=nullptr);
+    /** ReservedLevel：兼容旧蓝图引脚，技能没有等级和槽位精通，内部忽略 */
+    bool  UseSkill(   int32 SkillID,int32 CurrentWeaponType,int32 ReservedLevel=0,ACombatCharacter* TryToTarget=nullptr);
+
+	/** 立即让指定技能进入一次自身冷却（战斗中切换同槽技能时调用，防止切技能刷 CD） */
+	UFUNCTION(BlueprintCallable, Category = "Combat")
+	void StartSkillCooldown(int32 SkillID);
  
 
 

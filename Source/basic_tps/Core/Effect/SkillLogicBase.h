@@ -66,23 +66,6 @@ public:
 		meta = (ToolTip = "施放条件检查（在扣除资源/进入冷却前及 HUD 可用状态刷新时调用），默认检查需要持有盾牌等通用条件。"))
 	bool CanCastSkill(ACombatCharacter* InOwner) const;
 
-	/** 本次施放时所在槽位的精通等级（0 = 未精通，英雄技能由 UseSkill 写入） */
-	UPROPERTY(BlueprintReadOnly, Category = "Mastery")
-	int32 MasteryLevel = 0;
-
-	/** 精通带来的直接伤害倍率（只乘这个技能的直接命中，附加伤害不乘） */
-	UPROPERTY(BlueprintReadOnly, Category = "Mastery")
-	float MasteryDamageMultiplier = 1.0f;
-
-	/**
-	 * 槽位精通每级给本技能变量加多少（变量名 → 每级增量），只用于伤害以外的效果，例如护盾吸收量、战旗持续时间。
-	 * 伤害和冷却由精通统一加，不要在这里填伤害。施放时按精通等级倍加到这次的技能实例上；只支持整数 / 浮点变量。
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mastery", meta = (DisplayName = "精通每级效果加成"))
-	TMap<FName, float> MasteryBonus;
-
-	void ApplyMastery(int32 InMasteryLevel, float InDamageMultiplier);
-
 	/** 直接调整本次技能，或创建独立效果并把参数写入该效果。 */
 	void ApplyVariableBonus(const TMap<FName, float>& Values, TSubclassOf<USkillModifier> ModifierClass);
 

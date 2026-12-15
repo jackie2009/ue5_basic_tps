@@ -11071,6 +11071,276 @@
         24,
         28
       ]
+    },
+    {
+      "ID": 1045,
+      "Name": "体质",
+      "bEnable": false,
+      "bPercentData": false,
+      "PreName": "强健之",
+      "LastName": "体魄的",
+      "MinValues": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        10,
+        12
+      ],
+      "MaxValues": [
+        2,
+        3,
+        5,
+        6,
+        8,
+        10,
+        12,
+        15,
+        18
+      ]
+    },
+    {
+      "ID": 2045,
+      "Name": "体质",
+      "bEnable": false,
+      "bPercentData": false,
+      "PreName": "强健之",
+      "LastName": "体魄的",
+      "MinValues": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        10,
+        12
+      ],
+      "MaxValues": [
+        2,
+        3,
+        5,
+        6,
+        8,
+        10,
+        12,
+        15,
+        18
+      ]
+    },
+    {
+      "ID": 3045,
+      "Name": "体质",
+      "bEnable": false,
+      "bPercentData": false,
+      "PreName": "强健之",
+      "LastName": "体魄的",
+      "MinValues": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        10,
+        12
+      ],
+      "MaxValues": [
+        2,
+        3,
+        5,
+        6,
+        8,
+        10,
+        12,
+        15,
+        18
+      ]
+    },
+    {
+      "ID": 4045,
+      "Name": "体质",
+      "bEnable": false,
+      "bPercentData": false,
+      "PreName": "强健之",
+      "LastName": "体魄的",
+      "MinValues": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        10,
+        12
+      ],
+      "MaxValues": [
+        2,
+        3,
+        5,
+        6,
+        8,
+        10,
+        12,
+        15,
+        18
+      ]
+    },
+    {
+      "ID": 5045,
+      "Name": "体质",
+      "bEnable": false,
+      "bPercentData": false,
+      "PreName": "强健之",
+      "LastName": "体魄的",
+      "MinValues": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        10,
+        12
+      ],
+      "MaxValues": [
+        2,
+        3,
+        5,
+        6,
+        8,
+        10,
+        12,
+        15,
+        18
+      ]
+    },
+    {
+      "ID": 7045,
+      "Name": "体质",
+      "bEnable": false,
+      "bPercentData": false,
+      "PreName": "强健之",
+      "LastName": "体魄的",
+      "MinValues": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        10,
+        12
+      ],
+      "MaxValues": [
+        2,
+        3,
+        5,
+        6,
+        8,
+        10,
+        12,
+        15,
+        18
+      ]
+    },
+    {
+      "ID": 8045,
+      "Name": "体质",
+      "bEnable": false,
+      "bPercentData": false,
+      "PreName": "强健之",
+      "LastName": "体魄的",
+      "MinValues": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        10,
+        12
+      ],
+      "MaxValues": [
+        2,
+        3,
+        5,
+        6,
+        8,
+        10,
+        12,
+        15,
+        18
+      ]
+    },
+    {
+      "ID": 11045,
+      "Name": "体质",
+      "bEnable": false,
+      "bPercentData": false,
+      "PreName": "强健之",
+      "LastName": "体魄的",
+      "MinValues": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        10,
+        12
+      ],
+      "MaxValues": [
+        2,
+        3,
+        5,
+        6,
+        8,
+        10,
+        12,
+        15,
+        18
+      ]
+    },
+    {
+      "ID": 12045,
+      "Name": "体质",
+      "bEnable": false,
+      "bPercentData": false,
+      "PreName": "强健之",
+      "LastName": "体魄的",
+      "MinValues": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        10,
+        12
+      ],
+      "MaxValues": [
+        2,
+        3,
+        5,
+        6,
+        8,
+        10,
+        12,
+        15,
+        18
+      ]
     }
   ]
 }

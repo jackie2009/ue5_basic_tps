@@ -40,7 +40,7 @@ void USkillComponent::BeginPlay()
 	
 }
 
-bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 MasteryLevel, ACombatCharacter* TryToTarget)
+bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 ReservedLevel, ACombatCharacter* TryToTarget)
 {
     auto* Attacker = Cast<ACombatCharacter>(GetOwner());
     auto* Tables = UTableDataManagerSubsystem::Get();
@@ -60,7 +60,7 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Mas
     if (HeroAttacker)
     {
         const bool bIsNormalAttack = HeroAttacker->IsNormalAttackSkill(SkillVo);
-        // 非普通攻击技能：默认全部未学习，必须通过技能系统消耗技能点学习激活后才可释放
+        // 非普通攻击技能：按人物等级解锁后方可释放
         if (!bIsNormalAttack)
         {
             if (const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(HeroAttacker))
@@ -103,24 +103,23 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Mas
     if (IsValid(SkillLogicData) && SkillLogicData->HasAnyFlags(RF_ClassDefaultObject))
     {
         SkillLogicData = NewObject<USkillLogicBase>(Attacker, SkillLogicData->GetClass());
-        // 英雄技能：槽位精通（伤害倍率 + 伤害以外的效果加成），再加上首饰战纹
+        // 英雄技能：叠加已选中的技能符文（可被首饰强化）及佩戴的首饰通用战纹
         if (HeroAttacker)
         {
             if (const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(HeroAttacker))
             {
                 if (const USkillSystemConfigDataAsset* SkillConfig = SkillSub->GetConfig())
                 {
-                    if (MasteryLevel > 0)
-                    {
-                        SkillLogicData->ApplyMastery(MasteryLevel, SkillConfig->GetMasteryDamageMultiplier(MasteryLevel));
-                    }
                     int32 OwningSlot = INDEX_NONE;
                     SkillConfig->FindSkillEntry(SkillID, &OwningSlot);
-                    TArray<const FWarRuneEntry*> RuneBonuses;
-                    SkillSub->CollectRuneBonuses(SkillID, OwningSlot, RuneBonuses);
-                    for (const FWarRuneEntry* Rune : RuneBonuses)
+                    TArray<TPair<const FWarRuneEntry*, int32>> ActiveRunes;
+                    SkillSub->CollectActiveRunes(SkillID, OwningSlot, ActiveRunes);
+                    for (const TPair<const FWarRuneEntry*, int32>& Pair : ActiveRunes)
                     {
-                        SkillLogicData->ApplyVariableBonus(Rune->GetBonus(SkillSub->GetRuneLevel(Rune->RuneID)), Rune->ModifierClass);
+                        if (Pair.Key)
+                        {
+                            SkillLogicData->ApplyVariableBonus(Pair.Key->GetBonus(Pair.Value), Pair.Key->ModifierClass);
+                        }
                     }
                 }
             }
@@ -155,17 +154,6 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Mas
     FSkillChargeState& State = SkillChargeStateMap.FindOrAdd(SkillID);
     State.MaxCharges = FMath::Max(1, SkillVo->MaxCharges);
     State.RechargeDuration = SkillVo->CD * 0.001f;
-    if (HeroAttacker && MasteryLevel > 0)
-    {
-        // 槽位精通缩短冷却
-        if (const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(HeroAttacker))
-        {
-            if (const USkillSystemConfigDataAsset* SkillConfig = SkillSub->GetConfig())
-            {
-                State.RechargeDuration *= SkillConfig->GetMasteryCooldownMultiplier(MasteryLevel);
-            }
-        }
-    }
     const float CurrentTime = GetWorld()->GetTimeSeconds();
     if (State.LastRechargeStartTime <= 0.0f)
     {
@@ -210,6 +198,25 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Mas
     }
     return true;
 }
+void USkillComponent::StartSkillCooldown(int32 SkillID)
+{
+	if (!GetWorld() || SkillID <= 0)
+	{
+		return;
+	}
+	UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::Get();
+	const TArray<FSkillBaseVo*>* SkillRows = Tables ? Tables->SkillBaseMap.Find(SkillID) : nullptr;
+	const FSkillBaseVo* SkillVo = (SkillRows && SkillRows->Num() > 0) ? (*SkillRows)[0] : nullptr;
+	if (!SkillVo || SkillVo->CD <= 0)
+	{
+		return;
+	}
+	FSkillChargeState& State = SkillChargeStateMap.FindOrAdd(SkillID);
+	State.MaxCharges = FMath::Max(1, SkillVo->MaxCharges);
+	State.RechargeDuration = SkillVo->CD * 0.001f;
+	State.LastRechargeStartTime = GetWorld()->GetTimeSeconds();
+}
+
 bool USkillComponent::IsSkillReady(int32 SkillID) const
 {
 	// 如果没有记录，默认技能是好的

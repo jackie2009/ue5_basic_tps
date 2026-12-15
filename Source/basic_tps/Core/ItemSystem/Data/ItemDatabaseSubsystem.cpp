@@ -700,7 +700,21 @@ bool UItemDatabaseSubsystem::BuildItemTooltip(const FItemInstance& Item, FItemTo
 				{
 					if (const FWarRuneEntry* Rune = Config->FindRune(ID))
 					{
-						Out.AffixLines.Add(FString::Printf(TEXT("战纹 · %s  %s"), *Rune->DisplayName.ToString(), *Rune->DescLv1.ToString()));
+						if (Rune->IsSkillRune())
+						{
+							const FSkillUnlockEntry* SkillEntry = Config->FindSkillEntry(Rune->SkillID);
+							const FString SkillName = (SkillEntry && !SkillEntry->DisplayNameOverride.IsEmpty())
+								? SkillEntry->DisplayNameOverride.ToString()
+								: FString::Printf(TEXT("技能%d"), Rune->SkillID);
+							const FString EmpowerDesc = !Rune->DescLv2.IsEmpty() ? Rune->DescLv2.ToString() : Rune->DescLv1.ToString();
+							Out.AffixLines.Add(FString::Printf(TEXT("战纹 · 强化「%s」（%s）  %s"),
+								*Rune->DisplayName.ToString(), *SkillName, *EmpowerDesc));
+						}
+						else
+						{
+							Out.AffixLines.Add(FString::Printf(TEXT("战纹 · %s  %s"),
+								*Rune->DisplayName.ToString(), *Rune->DescLv1.ToString()));
+						}
 					}
 					continue;
 				}

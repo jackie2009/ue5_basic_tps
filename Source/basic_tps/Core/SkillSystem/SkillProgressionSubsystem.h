@@ -8,18 +8,19 @@
 class AHeroCharacter;
 class APlayerController;
 class FSkillSystemInputProcessor;
+class UCharacterLevelSubsystem;
 class USkillScreenWidget;
 class USkillSystemConfigDataAsset;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSkillProgressionChanged);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnSkillPointsEarned, int32, PointsGained, int32, TotalAvailablePoints);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnSkillSlotEquippedChanged, int32, SlotIndex, int32, NewSkillID);
 
 /**
- * 技能成长与槽位数组（SlotIndex = 0, 1, 2, ...）管理子系统（规则见 游戏设计/11_技能与战纹.md）。
- * 永久部分：技能经验 → 技能点；技能点用来学技能（每个 1 点）和升槽位精通（每级 1 点，同槽所有技能伤害↑、冷却↓）。技能本身没有等级。
- * 永久部分和装备一样在这次运行里一直保留（切关卡、回营地都不清），以后做存档时一起存。
- * 战纹由已装备的戒指和项链提供，施放时按当前穿戴状态结算。
+ * 暗黑3 式技能与符文选择子系统（规则见 游戏设计/11_技能与战纹.md v5.0）。
+ * - 角色经验与等级归独立子系统 UCharacterLevelSubsystem；本子系统只读当前等级判断解锁，不管理经验与技能点；
+ * - 没有技能点、技能没有等级、没有槽位精通；技能与技能符文随人物等级自动解锁，在面板自由组合；
+ * - 首饰战纹由穿戴的戒指和项链提供：可强化已选中的技能符文（Lv2 数值），或提供通用战纹效果（同名不叠加）；
+ * - 切关卡、回营地、死亡均在本次运行内保留，以后接存档时一起存。
  */
 UCLASS()
 class BASIC_TPS_API USkillProgressionSubsystem : public ULocalPlayerSubsystem
@@ -30,7 +31,7 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
-	/** 从任意 Actor（如英雄、玩家控制器）便捷取得本地玩家的技能子系统 */
+	/** 从任意 Actor（英雄、控制器等）取得本地玩家的技能子系统 */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem", meta = (DefaultToSelf = "WorldContextActor"))
 	static USkillProgressionSubsystem* GetForActor(const AActor* WorldContextActor);
 
@@ -38,99 +39,72 @@ public:
 	UFUNCTION(BlueprintPure, Category = "SkillSystem")
 	const USkillSystemConfigDataAsset* GetConfig() const;
 
-	/** 允许测试或蓝图覆盖配置资产并重置初始状态 */
+	/** 允许测试覆盖配置资产并重置槽位与符文选择 */
 	void OverrideConfigForTest(USkillSystemConfigDataAsset* InConfig);
 
-	// ==================== 技能经验与技能点 ====================
-
-	/** 增加总技能经验（击杀怪物调用），自动按阈值转化为技能点；返回本次新获得的技能点数 */
-	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Progression")
-	int32 AddSkillExp(int32 RawExpAmount);
-
-	/** 调试/测试用：直接学会（bLearn = false 则忘掉）并装备到所属槽，不花点 */
-	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Progression")
-	bool DebugSetLearned(int32 SkillID, bool bLearn = true);
-
-	/** 调试/测试用：直接设槽位精通等级，不花点 */
-	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Progression")
-	bool DebugSetSlotMastery(int32 SlotIndex, int32 Level);
-
-	/** 调试/测试用：直接增加可用技能点 */
-	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Progression")
-	void AddBonusSkillPoints(int32 BonusPoints);
-
-	/** 重置技能成长（用于新建角色或单元测试） */
+	/** 重置槽位装备、符文选择与调试覆盖（不重置角色等级，角色等级用 Hero.ResetLevel） */
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Progression")
 	void ResetProgression();
 
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Progression")
-	int64 GetTotalSkillExp() const { return TotalSkillExp; }
+	// ==================== 等级解锁查询（单向读取 UCharacterLevelSubsystem） ====================
 
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Progression")
-	int32 GetEarnedSkillPoints() const { return EarnedSkillPoints; }
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Unlock")
+	int32 GetCharacterLevel() const;
 
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Progression")
-	int32 GetSpentSkillPoints() const { return SpentSkillPoints; }
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Unlock")
+	bool IsSkillUnlocked(int32 SkillID) const;
 
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Progression")
-	int32 GetAvailableSkillPoints() const;
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Unlock")
+	int32 GetSkillUnlockLevel(int32 SkillID) const;
 
-	/** 查询当前距下一点技能点的经验进度（当前阶内已累计经验 / 本阶所需总经验 / 0~1 百分比） */
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Progression")
-	void GetNextPointExpProgress(int32& OutExpInCurrentStep, int32& OutExpRequiredForNext, float& OutPercent) const;
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Unlock")
+	bool IsSkillRuneUnlocked(FName RuneID) const;
 
-	// ==================== 学技能与槽位精通 ====================
+	/** 查询在 (OldLevel, NewLevel] 区间内新解锁的技能名与技能符文名（供升级横幅展示） */
+	void CollectUnlocksForLevelRange(int32 OldLevel, int32 NewLevel, TArray<FString>& OutSkillNames, TArray<FString>& OutRuneNames) const;
 
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
-	int32 GetLearnedSkillCount() const { return LearnedSkills.Num(); }
+	/** 是否有尚未查看的新解锁技能 / 符文（用于 HUD 右上「Tab 菜单」提示点，打开技能面板后清零） */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Unlock")
+	bool HasUnseenUnlocks() const { return bHasUnseenUnlocks; }
 
-	/** 学会这个技能要花的点数 */
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
-	int32 GetSkillLearnCost() const;
+	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Unlock")
+	void MarkUnlocksSeen();
 
-	/** 还没学会、点数够、前置已学 */
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
-	bool CanLearnSkill(int32 SkillID) const;
+	// ==================== 技能符文选择与首饰战纹 ====================
 
-	/** 花点学会技能；所属槽位为空时自动装备 */
-	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Skills")
-	bool LearnSkill(int32 SkillID);
-
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
-	int32 GetSlotMastery(int32 SlotIndex) const;
-
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
-	int32 GetMasteryMaxLevel() const;
-
-	/** 技能所在槽位的精通等级（技能不在配置里 = 0） */
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
-	int32 GetSkillMastery(int32 SkillID) const;
-
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
-	bool CanUpgradeSlotMastery(int32 SlotIndex) const;
-
-	/** 花 1 点把槽位精通升 1 级 */
-	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Skills")
-	bool UpgradeSlotMastery(int32 SlotIndex);
-
-	/** 精通 Lv 的效果说明，例如 "伤害 +16%  ·  冷却 −8%"（Lv0 返回空） */
-	FString DescribeMastery(int32 MasteryLevel) const;
-
-	// ==================== 首饰战纹 ====================
-
-	/** 战纹等级（0 = 未佩戴，1 = 一件，2 = 两件及以上） */
+	/** 获取某个技能当前选中的符文 ID（None = 原版技能） */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
-	int32 GetRuneLevel(FName RuneID) const;
+	FName GetSelectedSkillRune(int32 SkillID) const;
 
-	/** 这个技能（在 SlotIndex 槽）施放时要加上的所有战纹加成 */
-	void CollectRuneBonuses(int32 SkillID, int32 SlotIndex, TArray<const FWarRuneEntry*>& OutBonuses) const;
-
-	/** 作用到这个技能的首饰战纹，例如 "震地余波（强化）、追猎"；没有返回空 */
-	FString DescribeSkillRunes(int32 SkillID) const;
-
-	/** 调试/测试用：临时覆盖战纹等级（Level 0 恢复穿戴值） */
+	/** 为某个已解锁技能选择符文（传 NAME_None 恢复原版技能） */
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Rune")
-	bool DebugSetRune(FName RuneID, int32 Level);
+	bool SelectSkillRune(int32 SkillID, FName RuneID);
+
+	/** 获取某个技能当前选中符文的显示名（空字符串 = 无符文） */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
+	FString GetSelectedSkillRuneDisplayName(int32 SkillID) const;
+
+	/** 获取某槽位当前装备技能的选中符文名（空字符串 = 无符文） */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
+	FString GetEquippedSlotRuneDisplayName(int32 SlotIndex) const;
+
+	/** 当前穿戴的首饰（戒指×2 + 项链）是否带有指定战纹（符文强化或通用战纹，同名不叠加） */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
+	bool HasJewelryWarRune(FName RuneID) const;
+
+	/** 施放某技能时收集所有生效的符文与战纹（返回条目指针及生效档位：技能符文 1=基础 2=首饰强化；通用战纹=1） */
+	void CollectActiveRunes(int32 SkillID, int32 SlotIndex, TArray<TPair<const FWarRuneEntry*, int32>>& OutRunes) const;
+
+	/** 构造某个技能的所有可选符文视图列表（首项为「无符文（原版技能）」，后按解锁等级升序） */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|UI")
+	TArray<FSkillRuneViewState> BuildSkillRuneStates(int32 SkillID) const;
+
+	/** 作用到这个技能的首饰通用战纹文案（例如 "追猎、乘隙"；没有返回空） */
+	FString DescribeActiveGeneralWarRunes(int32 SkillID) const;
+
+	/** 调试/测试用：临时覆盖首饰战纹状态（State < 0 恢复穿戴值，0 强制关闭，>0 强制生效） */
+	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Rune")
+	bool DebugSetWarRune(FName RuneID, int32 State);
 
 	// ==================== 槽位数组管理 ====================
 
@@ -140,18 +114,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
 	const TArray<int32>& GetEquippedSkillSlots() const { return EquippedSkillSlots; }
 
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
-	bool IsSkillUnlocked(int32 SkillID) const;
-
-	/** 将已学习的技能装备到所属槽位（SlotIndex = 0, 1, 2, ...） */
+	/** 将已解锁的技能装备到所属槽位（战斗中切换为不同技能时触发新技能自身冷却） */
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Skills")
 	bool EquipSkillToSlot(int32 SlotIndex, int32 SkillID);
 
-	/** 获取某个槽位当前装备的技能 ID（0 表示该槽位尚未装备技能） */
+	/** 获取某个槽位当前装备的技能 ID（0 表示该槽位尚未解锁任何技能） */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
 	int32 GetEquippedSkill(int32 SlotIndex) const;
 
-	/** 获取某个槽位当前装备技能的显示名称（空字符串表示未配置） */
+	/** 获取某个槽位当前装备技能的显示名称（空字符串表示空槽） */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
 	FString GetEquippedSkillDisplayName(int32 SlotIndex) const;
 
@@ -167,7 +138,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Skills")
 	void SyncEquippedSkillsToHero(AHeroCharacter* Hero) const;
 
-	/** 构造某个槽位下全部可选技能的 UI 视图列表 */
+	/** 构造某个槽位下全部技能的 UI 视图列表（按解锁等级升序） */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|UI")
 	TArray<FSkillNodeViewState> BuildSlotSkillStates(int32 SlotIndex) const;
 
@@ -175,7 +146,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|UI")
 	bool BuildSkillViewState(int32 SkillID, FSkillNodeViewState& OutState) const;
 
-	/** 查询某槽位下已学数量 / 总配置数量 */
+	/** 查询某槽位下已解锁数量 / 总配置数量 */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|UI")
 	void GetSlotUnlockCount(int32 SlotIndex, int32& OutUnlockedCount, int32& OutTotalCount) const;
 
@@ -201,21 +172,26 @@ public:
 	FOnSkillProgressionChanged OnSkillProgressionChanged;
 
 	UPROPERTY(BlueprintAssignable, Category = "SkillSystem|Events")
-	FOnSkillPointsEarned OnSkillPointsEarned;
-
-	UPROPERTY(BlueprintAssignable, Category = "SkillSystem|Events")
 	FOnSkillSlotEquippedChanged OnSkillSlotEquippedChanged;
 
 private:
 	void EnsureInitialized();
-	void ApplyDefaultUnlocks();
+	void ReconcileSlotsWithCurrentLevel(bool bAutoFillEmptySlots);
 	void SyncToCurrentLocalHero() const;
+	UCharacterLevelSubsystem* GetCharacterLevelSubsystem() const;
 	APlayerController* GetPlayerController() const;
 	AHeroCharacter* GetCurrentLocalHero() const;
 	bool IsGameViewportFocused() const;
+	bool IsInCampLevel() const;
 	void HandlePreLoadMap(const FString& MapName);
 	FString ResolveSkillName(int32 SkillID, const FText& OverrideName) const;
 	FString ResolveSkillDescription(int32 SkillID, const FText& OverrideDesc) const;
+
+	UFUNCTION()
+	void HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int32 GainedHP, int32 GainedConstitution);
+
+	UFUNCTION()
+	void HandleCharacterExpChanged();
 
 	UPROPERTY(Transient)
 	mutable TObjectPtr<USkillSystemConfigDataAsset> CachedConfig;
@@ -228,23 +204,14 @@ private:
 
 	bool bProgressionInitialized = false;
 	bool bPrevShowCursor = false;
-
-	int64 TotalSkillExp = 0;
-	int64 ExpConsumedForEarnedPoints = 0;
-	int32 EarnedSkillPoints = 0;
-	int32 BonusSkillPoints = 0;
-	int32 SpentSkillPoints = 0;
-
-	/** 已学会的技能（永久） */
-	TSet<int32> LearnedSkills;
-
-	/** 各槽位精通等级（下标即 SlotIndex，永久） */
-	TArray<int32> SlotMastery;
-
-	TMap<FName, int32> DebugRuneLevels;
-
-	bool DoesRuneApplyTo(const FWarRuneEntry& Rune, int32 SkillID, int32 SlotIndex) const;
+	bool bHasUnseenUnlocks = false;
 
 	/** 各槽位当前装备的技能 ID 数组（下标即 SlotIndex，0 = 空槽） */
 	TArray<int32> EquippedSkillSlots;
+
+	/** 每个技能当前选中的技能符文（SkillID -> RuneID；缺省或 None = 原版技能） */
+	TMap<int32, FName> SelectedSkillRunes;
+
+	/** 调试用首饰战纹覆盖（RuneID -> true 强制生效 / false 强制关闭） */
+	TMap<FName, bool> DebugWarRunes;
 };

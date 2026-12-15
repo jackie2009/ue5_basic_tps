@@ -20,6 +20,7 @@
 #include "basic_tps/Core/Character/HeroCharacter.h"
 #include "basic_tps/Core/Character/MonsterCharacter.h"
 #include "basic_tps/Core/Character/SkillComponent.h"
+#include "basic_tps/Core/CharacterLevel/CharacterLevelSubsystem.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/ItemSystem/UI/Subsystem/ItemSystemUISettings.h"
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
@@ -68,11 +69,37 @@ void UCombatHUDWidget::NativeConstruct()
 	{
 		EnemyBarContainer->SetVisibility(ESlateVisibility::Collapsed);
 	}
+	if (IsValid(LevelUpBannerBorder))
+	{
+		LevelUpBannerBorder->SetVisibility(ESlateVisibility::Collapsed);
+		LevelUpBannerBorder->SetRenderOpacity(0.0f);
+	}
+	LevelUpBannerElapsed = -1.0f;
+
+	if (ULocalPlayer* LP = GetOwningLocalPlayer())
+	{
+		if (UCharacterLevelSubsystem* LevelSub = LP->GetSubsystem<UCharacterLevelSubsystem>())
+		{
+			LevelSub->OnCharacterLevelUp.AddUniqueDynamic(this, &UCombatHUDWidget::HandleCharacterLevelUp);
+		}
+	}
 
 	if (AHeroCharacter* Hero = ResolveHeroCharacter())
 	{
 		RefreshHUDFromHero(Hero);
 	}
+}
+
+void UCombatHUDWidget::NativeDestruct()
+{
+	if (ULocalPlayer* LP = GetOwningLocalPlayer())
+	{
+		if (UCharacterLevelSubsystem* LevelSub = LP->GetSubsystem<UCharacterLevelSubsystem>())
+		{
+			LevelSub->OnCharacterLevelUp.RemoveDynamic(this, &UCombatHUDWidget::HandleCharacterLevelUp);
+		}
+	}
+	Super::NativeDestruct();
 }
 
 void UCombatHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -86,6 +113,7 @@ void UCombatHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	}
 	UpdateRageActivationFlash(InDeltaTime);
 	UpdateExpBar(InDeltaTime);
+	UpdateLevelUpBanner(InDeltaTime);
 	UpdatePotionSlot(Hero);
 	UpdateSkillSlotCooldowns(Hero, InDeltaTime);
 }
@@ -109,7 +137,7 @@ void UCombatHUDWidget::InitializeBoundWidgets()
 	bInitializedDynamicContainers = true;
 
 	PotionShownCharges = -1;
-	ExpLastEarnedPoints = -1;
+	ExpLastLevel = -1;
 	ExpLastTotal = -1;
 	ExpPendingWraps = 0;
 	for (int32 i = 0; i < HeroStaminaDefaults::ZoneCount; ++i)
@@ -332,22 +360,34 @@ void UCombatHUDWidget::UpdateExpBar(float DeltaTime)
 	const bool bInCamp = SkillSettings && !SkillSettings->CampLevel.IsNull()
 		&& UGameplayStatics::GetCurrentLevelName(this, true) == SkillSettings->CampLevel.GetAssetName();
 	ULocalPlayer* LocalPlayer = GetOwningLocalPlayer();
-	USkillProgressionSubsystem* Progression = LocalPlayer ? LocalPlayer->GetSubsystem<USkillProgressionSubsystem>() : nullptr;
-	if (bInCamp || !Progression)
+	UCharacterLevelSubsystem* LevelSub = LocalPlayer ? LocalPlayer->GetSubsystem<UCharacterLevelSubsystem>() : nullptr;
+	if (bInCamp || !LevelSub)
 	{
 		ExpBarContainer->SetVisibility(ESlateVisibility::Collapsed);
+		if (IsValid(ExpLevelText))
+		{
+			ExpLevelText->SetVisibility(ESlateVisibility::Collapsed);
+		}
 		return;
 	}
 	ExpBarContainer->SetVisibility(ESlateVisibility::HitTestInvisible);
 
-	int32 InStep = 0;
+	int32 CurExp = 0;
 	int32 Required = 0;
 	float Target = 0.0f;
-	Progression->GetNextPointExpProgress(InStep, Required, Target);
-	const int32 Earned = Progression->GetEarnedSkillPoints();
-	const int64 Total = Progression->GetTotalSkillExp();
+	bool bIsMaxLv = false;
+	LevelSub->GetLevelExpProgress(CurExp, Required, Target, bIsMaxLv);
+	const int32 CurLevel = LevelSub->GetCurrentLevel();
+	const int64 Total = LevelSub->GetTotalExp();
 
-	if (ExpLastEarnedPoints < 0 || Total < ExpLastTotal || Earned < ExpLastEarnedPoints)
+	if (IsValid(ExpLevelText))
+	{
+		ExpLevelText->SetVisibility(ESlateVisibility::HitTestInvisible);
+		ExpLevelText->SetText(FText::FromString(
+			bIsMaxLv ? FString::Printf(TEXT("Lv.%d MAX"), CurLevel) : FString::Printf(TEXT("Lv.%d"), CurLevel)));
+	}
+
+	if (ExpLastLevel < 0 || Total < ExpLastTotal || CurLevel < ExpLastLevel)
 	{
 		ExpShownPercent = Target;
 		ExpLeadPercent = Target;
@@ -357,9 +397,9 @@ void UCombatHUDWidget::UpdateExpBar(float DeltaTime)
 	}
 	else
 	{
-		if (Earned > ExpLastEarnedPoints)
+		if (CurLevel > ExpLastLevel)
 		{
-			ExpPendingWraps += Earned - ExpLastEarnedPoints;
+			ExpPendingWraps += CurLevel - ExpLastLevel;
 		}
 		if (Total > ExpLastTotal)
 		{
@@ -367,7 +407,7 @@ void UCombatHUDWidget::UpdateExpBar(float DeltaTime)
 			ExpCatchupDelay = CombatHUDRuntimeStyle::ExpCatchupDelay;
 		}
 	}
-	ExpLastEarnedPoints = Earned;
+	ExpLastLevel = CurLevel;
 	ExpLastTotal = Total;
 
 	ExpAnimTime += DeltaTime;
@@ -425,6 +465,100 @@ void UCombatHUDWidget::UpdateExpBar(float DeltaTime)
 	{
 		ExpFullFlash->SetRenderOpacity(FMath::Square(ExpFullFlashAlpha) * 0.9f);
 	}
+}
+
+void UCombatHUDWidget::HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int32 GainedHP, int32 GainedConstitution)
+{
+	if (!IsValid(LevelUpBannerBorder))
+	{
+		return;
+	}
+
+	if (IsValid(LevelUpTitleText))
+	{
+		LevelUpTitleText->SetText(FText::FromString(FString::Printf(TEXT("等级提升   Lv.%d"), NewLevel)));
+	}
+
+	TArray<FString> StatParts;
+	if (GainedHP > 0)
+	{
+		StatParts.Add(FString::Printf(TEXT("生命 +%d"), GainedHP));
+	}
+	if (GainedConstitution > 0)
+	{
+		StatParts.Add(FString::Printf(TEXT("体质 +%d"), GainedConstitution));
+	}
+
+	TArray<FString> UnlockParts;
+	if (ULocalPlayer* LP = GetOwningLocalPlayer())
+	{
+		if (const USkillProgressionSubsystem* SkillSub = LP->GetSubsystem<USkillProgressionSubsystem>())
+		{
+			TArray<FString> NewSkills;
+			TArray<FString> NewRunes;
+			SkillSub->CollectUnlocksForLevelRange(OldLevel, NewLevel, NewSkills, NewRunes);
+			if (!NewSkills.IsEmpty())
+			{
+				UnlockParts.Add(FString::Printf(TEXT("解锁技能：%s"), *FString::Join(NewSkills, TEXT("、"))));
+			}
+			if (!NewRunes.IsEmpty())
+			{
+				UnlockParts.Add(FString::Printf(TEXT("解锁符文：%s"), *FString::Join(NewRunes, TEXT("、"))));
+			}
+		}
+	}
+
+	TArray<FString> Lines;
+	if (!StatParts.IsEmpty())
+	{
+		Lines.Add(FString::Join(StatParts, TEXT("    ")));
+	}
+	if (!UnlockParts.IsEmpty())
+	{
+		Lines.Add(FString::Join(UnlockParts, TEXT("    ")));
+	}
+
+	if (IsValid(LevelUpDetailsText))
+	{
+		LevelUpDetailsText->SetText(FText::FromString(FString::Join(Lines, TEXT("\n"))));
+	}
+
+	LevelUpBannerElapsed = 0.0f;
+	LevelUpBannerBorder->SetVisibility(ESlateVisibility::HitTestInvisible);
+	LevelUpBannerBorder->SetRenderOpacity(0.0f);
+}
+
+void UCombatHUDWidget::UpdateLevelUpBanner(float DeltaTime)
+{
+	if (!IsValid(LevelUpBannerBorder) || LevelUpBannerElapsed < 0.0f)
+	{
+		return;
+	}
+
+	constexpr float FadeInSec = 0.25f;
+	constexpr float HoldSec = 3.0f;
+	constexpr float FadeOutSec = 0.65f;
+	constexpr float TotalSec = FadeInSec + HoldSec + FadeOutSec;
+
+	LevelUpBannerElapsed += DeltaTime;
+	if (LevelUpBannerElapsed >= TotalSec)
+	{
+		LevelUpBannerElapsed = -1.0f;
+		LevelUpBannerBorder->SetRenderOpacity(0.0f);
+		LevelUpBannerBorder->SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+
+	float Alpha = 1.0f;
+	if (LevelUpBannerElapsed < FadeInSec)
+	{
+		Alpha = FMath::Clamp(LevelUpBannerElapsed / FadeInSec, 0.0f, 1.0f);
+	}
+	else if (LevelUpBannerElapsed > FadeInSec + HoldSec)
+	{
+		Alpha = FMath::Clamp(1.0f - (LevelUpBannerElapsed - FadeInSec - HoldSec) / FadeOutSec, 0.0f, 1.0f);
+	}
+	LevelUpBannerBorder->SetRenderOpacity(Alpha);
 }
 
 void UCombatHUDWidget::RefreshStaminaZoneLayout(const TArray<int32>& ZoneCapacities)
@@ -661,6 +795,7 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 	}
 
 	// 4. 底部技能名条与右上角动态提示
+	const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(InHero);
 	const bool bExhausted = (CurrentStaminaZone == EStaminaZone::Exhausted);
 	for (int32 SlotIdx = 0; SlotIdx < SkillSlotWidgets.Num(); ++SlotIdx)
 	{
@@ -672,6 +807,7 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 
 		const int32 EquippedID = InHero->GetEquippedSkillID(SlotIdx);
 		const FString Name = InHero->GetEquippedSkillDisplayName(SlotIdx);
+		const FString RuneName = SkillSub ? SkillSub->GetEquippedSlotRuneDisplayName(SlotIdx) : FString();
 		const bool bVisible = (EquippedID > 0 && !Name.IsEmpty());
 
 		bool bRequiresStamina = true;
@@ -691,7 +827,7 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 		const bool bSlotUsable = (EquippedID > 0) && (!bRequiresStamina || !bExhausted)
 			&& InHero->HasEnoughRage(InHero->GetSkillRageCostByID(EquippedID))
 			&& (!IsValid(InHero->SkillComp) || (InHero->SkillComp->IsSkillReady(EquippedID) && InHero->SkillComp->CanCastSkillNow(EquippedID)));
-		SlotWidget->RefreshSlotDisplay(Name, bVisible, bSlotUsable);
+		SlotWidget->RefreshSlotDisplay(Name, bVisible, bSlotUsable, RuneName);
 	}
 
 	if (IsValid(HintDodgeLabelText))
@@ -711,13 +847,12 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 		HintJumpRow->SetRenderOpacity(InHero->CanHeroJump() ? 1.0f : 0.56f);
 	}
 
-	const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(InHero);
-	const int32 AvailableSkillPts = SkillSub ? SkillSub->GetAvailableSkillPoints() : 0;
+	const bool bHasNewUnlocks = SkillSub && SkillSub->HasUnseenUnlocks();
 	if (IsValid(HintInventoryLabelText))
 	{
-		if (AvailableSkillPts > 0)
+		if (bHasNewUnlocks)
 		{
-			HintInventoryLabelText->SetText(FText::FromString(FString::Printf(TEXT("菜单 (+%d技能点)"), AvailableSkillPts)));
+			HintInventoryLabelText->SetText(FText::FromString(TEXT("菜单 ●")));
 			HintInventoryLabelText->SetColorAndOpacity(FSlateColor(FLinearColor(0.98f, 0.82f, 0.36f, 1.0f)));
 		}
 		else
