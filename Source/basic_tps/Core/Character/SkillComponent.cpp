@@ -136,9 +136,9 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Mas
         {
             return false;
         }
-        if (bIsOffensiveSkill)
+        if (bIsOffensiveSkill && HeroStaminaCost > 0)
         {
-            // 记录攻击出手瞬间的体力区域，供本次攻击命中时的伤害倍率结算
+            // 记录攻击出手瞬间的体力区域，供本次攻击命中时的伤害倍率结算（只有耗体力的普攻会用到）
             HeroAttacker->CaptureAttackStaminaZoneSnapshot();
         }
         if (HeroStaminaCost > 0 && !HeroAttacker->ConsumeStamina(HeroStaminaCost, !bIsOffensiveSkill))

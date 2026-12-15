@@ -366,6 +366,13 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
         Result.Victim->BuffComp->PostDamageProcess(Result);
     }
 
+    // 英雄打中敌人 / 被敌人打中都算战斗中（怒气脱战衰减用）
+    if (Attacker != Defencer)
+    {
+        if (AHeroCharacter* HeroAtk = Cast<AHeroCharacter>(Attacker)) HeroAtk->NotifyCombatActivity();
+        if (AHeroCharacter* HeroDef = Cast<AHeroCharacter>(Defencer)) HeroDef->NotifyCombatActivity();
+    }
+
     // 只分发直接命中。附加伤害由 ApplyExtraDamage 结算，不会递归触发；“命中目标”同一次出招只判定一次。
     if (bVictimAliveBeforeHit && Attacker != Defencer && !Result.bIsMiss && !Result.Calc.bIsExtraDamage && Result.FinalDamage > 0)
     {
@@ -540,9 +547,13 @@ void UCombatCalculator::AdjustFinalDamage(FCombatResult& Result)
     // 2. 输出倍率：英雄体力区倍率（疲劳约七成 / 普通 100% / 活力额外奖励），不低于 0.5。
     //    中毒的输出降低由中毒 Buff 蓝图在 AdjustFinalDamage 钩子里处理（攻击方身上的 Buff 也会走这个钩子）。
     float Output = 1.0f;
+    // 体力只管普攻和走位：体力区倍率只作用于普攻，技能伤害不受体力影响
     if (const AHeroCharacter* HeroAttacker = Cast<AHeroCharacter>(Result.Attacker))
     {
-        Output *= HeroAttacker->GetCurrentAttackDamageMultiplier();
+        if (HeroAttacker->IsNormalAttackSkill(Result.SkillVo))
+        {
+            Output *= HeroAttacker->GetCurrentAttackDamageMultiplier();
+        }
     }
     if (Output < 1.0f)
     {

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-写入第一批战纹到 DA_SkillSystemConfig（11 号文档 §4）：8 条专属战纹 + 3 条通用战纹，供戒指和项链抽取。
+写入战纹到 DA_SkillSystemConfig（11 号文档 §4）：11 条专属战纹（含 12-15 的 3 条蓄怒）+ 3 条通用战纹，供戒指和项链抽取。
 12-13 用户：背击条件太难打出来，破绽重击 / 背跃 / 乘隙改成不要求背击（破招重击 / 破军 / 乘隙）。
 可重复执行（整表覆盖）。编辑器里执行：
   py "/Volumes/SSD_UE_Game/projects/ue5_basic_tps/Scripts/SkillRogue/apply_war_runes.py"
@@ -32,6 +32,13 @@ RUNES = [
      0, -1, "Opening", {"BonusPercent": 25}, {"BonusPercent": 45}),
     ("RageSurge", "怒涌", "右键技能击杀敌人时返还 0.5 点怒气。", "返还 1 点怒气。",
      0, 0, "RageSurge", {"Refund": 0.5}, {"Refund": 1}),
+    # 12-15 用户加：冲锋 / 跳斩 / 投掷都只走冷却，这三条让功能技能也能攒怒气（每次施放只给一次）
+    ("ChargeRage", "蓄怒冲锋", "盾牌冲锋撞中敌人时获得 1 点怒气（每次施放最多 1 次）。", "获得的怒气提高到 1.5 点。",
+     CHARGE, -1, "RageOnHit", {"Amount": 1}, {"Amount": 1.5}),
+    ("LeapRage", "蓄怒跳斩", "跳斩落地命中敌人时获得 1 点怒气（每次施放最多 1 次）。", "获得的怒气提高到 1.5 点。",
+     LEAP, -1, "RageOnHit", {"Amount": 1}, {"Amount": 1.5}),
+    ("ThrowRage", "蓄怒飞盾", "盾牌投掷命中敌人时获得 1 点怒气（每次施放最多 1 次，弹射不重复给）。", "获得的怒气提高到 1.5 点。",
+     THROW, -1, "RageOnHit", {"Amount": 1}, {"Amount": 1.5}),
 ]
 
 def fmap(d):

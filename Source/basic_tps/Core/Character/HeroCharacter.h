@@ -142,9 +142,20 @@ public:
 
 	// ==================== 英雄专属：怒气系统（敌人无怒气） ====================
 
-	/** 最大怒气点数（对应 HUD 火焰上限，默认 5 点） */
+	/** 最大怒气点数（对应 HUD 火焰上限，默认 3 点；攒满后再获得的怒气直接浪费） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Rage", meta = (ClampMin = "1", ClampMax = "10"))
-	int32 MaxRageCharges = 5;
+	int32 MaxRageCharges = 3;
+
+	/** 脱离战斗多少秒后怒气开始衰减（最后一次打中敌人或被敌人打中算战斗中） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Rage", meta = (DisplayName = "脱战后怒气开始衰减（秒）", ClampMin = "0.0"))
+	float RageDecayDelay = 6.0f;
+
+	/** 脱战后每秒衰减的怒气（0 = 不衰减） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Rage", meta = (DisplayName = "脱战怒气每秒衰减", ClampMin = "0.0"))
+	float RageDecayPerSecond = 0.5f;
+
+	/** 伤害流程调用：英雄打中敌人或被敌人打中，刷新“战斗中”的时间 */
+	void NotifyCombatActivity();
 
 	/** 当前精确怒气值（整数部分为已激活可用点数，小数部分为下一格积累进度，如 2.4 = 2 点可用 + 第 3 格积累 40%） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Rage", meta = (ClampMin = "0.0"))
@@ -484,6 +495,9 @@ private:
 	int32 CarriedStamina = 0;
 	float CarriedRage = 0.0f;
 	float CarriedVitalsWait = 0.0f;
+	/** 最后一次战斗行为的世界时间（NotifyCombatActivity），怒气脱战衰减用 */
+	double LastCombatActivityTime = -1000.0;
+	void TickRageDecay(float DeltaTime);
 	void ApplyCarriedVitals();
 
 	float StaminaRegenAccumulator = 0.0f;

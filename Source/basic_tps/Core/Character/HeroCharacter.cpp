@@ -775,6 +775,28 @@ void AHeroCharacter::SetCurrentRage(float NewRage)
 	}
 }
 
+void AHeroCharacter::NotifyCombatActivity()
+{
+	if (const UWorld* World = GetWorld())
+	{
+		LastCombatActivityTime = World->GetTimeSeconds();
+	}
+}
+
+void AHeroCharacter::TickRageDecay(float DeltaTime)
+{
+	if (RageDecayPerSecond <= 0.0f || CurrentRage <= 0.0f || !IsAlive())
+	{
+		return;
+	}
+	const UWorld* World = GetWorld();
+	if (!World || World->GetTimeSeconds() - LastCombatActivityTime < RageDecayDelay)
+	{
+		return;
+	}
+	SetCurrentRage(FMath::Max(0.0f, CurrentRage - RageDecayPerSecond * DeltaTime));
+}
+
 void AHeroCharacter::AddRage(float Amount)
 {
 	if (Amount <= 0.0f || !IsAlive())
@@ -862,6 +884,7 @@ void AHeroCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	TickPotion(DeltaTime);
+	TickRageDecay(DeltaTime);
 
 	// 监测运行时或编辑器 Details 面板直接修改 StaminaZoneCapacities 数组
 	bool bZoneConfigChanged = (StaminaZoneCapacities.Num() != HeroStaminaDefaults::ZoneCount);
