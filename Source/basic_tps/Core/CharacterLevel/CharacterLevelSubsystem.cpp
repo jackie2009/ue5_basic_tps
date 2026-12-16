@@ -390,6 +390,26 @@ int32 UCharacterLevelSubsystem::AddExp(int32 RawExpAmount)
 	return LevelsGained;
 }
 
+void UCharacterLevelSubsystem::RestoreFromSave(int32 SavedLevel, int32 SavedLevelExp)
+{
+	EnsureTableLoaded();
+	CurrentLevel = FMath::Clamp(SavedLevel, 1, GetMaxLevel());
+	const int32 NeedForNext = GetExpRequiredForNextLevel();
+	CurrentLevelExp = (IsMaxLevel() || NeedForNext <= 0) ? 0 : FMath::Clamp(SavedLevelExp, 0, NeedForNext - 1);
+
+	int64 CumExp = 0;
+	for (const FCharacterLevelRow& Row : CachedRows)
+	{
+		if (Row.Level >= 2 && Row.Level <= CurrentLevel)
+		{
+			CumExp += FMath::Max(0, Row.ExpRequired);
+		}
+	}
+	TotalExp = CumExp + CurrentLevelExp;
+	RecalculateCumulativeBonuses();
+	OnCharacterExpChanged.Broadcast();
+}
+
 bool UCharacterLevelSubsystem::SetLevel(int32 TargetLevel)
 {
 	EnsureTableLoaded();

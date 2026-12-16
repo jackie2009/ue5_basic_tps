@@ -106,6 +106,8 @@ public:
 	/** 本次游戏记录的血瓶数；还没记录过（刚开游戏）返回 DefaultCharges */
 	int32 LoadPotionCharges(int32 DefaultCharges) const { return SavedPotionCharges >= 0 ? SavedPotionCharges : DefaultCharges; }
 	void SavePotionCharges(int32 Charges) { SavedPotionCharges = FMath::Max(0, Charges); }
+	/** 本次游戏记录的血瓶数；还没记录过返回 -1（编辑器存档用） */
+	int32 GetSavedPotionCharges() const { return SavedPotionCharges; }
 
 private:
 	void HandlePreLoadMap(const FString& MapName);

@@ -297,30 +297,41 @@ void UItemSystemUISubsystem::EnsureComponents(APlayerController* PC, UInventoryG
 	}
 }
 
-void UItemSystemUISubsystem::HandlePreLoadMap(const FString& MapName)
+bool UItemSystemUISubsystem::CaptureCurrentItems(FItemSystemCarryOver& Out) const
 {
-	CloseInventory();
-	APlayerController* PC = GetPlayerController();
-	if (!PC) return;
+	const APlayerController* PC = GetPlayerController();
+	if (!PC) return false;
 	const UInventoryGridComponent* Bag = PC->FindComponentByClass<UInventoryGridComponent>();
 	const UEquipmentComponent* Equipment = PC->FindComponentByClass<UEquipmentComponent>();
-	if (!Bag && !Equipment) return; // 这一关还没生成过背包（没捡过东西也没开过背包），保持原快照
+	if (!Bag && !Equipment) return false; // 这一关还没生成过背包（没捡过东西也没开过背包）
 
-	CarryOver = FItemSystemCarryOver();
-	CarryOver.bValid = true;
+	Out = FItemSystemCarryOver();
+	Out.bValid = true;
 	if (Bag)
 	{
-		CarryOver.Gold = Bag->Gold;
+		Out.Gold = Bag->Gold;
 		for (const FInventoryEntry& E : Bag->GetEntries())
 		{
-			CarryOver.BagItems.Emplace(E.Anchor, E.Item);
+			Out.BagItems.Emplace(E.Anchor, E.Item);
 		}
 	}
 	if (Equipment)
 	{
-		CarryOver.bHadEquipment = true;
-		CarryOver.Equipment = Equipment->GetAllSlots();
+		Out.bHadEquipment = true;
+		Out.Equipment = Equipment->GetAllSlots();
 	}
+	return true;
+}
+
+void UItemSystemUISubsystem::HandlePreLoadMap(const FString& MapName)
+{
+	CloseInventory();
+	FItemSystemCarryOver Captured;
+	if (CaptureCurrentItems(Captured))
+	{
+		CarryOver = MoveTemp(Captured);
+	}
+	// 拿不到（这一关还没生成过背包）就保持原快照
 }
 
 void UItemSystemUISubsystem::HandlePostLogin(AGameModeBase* GameMode, APlayerController* NewPlayer)

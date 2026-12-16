@@ -70,6 +70,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItemSystem")
 	static void GrantStarterItems(UInventoryGridComponent* Bag, UEquipmentComponent* Equipment);
 
+	/** 读当前背包 / 装备 / 金币（玩家控制器上还没有背包组件时返回 false） */
+	bool CaptureCurrentItems(FItemSystemCarryOver& Out) const;
+
+	/** 读档用：设成跨关快照，玩家进关卡时按快照还原（不再发起手装备） */
+	void SetCarryOver(const FItemSystemCarryOver& InCarryOver) { CarryOver = InCarryOver; }
+
 private:
 	APlayerController* GetPlayerController() const;
 	bool IsGameViewportFocused() const;

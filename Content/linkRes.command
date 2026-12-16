@@ -10,6 +10,8 @@ resources=(
     FoliagePack_Meshingun
     NPC_Characters_Pack
     RocksBoulders2
+    TwistedTrees
+    AnchientRuins
     # Foliage_Sets
     # OldMines
 )

@@ -35,6 +35,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "CharacterLevel")
 	bool SetLevel(int32 TargetLevel);
 
+	/** 读档用：直接恢复等级和本级经验，重新累计血量 / 体质；不广播升级（不回血、不弹横幅） */
+	void RestoreFromSave(int32 SavedLevel, int32 SavedLevelExp);
+
 	/** 重置回 Lv.1（0 经验） */
 	UFUNCTION(BlueprintCallable, Category = "CharacterLevel")
 	void ResetLevel();

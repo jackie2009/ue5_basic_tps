@@ -117,6 +117,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Skills")
 	const TArray<int32>& GetEquippedSkillSlots() const { return EquippedSkillSlots; }
 
+	/** 每个技能选中的符文（技能 ID → 符文 ID） */
+	const TMap<int32, FName>& GetSelectedSkillRunes() const { return SelectedSkillRunes; }
+
+	/** 读档用：恢复技能栏和符文选择（先恢复角色等级再调用）；没解锁的技能 / 符文会被清掉，空槽自动补 */
+	void RestoreLoadout(const TArray<int32>& SavedSlots, const TMap<int32, FName>& SavedRunes);
+
 	/** 将已解锁的技能装备到所属槽位（战斗中切换为不同技能时触发新技能自身冷却） */
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Skills")
 	bool EquipSkillToSlot(int32 SlotIndex, int32 SkillID);

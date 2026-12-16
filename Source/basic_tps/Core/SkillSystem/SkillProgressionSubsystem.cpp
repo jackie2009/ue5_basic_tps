@@ -257,6 +257,23 @@ void USkillProgressionSubsystem::ResetProgression()
 	OnSkillProgressionChanged.Broadcast();
 }
 
+void USkillProgressionSubsystem::RestoreLoadout(const TArray<int32>& SavedSlots, const TMap<int32, FName>& SavedRunes)
+{
+	bProgressionInitialized = true;
+	EquippedSkillSlots = SavedSlots;
+	SelectedSkillRunes = SavedRunes;
+	ReconcileSlotsWithCurrentLevel(true);
+	for (auto It = SelectedSkillRunes.CreateIterator(); It; ++It)
+	{
+		if (It.Value().IsNone() || !IsSkillUnlocked(It.Key()) || !IsSkillRuneUnlocked(It.Value()))
+		{
+			It.RemoveCurrent();
+		}
+	}
+	SyncToCurrentLocalHero();
+	OnSkillProgressionChanged.Broadcast();
+}
+
 void USkillProgressionSubsystem::ReconcileSlotsWithCurrentLevel(bool bAutoFillEmptySlots)
 {
 	const USkillSystemConfigDataAsset* Config = GetConfig();
