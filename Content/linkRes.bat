@@ -17,6 +17,9 @@ MedievalProps_V02_Meshingun
 NordicVillage
 FoliagePack_Meshingun
 NPC_Characters_Pack
+RocksBoulders2
+TwistedTrees
+AnchientRuins
 # RocksBoulders
 # Foliage_Sets
 # OldMines
