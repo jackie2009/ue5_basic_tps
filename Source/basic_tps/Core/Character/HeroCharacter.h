@@ -126,6 +126,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Sprint", meta = (DisplayName = "加速跑每秒体力消耗", ClampMin = "0.0"))
 	float SprintStaminaPerSecond = 5.0f;
 
+	/** 地面普攻从起手速度过渡到动画水平根运动的时间。跳攻保留空中轨迹，落地后再过渡。0 = 关。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Movement", meta = (DisplayName = "出招保留惯性时间（秒）", ClampMin = "0.0", ClampMax = "1.0"))
+	float AttackMomentumCarryTime = 0.25f;
+
+	/** 过渡开始时移动速度的混合权重，1 表示完全继承，0 表示只使用动画。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Movement", meta = (DisplayName = "出招保留惯性比例", ClampMin = "0.0", ClampMax = "1.0"))
+	float AttackMomentumCarryScale = 1.0f;
+
 	/** 体力是否够加速跑（普通区 / 活力区才行，疲劳区 / 无力区不行） */
 	UFUNCTION(BlueprintPure, Category = "Combat|Sprint")
 	bool HasSprintStamina() const;
@@ -465,6 +473,16 @@ public:
 	virtual void SelfOnHurt(float Damage, FVector HitLocation, bool bHitReact = true) override;
 
 private:
+	// 普攻根运动只对本次蒙太奇实例生效。
+	UFUNCTION()
+	void HandleMontageStartedForMomentum(UAnimMontage* Montage);
+	FTransform ProcessRootMotionMomentum(const FTransform& InRootMotion, UCharacterMovementComponent* MoveComp, float DeltaSeconds);
+
+	FVector MomentumCarryVelocity = FVector::ZeroVector;
+	int32 MomentumMontageInstanceID = INDEX_NONE;
+	float MomentumCarryElapsed = 0.0f;
+	float MomentumCarryDuration = 0.0f;
+
 	/** 副手离手计数（SetOffhandAway） */
 	int32 OffhandAwayCount = 0;
 	void HandlePotionInput() { TryDrinkPotion(); }

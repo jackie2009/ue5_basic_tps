@@ -74,6 +74,15 @@ void AHeroCharacter::BeginPlay()
 
 	TryBindCharacterLevel();
 
+	// 只有能接管根运动转换时才监听出招，已有的根运动处理器保持原样。
+	UCharacterMovementComponent* HeroMovement = GetCharacterMovement();
+	UAnimInstance* HeroAnimInstance = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (HeroMovement && HeroAnimInstance && !HeroMovement->ProcessRootMotionPostConvertToWorld.IsBound())
+	{
+		HeroMovement->ProcessRootMotionPostConvertToWorld.BindUObject(this, &AHeroCharacter::ProcessRootMotionMomentum);
+		HeroAnimInstance->OnMontageStarted.AddUniqueDynamic(this, &AHeroCharacter::HandleMontageStartedForMomentum);
+	}
+
 	// 从上一个战斗关卡传送过来：生命 / 体力 / 怒气接着用，不补满
 	if (UStageFlowSubsystem* Flow = UStageFlowSubsystem::Get(this))
 	{
@@ -104,7 +113,92 @@ void AHeroCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	}
 	BoundLevelSubsystem.Reset();
 
+	if (UCharacterMovementComponent* HeroMovement = GetCharacterMovement();
+		HeroMovement && HeroMovement->ProcessRootMotionPostConvertToWorld.IsBoundToObject(this))
+	{
+		HeroMovement->ProcessRootMotionPostConvertToWorld.Unbind();
+	}
+	if (UAnimInstance* HeroAnimInstance = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+	{
+		HeroAnimInstance->OnMontageStarted.RemoveDynamic(this, &AHeroCharacter::HandleMontageStartedForMomentum);
+	}
+
 	Super::EndPlay(EndPlayReason);
+}
+
+static bool HasSkillLockNotify(const UAnimMontage& Montage)
+{
+	return Montage.Notifies.ContainsByPredicate([](const FAnimNotifyEvent& Event)
+	{
+		const auto* Lock = Cast<UANS_CombatActionLock>(Event.NotifyStateClass);
+		return Lock && Lock->LockTag == FCombatTags::State_LockSkill;
+	});
+}
+
+void AHeroCharacter::HandleMontageStartedForMomentum(UAnimMontage* Montage)
+{
+	const FAnimMontageInstance* Instance = GetRootMotionAnimMontageInstance();
+	if (!Instance || Instance->Montage != Montage)
+	{
+		// 独立的上肢槽不打断正在进行的速度过渡。
+		return;
+	}
+	MomentumMontageInstanceID = INDEX_NONE;
+	const UCharacterMovementComponent* MoveComp = GetCharacterMovement();
+	const USkillLogicBase* Logic = SkillComp ? SkillComp->ActiveSkillLogic.Get() : nullptr;
+	if (!MoveComp || !Logic || !IsNormalAttackSkill(Logic->InitEffectContext.SkillBaseVo)
+		|| !HasSkillLockNotify(*Montage) || AttackMomentumCarryTime <= 0.0f || AttackMomentumCarryScale <= 0.0f)
+	{
+		return;
+	}
+	MomentumMontageInstanceID = Instance->GetInstanceID();
+	MomentumCarryVelocity = MoveComp->Velocity;
+	MomentumCarryElapsed = 0.0f;
+	MomentumCarryDuration = AttackMomentumCarryTime;
+}
+
+FTransform AHeroCharacter::ProcessRootMotionMomentum(const FTransform& InRootMotion, UCharacterMovementComponent* MoveComp, float DeltaSeconds)
+{
+	if (MomentumMontageInstanceID == INDEX_NONE || DeltaSeconds <= 0.0f)
+	{
+		return InRootMotion;
+	}
+	const FAnimMontageInstance* Instance = GetRootMotionAnimMontageInstance();
+	if (!Instance || Instance->GetInstanceID() != MomentumMontageInstanceID)
+	{
+		MomentumMontageInstanceID = INDEX_NONE;
+		return InRootMotion;
+	}
+
+	float Weight = 1.0f;
+	if (MoveComp->IsFalling())
+	{
+		// 跳攻沿用物理速度（含撞墙结果），落地后短暂卸力，避免空中刹停或落地滑步。
+		MomentumCarryVelocity = MoveComp->Velocity;
+		MomentumCarryElapsed = 0.0f;
+		MomentumCarryDuration = FMath::Min(MomentumCarryDuration, 0.12f);
+	}
+	else
+	{
+		// 用帧中点采样；慢走时逐渐减弱，原地出刀保留动画本身的跨步。
+		const float MidTime = MomentumCarryElapsed + DeltaSeconds * 0.5f;
+		const float Speed = static_cast<float>(MomentumCarryVelocity.Size2D());
+		Weight = FMath::Clamp(AttackMomentumCarryScale, 0.0f, 1.0f) * FMath::SmoothStep(0.0f, 100.0f, Speed)
+			* (1.0f - FMath::SmoothStep(0.0f, MomentumCarryDuration, MidTime));
+		MomentumCarryElapsed += DeltaSeconds;
+		if (MomentumCarryElapsed >= MomentumCarryDuration)
+		{
+			MomentumMontageInstanceID = INDEX_NONE;
+		}
+	}
+
+	// 水平位移交叉混合，防止跑速与跨步速度相加。高度与转向仍由原根运动和移动组件处理。
+	FTransform Out = InRootMotion;
+	const FVector RootDelta = InRootMotion.GetTranslation();
+	FVector MoveDelta = MomentumCarryVelocity * DeltaSeconds;
+	MoveDelta.Z = RootDelta.Z;
+	Out.SetTranslation(FMath::Lerp(RootDelta, MoveDelta, Weight));
+	return Out;
 }
 
 void AHeroCharacter::PreInitializeComponents()
@@ -376,17 +470,9 @@ void AHeroCharacter::OnJumped_Implementation()
 	Super::OnJumped_Implementation();
 	UEquipmentComponent::TriggerPassives(this, EEquipmentTrigger::Jump);
 	// 实际离地后才淡出已解锁的出招动作，保留举盾等无技能锁的蒙太奇。
-	if (UAnimMontage* Montage = GetCurrentMontage())
+	if (UAnimMontage* Montage = GetCurrentMontage(); Montage && HasSkillLockNotify(*Montage))
 	{
-		const bool bHasSkillLock = Montage->Notifies.ContainsByPredicate([](const FAnimNotifyEvent& Event)
-		{
-			const auto* Lock = Cast<UANS_CombatActionLock>(Event.NotifyStateClass);
-			return Lock && Lock->LockTag == FCombatTags::State_LockSkill;
-		});
-		if (bHasSkillLock)
-		{
-			GetMesh()->GetAnimInstance()->Montage_Stop(0.08f, Montage);
-		}
+		GetMesh()->GetAnimInstance()->Montage_Stop(0.08f, Montage);
 	}
 
 	const int32 JumpCost = GetAdjustedJumpStaminaCost();
