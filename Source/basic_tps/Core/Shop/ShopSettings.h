@@ -48,7 +48,7 @@ public:
 	int32 PotionItemID = 90001;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Potion", meta = (DisplayName = "药水单价", ClampMin = "0"))
-	int32 PotionPrice = 60;
+	int32 PotionPrice = 40;
 
 	// ---- 铁匠
 
@@ -75,15 +75,23 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Blacksmith", meta = (DisplayName = "相当的范围", ClampMin = "0.0"))
 	float SimilarMargin = 0.06f;
 
+	/** 铁匠只进货“底材等级 <= 角色等级 + 此偏移”的装备（Lv.1~5 只出 T1，Lv.6+ 解锁 T2） */
+	UPROPERTY(Config, EditAnywhere, Category = "Blacksmith", meta = (DisplayName = "可进货底材等级偏移"))
+	int32 BlacksmithLevelOffset = 5;
+
 	// ---- 赌博商人
 
 	/** 赌博价 = 白色价值 × 这个倍数 */
 	UPROPERTY(Config, EditAnywhere, Category = "Gamble", meta = (DisplayName = "赌博价倍数", ClampMin = "0.0"))
-	float GamblePriceScale = 4.0f;
+	float GamblePriceScale = 9.0f;
+
+	/** 赌博只上架“底材等级 <= 角色等级 + 此偏移”的底材（Lv.1~5 只出 T1，Lv.6+ 解锁 T2 与首饰） */
+	UPROPERTY(Config, EditAnywhere, Category = "Gamble", meta = (DisplayName = "可赌底材等级偏移"))
+	int32 GambleLevelOffset = 5;
 
 	/** 买下后的品质权重（普通 / 魔法 / 稀有 / 暗金）。不出白色 */
 	UPROPERTY(Config, EditAnywhere, Category = "Gamble", meta = (DisplayName = "赌出品质权重"))
-	TArray<int32> GambleQualityWeights = { 0, 72, 24, 4 };
+	TArray<int32> GambleQualityWeights = { 0, 88, 11, 1 };
 
 	// ---- 交互
 

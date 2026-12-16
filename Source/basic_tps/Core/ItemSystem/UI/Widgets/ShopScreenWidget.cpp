@@ -121,11 +121,14 @@ void UShopScreenWidget::RefreshInfo()
 	{
 		const UShopSubsystem* Shop = UShopSubsystem::Get(this);
 		const int32 Left = Shop ? FMath::CeilToInt(Shop->GetRestockRemaining()) : 0;
-		ShopPanel->SetInfo(FString::Printf(TEXT("下次进货  %02d:%02d"), Left / 60, Left % 60));
+		const int32 MaxLv = Shop ? Shop->GetMaxShopItemLevel(EShopType::Blacksmith) : 1;
+		ShopPanel->SetInfo(FString::Printf(TEXT("下次进货  %02d:%02d    ·    当前进货 ≤ Lv.%d 底材"), Left / 60, Left % 60, MaxLv));
 		break;
 	}
 	case EShopType::Gamble:
 	{
+		const UShopSubsystem* Shop = UShopSubsystem::Get(this);
+		const int32 MaxLv = Shop ? Shop->GetMaxShopItemLevel(EShopType::Gamble) : 1;
 		const TArray<int32>& W = S->GambleQualityWeights;
 		int32 Total = 0;
 		for (const int32 V : W) Total += FMath::Max(0, V);
@@ -138,7 +141,8 @@ void UShopScreenWidget::RefreshInfo()
 					FMath::RoundToInt(100.f * W[Q] / Total)));
 			}
 		}
-		ShopPanel->SetInfo(TEXT("买下才知道品质：") + FString::Join(Parts, TEXT(" · ")));
+		ShopPanel->SetInfo(FString::Printf(TEXT("买下才知道品质：%s    ·    可赌 ≤ Lv.%d 底材"),
+			*FString::Join(Parts, TEXT(" · ")), MaxLv));
 		break;
 	}
 	default:

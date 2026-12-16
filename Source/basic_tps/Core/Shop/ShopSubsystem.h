@@ -74,6 +74,9 @@ public:
 	/** 铁匠离下次进货还有几秒 */
 	float GetRestockRemaining() const;
 
+	/** 该商人当前允许上架的最高底材等级（随角色等级解锁，避免早期越级买/赌高档底材） */
+	int32 GetMaxShopItemLevel(EShopType Type) const;
+
 	bool IsPotionItem(int32 BaseID) const;
 
 	/** 某个商人的货变了（买走、卖进、进货） */
@@ -91,7 +94,8 @@ private:
 	void ComposeOffers(EShopType Type);
 
 	/** 铁匠：给一个部位抽一件，按和身上装备比的档位挑 */
-	bool RollBlacksmithOffer(int32 EquipType, const UEquipmentComponent* Equipment, TSet<int64>& Used, FItemInstance& Out);
+	bool RollBlacksmithOffer(int32 EquipType, int32 MaxBaseLevel, const UEquipmentComponent* Equipment, TSet<int64>& Used, FItemInstance& Out);
+	int32 GetHeroLevel() const;
 	float ScoreItem(const FItemInstance& Item) const;
 	int32 PickWeighted(const TArray<int32>& Weights);
 
@@ -105,6 +109,8 @@ private:
 	TArray<FShopOffer> Composed[3];
 
 	double LastRestockTime = -1.0;
+	int32 CachedBlacksmithMaxLevel = -1;
+	int32 CachedGambleMaxLevel = -1;
 	FRandomStream Rng;
 	FDelegateHandle PreLoadMapHandle;
 };

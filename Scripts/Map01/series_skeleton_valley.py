@@ -30,9 +30,9 @@ HP, ATK_L, ATK_H, DEF, CRIT, ICE, POISON = 1, 3, 4, 5, 7, 16, 43
 #   裸装能打第一关小怪（刀兵 6 下、盾卫 10 下、寒术士 5 下，能挨刀兵 11 下），拿到第一把 T1 武器后刀数减半；
 #   Boss 要有装备才打得过。第二、三关和 Boss 是临时值，待按每关预期装备（含魔法词缀）标定。
 MINIONS = {
-    1: dict(name="骷髅刀兵", hp=38, atk=(14, 18), dfn=8, crit=5, ice=0, view=6, dist=150, exp=120, gold=110),
-    2: dict(name="骷髅盾卫", hp=52, atk=(10, 13), dfn=16, crit=0, ice=0, view=5, dist=140, exp=130, gold=120),
-    3: dict(name="骷髅寒术士", hp=34, atk=(9, 12), dfn=5, crit=5, ice=6, view=9, dist=170, exp=130, gold=120),
+    1: dict(name="骷髅刀兵", hp=38, atk=(14, 18), dfn=8, crit=5, ice=0, view=6, dist=150, exp=120, gold=32),
+    2: dict(name="骷髅盾卫", hp=52, atk=(10, 13), dfn=16, crit=0, ice=0, view=5, dist=140, exp=130, gold=35),
+    3: dict(name="骷髅寒术士", hp=34, atk=(9, 12), dfn=5, crit=5, ice=6, view=9, dist=170, exp=130, gold=35),
 }
 # 关卡缩放
 STAGE = {
@@ -44,9 +44,9 @@ K = lambda lvl: 4 + 7 * lvl
 
 # ---------------- Boss
 BOSSES = {
-    1: dict(name="腐朽骷髅王", lvl=9, hp=440, atk=(22, 30), dfn=16, crit=5, ice=0, poison=0, dist=240, exp=1200, gold=600),
-    2: dict(name="骸骨督军", lvl=14, hp=740, atk=(29, 37), dfn=30, crit=5, ice=0, poison=20, dist=250, exp=2400, gold=1100),
-    3: dict(name="白骨君王", lvl=19, hp=1130, atk=(36, 46), dfn=46, crit=10, ice=10, poison=0, dist=270, exp=4200, gold=1900),
+    1: dict(name="腐朽骷髅王", lvl=9, hp=440, atk=(22, 30), dfn=16, crit=5, ice=0, poison=0, dist=240, exp=1200, gold=180),
+    2: dict(name="骸骨督军", lvl=14, hp=740, atk=(29, 37), dfn=30, crit=5, ice=0, poison=20, dist=250, exp=2400, gold=340),
+    3: dict(name="白骨君王", lvl=19, hp=1130, atk=(36, 46), dfn=46, crit=10, ice=10, poison=0, dist=270, exp=4200, gold=600),
 }
 
 

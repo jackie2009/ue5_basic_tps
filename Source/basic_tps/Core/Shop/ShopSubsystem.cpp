@@ -2,6 +2,7 @@
 
 #include "Data/ItemDatabaseSubsystem.h"
 #include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "Equipment/EquipmentComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -9,6 +10,7 @@
 #include "Inventory/InventoryGridComponent.h"
 #include "UObject/UObjectGlobals.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
+#include "basic_tps/Core/CharacterLevel/CharacterLevelSubsystem.h"
 #include "basic_tps/Core/Shop/ShopSettings.h"
 
 namespace ShopInternal
@@ -154,9 +156,34 @@ float UShopSubsystem::GetRestockRemaining() const
 	return FMath::Max(0.f, static_cast<float>(GetDefault<UShopSettings>()->RestockSeconds - Elapsed));
 }
 
+int32 UShopSubsystem::GetHeroLevel() const
+{
+	const UGameInstance* GI = GetGameInstance();
+	const APlayerController* PC = GI ? GI->GetFirstLocalPlayerController() : nullptr;
+	const ULocalPlayer* LP = PC ? PC->GetLocalPlayer() : nullptr;
+	const UCharacterLevelSubsystem* LevelSub = LP ? LP->GetSubsystem<UCharacterLevelSubsystem>() : nullptr;
+	return LevelSub ? FMath::Max(1, LevelSub->GetCurrentLevel()) : 1;
+}
+
+int32 UShopSubsystem::GetMaxShopItemLevel(EShopType Type) const
+{
+	const UShopSettings* S = GetDefault<UShopSettings>();
+	const int32 HeroLv = GetHeroLevel();
+	if (Type == EShopType::Blacksmith)
+	{
+		return FMath::Max(1, HeroLv + S->BlacksmithLevelOffset);
+	}
+	if (Type == EShopType::Gamble)
+	{
+		return FMath::Max(1, HeroLv + S->GambleLevelOffset);
+	}
+	return MAX_int32;
+}
+
 void UShopSubsystem::RefreshBlacksmithIfDue()
 {
-	if (LastRestockTime < 0.0 || GetRestockRemaining() <= 0.f)
+	const int32 MaxLv = GetMaxShopItemLevel(EShopType::Blacksmith);
+	if (LastRestockTime < 0.0 || GetRestockRemaining() <= 0.f || CachedBlacksmithMaxLevel != MaxLv)
 	{
 		RebuildBlacksmith();
 	}
@@ -173,13 +200,13 @@ void UShopSubsystem::ComposeOffers(EShopType Type)
 void UShopSubsystem::EnsureStaticStock(EShopType Type)
 {
 	const int32 I = ShopInternal::Idx(Type);
-	if (Stock[I].Num() > 0) return;
 	UItemDatabaseSubsystem* DB = GetDB();
 	if (!DB) return;
 	const UShopSettings* S = GetDefault<UShopSettings>();
 
 	if (Type == EShopType::Potion)
 	{
+		if (Stock[I].Num() > 0) return;
 		FShopOffer Offer;
 		Offer.Item = DB->CreateInstance(S->PotionItemID);
 		Offer.Price = S->PotionPrice;
@@ -190,13 +217,32 @@ void UShopSubsystem::EnsureStaticStock(EShopType Type)
 	}
 	else if (Type == EShopType::Gamble)
 	{
-		// 所有能世界掉落的装备底材，各一件白色的样子
+		const int32 MaxBaseLevel = GetMaxShopItemLevel(EShopType::Gamble);
+		if (Stock[I].Num() > 0 && CachedGambleMaxLevel == MaxBaseLevel) return;
+		Stock[I].Reset();
+		CachedGambleMaxLevel = MaxBaseLevel;
+
+		// 只上架“底材等级 <= 当前允许等级”的可世界掉落装备底材，避免早期越级赌出高档底材
 		TArray<const FItemBaseRow*> Bases;
+		int32 LowestDropLevel = MAX_int32;
 		for (const TPair<int32, FItemBaseRow>& Pair : DB->GetAllRows())
 		{
-			if (Pair.Value.IsEquipment() && Pair.Value.bCanWorldDrop)
+			if (!Pair.Value.IsEquipment() || !Pair.Value.bCanWorldDrop) continue;
+			LowestDropLevel = FMath::Min(LowestDropLevel, Pair.Value.Level);
+			if (Pair.Value.Level <= MaxBaseLevel)
 			{
 				Bases.Add(&Pair.Value);
+			}
+		}
+		// 兜底：若配置偏移过小导致货架为空，则退回上架最低档底材
+		if (Bases.IsEmpty() && LowestDropLevel < MAX_int32)
+		{
+			for (const TPair<int32, FItemBaseRow>& Pair : DB->GetAllRows())
+			{
+				if (Pair.Value.IsEquipment() && Pair.Value.bCanWorldDrop && Pair.Value.Level <= LowestDropLevel)
+				{
+					Bases.Add(&Pair.Value);
+				}
 			}
 		}
 		Bases.Sort([](const FItemBaseRow& A, const FItemBaseRow& B)
@@ -254,7 +300,7 @@ float UShopSubsystem::ScoreItem(const FItemInstance& Item) const
 	return FMath::Max(1.f, Base) * (1.f + ShopInternal::AffixScoreBonus * Item.DynamicAttributes.Num());
 }
 
-bool UShopSubsystem::RollBlacksmithOffer(int32 EquipType, const UEquipmentComponent* Equipment, TSet<int64>& Used, FItemInstance& Out)
+bool UShopSubsystem::RollBlacksmithOffer(int32 EquipType, int32 MaxBaseLevel, const UEquipmentComponent* Equipment, TSet<int64>& Used, FItemInstance& Out)
 {
 	UItemDatabaseSubsystem* DB = GetDB();
 	if (!DB) return false;
@@ -263,7 +309,7 @@ bool UShopSubsystem::RollBlacksmithOffer(int32 EquipType, const UEquipmentCompon
 	TArray<const FItemBaseRow*> Bases;
 	for (const TPair<int32, FItemBaseRow>& Pair : DB->GetAllRows())
 	{
-		if (Pair.Value.EquipType == EquipType && Pair.Value.bCanWorldDrop)
+		if (Pair.Value.EquipType == EquipType && Pair.Value.bCanWorldDrop && Pair.Value.Level <= MaxBaseLevel)
 		{
 			Bases.Add(&Pair.Value);
 		}
@@ -314,6 +360,8 @@ bool UShopSubsystem::RollBlacksmithOffer(int32 EquipType, const UEquipmentCompon
 void UShopSubsystem::RebuildBlacksmith()
 {
 	LastRestockTime = FPlatformTime::Seconds();
+	const int32 MaxBaseLevel = GetMaxShopItemLevel(EShopType::Blacksmith);
+	CachedBlacksmithMaxLevel = MaxBaseLevel;
 	const int32 I = ShopInternal::Idx(EShopType::Blacksmith);
 	Stock[I].Reset();
 
@@ -330,7 +378,7 @@ void UShopSubsystem::RebuildBlacksmith()
 		for (int32 n = 0; n < Count; ++n)
 		{
 			FItemInstance Item;
-			if (RollBlacksmithOffer(Types[(Start + n) % TypeCount], Equipment, Used, Item))
+			if (RollBlacksmithOffer(Types[(Start + n) % TypeCount], MaxBaseLevel, Equipment, Used, Item))
 			{
 				Items.Add(MoveTemp(Item));
 			}
