@@ -42,7 +42,7 @@ AMonsterCharacter::AMonsterCharacter()
 {
 	LootDropComp = CreateDefaultSubobject<ULootDropComponent>(TEXT("LootDropComp"));
 
-	// 朝向由 UpdateFacingAndPendingAttack 按转身速度驱动，不跟随 AI 控制器（控制器朝向是瞬间对准焦点的）
+	// 默认由 UpdateFacingAndPendingAttack 驱动。只会向前跑的怪物可在蓝图开启“朝向移动方向”。
 	bUseControllerRotationYaw = false;
 	if (UCharacterMovementComponent* Move = GetCharacterMovement())
 	{
@@ -225,7 +225,13 @@ void AMonsterCharacter::UpdateFacingAndPendingAttack(float DeltaTime)
 		}
 	}
 	FVector Dir = FVector::ZeroVector;
-	if (bCanTurn && Rate > 0.0f)
+	// 开启按移动方向转身时，由 CharacterMovement 沿导航方向转动。
+	// 停步瞄准和招式起手仍使用原来的目标朝向，避免两个系统在绕位时争抢朝向。
+	const UCharacterMovementComponent* MovementComp = GetCharacterMovement();
+	const bool bTurningWithMovement = MovementComp && MovementComp->bOrientRotationToMovement
+		&& !bTracking && !bPendingAttack
+		&& (GetVelocity().SizeSquared2D() > 100.0f || !MovementComp->GetCurrentAcceleration().IsNearlyZero());
+	if (bCanTurn && Rate > 0.0f && !bTurningWithMovement)
 	{
 		if (Target && bFaceMovement && !bTracking && !bPendingAttack && GetVelocity().SizeSquared2D() > 900.0f)
 		{

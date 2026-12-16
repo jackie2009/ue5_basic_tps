@@ -478,8 +478,8 @@ def rebuild_boss_bp(abp):
         # 高战斗欲望 + 沉稳压迫感
         attack_moves=boss_moves,
         ranged_fighter=False,
-        turn_rate_deg_per_sec=150.0,
-        turn_acceleration=540.0,
+        turn_rate_deg_per_sec=390.0,
+        turn_acceleration=2400.0,
         attack_facing_tolerance=22.0,
         attack_delay_min=0.08,
         attack_delay_max=0.22,
