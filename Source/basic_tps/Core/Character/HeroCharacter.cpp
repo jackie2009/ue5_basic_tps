@@ -1321,6 +1321,11 @@ bool AHeroCharacter::TryDrinkPotion()
 	{
 		return false;
 	}
+	// 满血时不让喝药，避免浪费药水
+	if (CharacterDataComp && CharacterDataComp->GetCurrentHP() >= CharacterDataComp->GetMaxHP())
+	{
+		return false;
+	}
 	if (const UCharacterMovementComponent* Move = GetCharacterMovement())
 	{
 		if (Move->IsFalling())

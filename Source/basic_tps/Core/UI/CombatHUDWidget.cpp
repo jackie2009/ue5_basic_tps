@@ -954,7 +954,9 @@ void UCombatHUDWidget::UpdatePotionSlot(AHeroCharacter* InHero)
 	}
 	if (IsValid(PotionHotkeyText))
 	{
-		const bool bUsable = InHero->PotionCharges > 0 && Remain <= 0.0f;
+		const bool bNeedsHeal = !IsValid(InHero->CharacterDataComp)
+			|| InHero->CharacterDataComp->GetCurrentHP() < InHero->CharacterDataComp->GetMaxHP();
+		const bool bUsable = InHero->PotionCharges > 0 && Remain <= 0.0f && bNeedsHeal;
 		PotionHotkeyText->SetRenderOpacity(bUsable ? 1.0f : 0.58f);
 	}
 }
