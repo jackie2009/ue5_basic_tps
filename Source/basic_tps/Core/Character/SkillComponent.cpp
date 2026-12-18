@@ -5,6 +5,10 @@
 
 #include "Equipment/EquipmentComponent.h"
 #include "Equipment/EquipmentPassive.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimNotifies/AnimNotifyState.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "CombatCharacter.h"
 #include "CombatComponent.h"
 #include "HeroCharacter.h"
@@ -13,6 +17,7 @@
 #include "basic_tps/Core/Effect/MagicEffect.h"
 #include "basic_tps/Core/Effect/SkillLogicBase.h"
 #include "basic_tps/Core/NotifyState/CombatGameplayTags.h"
+#include "basic_tps/Core/SkillSystem/Notifies/AN_SkillAreaHit.h"
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 #include "basic_tps/Core/SkillSystem/SkillSystemConfigDataAsset.h"
 #include "basic_tps/Core/TableData/SkillBaseVo.h"
@@ -23,11 +28,8 @@
 // Sets default values for this component's properties
 USkillComponent::USkillComponent()
 {
-	// Set this component to be initialized when the game starts, and to be ticked every frame.  You can turn these features
-	// off to improve performance if you don't need them.
-	PrimaryComponentTick.bCanEverTick = false;
- 
-	// ...
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = false;
 }
 
 
@@ -38,6 +40,104 @@ void USkillComponent::BeginPlay()
 
 	// ...
 	
+}
+
+namespace SkillComponentInternal
+{
+	bool ResolveWeaponSwingFinishTime(const UAnimMontage* Montage, float& OutTime)
+	{
+		if (!Montage) return false;
+		for (const FAnimNotifyEvent& Event : Montage->Notifies)
+		{
+			if (Event.NotifyStateClass && Event.NotifyStateClass->GetClass()->GetName().Contains(TEXT("WeaponTrace")))
+			{
+				const float EndTime = Event.GetEndTriggerTime();
+				if (EndTime > 0.0f)
+				{
+					OutTime = EndTime;
+					return true;
+				}
+			}
+		}
+		for (const FAnimNotifyEvent& Event : Montage->Notifies)
+		{
+			if (Cast<UAN_SkillAreaHit>(Event.Notify.Get()))
+			{
+				const float HitTime = Event.GetTriggerTime();
+				if (HitTime > 0.0f)
+				{
+					OutTime = HitTime;
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+}
+
+void USkillComponent::CancelPendingWeaponAttackPassive()
+{
+	bPendingWeaponAttackPassive = false;
+	PendingWeaponPassiveHero.Reset();
+	PendingWeaponPassiveTarget.Reset();
+	PendingWeaponPassiveMontage.Reset();
+	PendingWeaponPassiveTriggerTime = 0.0f;
+	SetComponentTickEnabled(false);
+}
+
+bool USkillComponent::TryScheduleWeaponAttackPassive(AHeroCharacter* HeroAttacker, ACombatCharacter* PassiveTarget)
+{
+	CancelPendingWeaponAttackPassive();
+	USkeletalMeshComponent* HeroMesh = HeroAttacker ? HeroAttacker->GetMesh() : nullptr;
+	UAnimInstance* AnimInst = HeroMesh ? HeroMesh->GetAnimInstance() : nullptr;
+	const UAnimMontage* ActiveMontage = AnimInst ? AnimInst->GetCurrentActiveMontage() : nullptr;
+	float SwingFinishTime = 0.0f;
+	if (!ActiveMontage || !SkillComponentInternal::ResolveWeaponSwingFinishTime(ActiveMontage, SwingFinishTime))
+	{
+		return false;
+	}
+
+	const FAnimMontageInstance* MontageInst = AnimInst->GetActiveInstanceForMontage(ActiveMontage);
+	if (!MontageInst || MontageInst->GetPosition() >= SwingFinishTime)
+	{
+		return false;
+	}
+
+	PendingWeaponPassiveHero = HeroAttacker;
+	PendingWeaponPassiveTarget = PassiveTarget;
+	PendingWeaponPassiveMontage = ActiveMontage;
+	PendingWeaponPassiveTriggerTime = SwingFinishTime;
+	bPendingWeaponAttackPassive = true;
+	SetComponentTickEnabled(true);
+	return true;
+}
+
+void USkillComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (!bPendingWeaponAttackPassive)
+	{
+		SetComponentTickEnabled(false);
+		return;
+	}
+
+	AHeroCharacter* Hero = PendingWeaponPassiveHero.Get();
+	const UAnimMontage* Montage = PendingWeaponPassiveMontage.Get();
+	const USkeletalMeshComponent* HeroMesh = Hero ? Hero->GetMesh() : nullptr;
+	const UAnimInstance* AnimInst = HeroMesh ? HeroMesh->GetAnimInstance() : nullptr;
+	const FAnimMontageInstance* MontageInst = (AnimInst && Montage) ? AnimInst->GetActiveInstanceForMontage(Montage) : nullptr;
+	if (!IsValid(Hero) || !Hero->IsAlive() || !AnimInst || AnimInst->GetCurrentActiveMontage() != Montage || !MontageInst)
+	{
+		CancelPendingWeaponAttackPassive();
+		return;
+	}
+
+	if (MontageInst->GetPosition() >= PendingWeaponPassiveTriggerTime)
+	{
+		ACombatCharacter* TargetActor = PendingWeaponPassiveTarget.Get();
+		CancelPendingWeaponAttackPassive();
+		UEquipmentComponent::TriggerPassives(Hero, EEquipmentTrigger::WeaponAttack, TargetActor);
+	}
 }
 
 bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 ReservedLevel, ACombatCharacter* TryToTarget)
@@ -193,7 +293,10 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Res
         }
         else if (SkillLogicData->AttackSource == ESkillAttackSource::Weapon || HeroAttacker->IsNormalAttackSkill(SkillVo))
         {
-            UEquipmentComponent::TriggerPassives(HeroAttacker, EEquipmentTrigger::WeaponAttack, InitSkillVfxContext.TargetActor);
+            if (!TryScheduleWeaponAttackPassive(HeroAttacker, InitSkillVfxContext.TargetActor))
+            {
+                UEquipmentComponent::TriggerPassives(HeroAttacker, EEquipmentTrigger::WeaponAttack, InitSkillVfxContext.TargetActor);
+            }
         }
     }
     return true;

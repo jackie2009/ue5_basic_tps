@@ -12,6 +12,8 @@ class AMagicEffect;
 class USkillVfxDataAsset;
 struct FCombatResult;
 class ACombatCharacter;
+class AHeroCharacter;
+class UAnimMontage;
 USTRUCT(BlueprintType)
 struct FSkillChargeState {
 	GENERATED_BODY() // 必须加这个，用来注入反射代码
@@ -41,6 +43,7 @@ public:
 protected:
 	// Called when the game starts
 	virtual void BeginPlay() override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 	
 public:
@@ -79,8 +82,20 @@ public:
 	/** 技能表 skillVisualDataID 指向的技能逻辑蓝图类默认对象（“weapon” 普攻没有固定蓝图，返回空） */
 	static USkillLogicBase* LoadSkillLogicCDO(const struct FSkillBaseVo* SkillVo);
 private:
+	bool TryScheduleWeaponAttackPassive(AHeroCharacter* HeroAttacker, ACombatCharacter* PassiveTarget);
+	void CancelPendingWeaponAttackPassive();
+
 	UPROPERTY()
 	TMap<int32, FSkillChargeState> SkillChargeStateMap;
+
+	UPROPERTY(Transient)
+	TWeakObjectPtr<AHeroCharacter> PendingWeaponPassiveHero;
+	UPROPERTY(Transient)
+	TWeakObjectPtr<ACombatCharacter> PendingWeaponPassiveTarget;
+	UPROPERTY(Transient)
+	TWeakObjectPtr<const UAnimMontage> PendingWeaponPassiveMontage;
+	float PendingWeaponPassiveTriggerTime = 0.0f;
+	bool bPendingWeaponAttackPassive = false;
 };
 
 
