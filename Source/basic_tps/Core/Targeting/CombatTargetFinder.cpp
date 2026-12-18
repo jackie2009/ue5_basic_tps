@@ -2,24 +2,27 @@
 
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "basic_tps/Core/Character/CombatCharacter.h"
 #include "basic_tps/Core/SkillSystem/Notifies/SkillAreaHit.h"
 
 namespace CombatTargetFinderInternal
 {
 	// 目标选择规则：改这里的权重即可统一调整所有使用该函数的技能。
-	constexpr float DistanceWeight = 1.0f;
-	constexpr float AngleWeight = 0.0f;
-	// 距离完全相同时用角度决胜，保证结果稳定
-	constexpr float AngleTieBreak = 0.001f;
+	constexpr float HeroAngleWeight = 0.6f;
+	constexpr float DistanceWeight = 0.3f;
+	constexpr float CameraAngleWeight = 0.1f;
+	// 综合评分完全相同时用距离决胜，保证结果稳定
+	constexpr float DistanceTieBreak = 0.001f;
 }
 
-float UCombatTargetFinder::ScoreTarget(float DistanceRatio, float AngleRatio)
+float UCombatTargetFinder::ScoreTarget(float DistanceRatio, float AngleRatio, float CameraAngleRatio)
 {
 	using namespace CombatTargetFinderInternal;
 	const float D = FMath::Clamp(DistanceRatio, 0.0f, 1.0f);
-	const float A = FMath::Clamp(AngleRatio, 0.0f, 1.0f);
-	return DistanceWeight * D + AngleWeight * A + AngleTieBreak * A;
+	const float H = FMath::Clamp(AngleRatio, 0.0f, 1.0f);
+	const float C = FMath::Clamp(CameraAngleRatio, 0.0f, 1.0f);
+	return HeroAngleWeight * H + DistanceWeight * D + CameraAngleWeight * C + DistanceTieBreak * D;
 }
 
 bool UCombatTargetFinder::IsInCone(const FVector& Origin, const FVector& Forward, const FVector& TargetLocation,
@@ -48,6 +51,19 @@ ACombatCharacter* UCombatTargetFinder::FindBestHostileInCone(ACombatCharacter* S
 	const FVector Origin = Source->GetActorLocation();
 	if (Forward.IsNearlyZero()) Forward = Source->GetActorForwardVector();
 
+	FVector CameraForward = FVector::ZeroVector;
+	if (const APlayerController* PC = Cast<APlayerController>(Source->GetController()))
+	{
+		FVector CamLoc;
+		FRotator CamRot;
+		PC->GetPlayerViewPoint(CamLoc, CamRot);
+		CameraForward = CamRot.Vector().GetSafeNormal2D();
+	}
+
+	FVector EyeLoc;
+	FRotator EyeRot;
+	Source->GetActorEyesViewPoint(EyeLoc, EyeRot);
+
 	TArray<FOverlapResult> Overlaps;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(CombatTargetFinder), false, Source);
 	World->OverlapMultiByObjectType(Overlaps, Origin, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
@@ -63,10 +79,28 @@ ACombatCharacter* UCombatTargetFinder::FindBestHostileInCone(ACombatCharacter* S
 
 		float Distance = 0.0f;
 		float Angle = 0.0f;
-		if (!IsInCone(Origin, Forward, Candidate->GetActorLocation(), MaxDistance, HalfAngleDegrees, Distance, Angle)) continue;
+		const FVector CandidateLoc = Candidate->GetActorLocation();
+		if (!IsInCone(Origin, Forward, CandidateLoc, MaxDistance, HalfAngleDegrees, Distance, Angle)) continue;
+
+		// 视线检查：不隔墙选目标
+		FCollisionQueryParams SightParams(SCENE_QUERY_STAT(CombatTargetFinderSight), false, Source);
+		SightParams.AddIgnoredActor(Candidate);
+		FVector TargetEyeLoc;
+		FRotator TargetEyeRot;
+		Candidate->GetActorEyesViewPoint(TargetEyeLoc, TargetEyeRot);
+		if (World->LineTraceTestByChannel(EyeLoc, TargetEyeLoc, ECC_Visibility, SightParams)) continue;
 
 		const float AngleRatio = HalfAngleDegrees >= 180.0f ? Angle / 180.0f : Angle / FMath::Max(HalfAngleDegrees, 1.0f);
-		const float Score = ScoreTarget(Distance / MaxDistance, AngleRatio);
+		float CameraAngleRatio = 0.0f;
+		if (!CameraForward.IsNearlyZero() && Distance >= KINDA_SMALL_NUMBER)
+		{
+			FVector ToTarget = CandidateLoc - Origin;
+			ToTarget.Z = 0.0;
+			const double CamCos = FVector::DotProduct(ToTarget / Distance, CameraForward);
+			const float CamAngleDeg = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(CamCos, -1.0, 1.0)));
+			CameraAngleRatio = CamAngleDeg / 180.0f;
+		}
+		const float Score = ScoreTarget(Distance / MaxDistance, AngleRatio, CameraAngleRatio);
 		if (Score < BestScore)
 		{
 			BestScore = Score;

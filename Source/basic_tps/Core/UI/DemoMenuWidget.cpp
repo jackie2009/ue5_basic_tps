@@ -17,6 +17,10 @@ void UDemoMenuWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
 	ContinueButton->OnClicked.AddDynamic(this, &UDemoMenuWidget::HandleContinue);
+	if (ReturnToCampButton)
+	{
+		ReturnToCampButton->OnClicked.AddDynamic(this, &UDemoMenuWidget::HandleReturnToCamp);
+	}
 	QuitButton->OnClicked.AddDynamic(this, &UDemoMenuWidget::HandleQuit);
 	PreviousQualityButton->OnClicked.AddDynamic(this, &UDemoMenuWidget::PreviousQuality);
 	NextQualityButton->OnClicked.AddDynamic(this, &UDemoMenuWidget::NextQuality);
@@ -26,6 +30,11 @@ void UDemoMenuWidget::NativeOnInitialized()
 void UDemoMenuWidget::HandleContinue()
 {
 	OnContinue.ExecuteIfBound();
+}
+
+void UDemoMenuWidget::HandleReturnToCamp()
+{
+	OnReturnToCamp.ExecuteIfBound();
 }
 
 void UDemoMenuWidget::HandleQuit()

@@ -8,7 +8,7 @@ class ACombatCharacter;
 
 /**
  * 技能用的通用"最优目标查找"：以施法者为原点，在 距离 + 左右夹角 范围内挑一个敌对存活角色。
- * 挑选规则只在 ScoreTarget 里一处定义，以后调整 距离/角度 的权重只改它。
+ * 挑选规则只在 ScoreTarget 里一处定义（主角朝向 0.6 + 距离 0.3 + 镜头朝向 0.1）。
  * 不依赖锁定目标，也不会转动角色（要不要转向由调用的技能蓝图自己决定）。
  */
 UCLASS()
@@ -30,13 +30,13 @@ public:
 		FVector Forward, const TSet<AActor*>& Ignore);
 
 	/**
-	 * 候选目标评分，越低越优。距离与角度的权重规则集中在这里：目前只看距离（最近的优先），
-	 * 角度只在距离相同时拿来决胜；以后想让"更正对面前"的优先，调这里的两个权重即可。
-	 * @param DistanceRatio  距离 / 最大距离，0~1
-	 * @param AngleRatio  偏离朝向的角度 / 半角，0~1
+	 * 候选目标评分，越低越优。权重：主角朝向重合度 0.6 + 敌人距离 0.3 + 镜头朝向重合度 0.1。
+	 * @param DistanceRatio     距离 / 最大距离，0~1
+	 * @param AngleRatio        偏离主角/施法朝向的角度 / 半角，0~1
+	 * @param CameraAngleRatio  偏离镜头朝向的角度 / 180°，0~1（无本地玩家镜头时传 0）
 	 */
 	UFUNCTION(BlueprintPure, Category = "Combat|Targeting")
-	static float ScoreTarget(float DistanceRatio, float AngleRatio);
+	static float ScoreTarget(float DistanceRatio, float AngleRatio, float CameraAngleRatio = 0.0f);
 
 	/** 目标是否落在 水平距离 MaxDistance、偏离朝向 HalfAngleDegrees 之内；输出实际距离与偏角 */
 	static bool IsInCone(const FVector& Origin, const FVector& Forward, const FVector& TargetLocation,

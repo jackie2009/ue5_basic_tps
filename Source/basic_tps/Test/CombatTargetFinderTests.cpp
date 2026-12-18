@@ -45,11 +45,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCombatTargetFinderRule, "BasicTPS.Targeting.Co
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FCombatTargetFinderRule::RunTest(const FString& Parameters)
 {
-	// 目前规则：距离优先，距离相同才比角度
-	TestTrue(TEXT("Nearer target beats a farther one even when it is off-axis"),
-		UCombatTargetFinder::ScoreTarget(0.3f, 1.0f) < UCombatTargetFinder::ScoreTarget(0.5f, 0.0f));
-	TestTrue(TEXT("Same distance: smaller angle wins"),
+	// 目前规则：主角朝向 0.6 + 距离 0.3 + 镜头朝向 0.1
+	TestTrue(TEXT("On-axis target beats slightly nearer off-axis target"),
+		UCombatTargetFinder::ScoreTarget(0.5f, 0.0f) < UCombatTargetFinder::ScoreTarget(0.3f, 1.0f));
+	TestTrue(TEXT("Same hero angle: nearer target wins"),
+		UCombatTargetFinder::ScoreTarget(0.2f, 0.5f) < UCombatTargetFinder::ScoreTarget(0.8f, 0.5f));
+	TestTrue(TEXT("Same distance: smaller hero angle wins"),
 		UCombatTargetFinder::ScoreTarget(0.5f, 0.2f) < UCombatTargetFinder::ScoreTarget(0.5f, 0.8f));
+	TestTrue(TEXT("Same distance and hero angle: camera-aligned target wins"),
+		UCombatTargetFinder::ScoreTarget(0.5f, 0.5f, 0.1f) < UCombatTargetFinder::ScoreTarget(0.5f, 0.5f, 0.8f));
 
 	float Distance = 0.f, Angle = 0.f;
 	const FVector Forward(1, 0, 0);
@@ -80,16 +84,16 @@ bool FCombatTargetFinderWorld::RunTest(const FString& Parameters)
 
 	TSet<AActor*> NoIgnore;
 	ACombatCharacter* Picked = UCombatTargetFinder::FindBestHostileInCone(Hero, 500.f, 45.f, FVector::ZeroVector, NoIgnore);
-	TestEqual(TEXT("Nearest hostile in cone wins, allies / dead / out-of-cone / out-of-range skipped"), Picked, Diagonal);
+	TestEqual(TEXT("Aligned hostile in cone beats slightly nearer off-axis one, allies / dead / out-of-cone / out-of-range skipped"), Picked, Straight);
 
 	TSet<AActor*> Ignore;
-	Ignore.Add(Diagonal);
-	TestEqual(TEXT("Ignore set is honoured"), UCombatTargetFinder::FindBestHostileInCone(Hero, 500.f, 45.f, FVector::ZeroVector, Ignore), Straight);
+	Ignore.Add(Straight);
+	TestEqual(TEXT("Ignore set is honoured"), UCombatTargetFinder::FindBestHostileInCone(Hero, 500.f, 45.f, FVector::ZeroVector, Ignore), Diagonal);
 
 	TestEqual(TEXT("Explicit forward overrides actor facing"),
 		UCombatTargetFinder::FindBestHostileInCone(Hero, 500.f, 45.f, FVector(0, 1, 0), NoIgnore), Wide);
 	TestEqual(TEXT("Narrow cone with longer range still picks the nearer of two aligned targets"),
-		UCombatTargetFinder::FindBestHostileInCone(Hero, 700.f, 5.f, FVector(1, 0, 0), Ignore), Straight);
+		UCombatTargetFinder::FindBestHostileInCone(Hero, 700.f, 5.f, FVector(1, 0, 0), NoIgnore), Straight);
 	TestNull(TEXT("Nothing in cone returns null"),
 		UCombatTargetFinder::FindBestHostileInCone(Hero, 500.f, 45.f, FVector(-1, 0, 0), NoIgnore));
 	(void)Far; (void)Pet;

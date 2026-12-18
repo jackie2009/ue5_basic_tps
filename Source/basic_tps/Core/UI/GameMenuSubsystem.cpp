@@ -116,6 +116,10 @@ void UGameMenuSubsystem::ShowDemoMenu(bool bIntro)
 	bShowingIntro = bIntro;
 	bPreviousCursor = PC->bShowMouseCursor;
 	Menu->OnContinue.BindUObject(this, &UGameMenuSubsystem::ContinueGame);
+	if (!bIntro)
+	{
+		Menu->OnReturnToCamp.BindUObject(this, &UGameMenuSubsystem::ReturnToCamp);
+	}
 	Menu->SetIsFocusable(true);
 	Menu->AddToViewport(100);
 	FInputModeUIOnly Mode;
@@ -142,6 +146,26 @@ void UGameMenuSubsystem::ContinueGame()
 	{
 		UGameplayStatics::SetGamePaused(PC, false);
 	}
+}
+
+void UGameMenuSubsystem::ReturnToCamp()
+{
+	APlayerController* PC = GetPlayerController();
+	if (!PC || !DemoMenu || bShowingIntro) return;
+	const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
+	if (!Settings || Settings->CampLevel.IsNull())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[GameMenu] SkillSystemSettings.CampLevel 未配置，无法返回营地"));
+		return;
+	}
+	DemoMenu->RemoveFromParent();
+	DemoMenu = nullptr;
+	PC->SetIgnoreLookInput(false);
+	PC->SetIgnoreMoveInput(false);
+	PC->SetShowMouseCursor(bPreviousCursor);
+	PC->SetInputMode(FInputModeGameOnly());
+	UGameplayStatics::SetGamePaused(PC, false);
+	UGameplayStatics::OpenLevelBySoftObjectPtr(PC, Settings->CampLevel);
 }
 
 APlayerController* UGameMenuSubsystem::GetPlayerController() const

@@ -65,6 +65,7 @@ private:
 	void ShowIntro();
 	void ShowDemoMenu(bool bIntro);
 	void ContinueGame();
+	void ReturnToCamp();
 
 	UPROPERTY(Transient)
 	TObjectPtr<UDemoMenuWidget> DemoMenu;

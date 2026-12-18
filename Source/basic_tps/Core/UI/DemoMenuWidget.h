@@ -15,6 +15,8 @@ class BASIC_TPS_API UDemoMenuWidget : public UUserWidget
 
 public:
 	FSimpleDelegate OnContinue;
+	/** 暂停页按钮：返回营地 */
+	FSimpleDelegate OnReturnToCamp;
 
 protected:
 	virtual void NativeOnInitialized() override;
@@ -33,6 +35,9 @@ private:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> ContinueButton;
 
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> ReturnToCampButton;
+
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> QuitButton;
 
@@ -47,6 +52,9 @@ private:
 
 	UFUNCTION()
 	void HandleContinue();
+
+	UFUNCTION()
+	void HandleReturnToCamp();
 
 	UFUNCTION()
 	void HandleQuit();
