@@ -82,7 +82,7 @@ void USkillComponent::CancelPendingWeaponAttackPassive()
 	PendingWeaponPassiveTarget.Reset();
 	PendingWeaponPassiveMontage.Reset();
 	PendingWeaponPassiveTriggerTime = 0.0f;
-	SetComponentTickEnabled(false);
+	SetComponentTickEnabled(!ActiveFields.IsEmpty());
 }
 
 bool USkillComponent::TryScheduleWeaponAttackPassive(AHeroCharacter* HeroAttacker, ACombatCharacter* PassiveTarget)
@@ -112,12 +112,52 @@ bool USkillComponent::TryScheduleWeaponAttackPassive(AHeroCharacter* HeroAttacke
 	return true;
 }
 
+void USkillComponent::TrackField(AMagicEffect* Field)
+{
+	ActiveFields.Add(Field);
+	SetComponentTickEnabled(true);
+}
+
+bool USkillComponent::IsInsideField() const
+{
+	if (!GetOwner()) return false;
+	const FVector Point = GetOwner()->GetActorLocation();
+	for (const auto& Weak : ActiveFields)
+	{
+		const AMagicEffect* Field = Weak.Get();
+		if (!Field) continue;
+		const FVector Offset = Point - Field->GetActorLocation();
+		if (FMath::Abs(Offset.Z) < 200.f && Offset.SizeSquared2D() <= FMath::Square(Field->FieldRadius)) return true;
+	}
+	return false;
+}
+
 void USkillComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	ActiveFields.RemoveAllSwap([](const auto& Weak) { return !Weak.IsValid(); });
+	if (IsInsideField())
+	{
+		const auto* Progress = USkillProgressionSubsystem::GetForActor(GetOwner());
+		const float Rate = Progress ? Progress->EquippedBonus(TEXT("FieldRecoveryPercent")) / 100.f : 0.f;
+		if (Rate > 0.f && Progress->GetConfig())
+		{
+			const float Now = GetWorld()->GetTimeSeconds();
+			for (auto& Pair : SkillChargeStateMap)
+			{
+				int32 SlotIndex = INDEX_NONE;
+				Progress->GetConfig()->FindSkillEntry(Pair.Key, &SlotIndex);
+				if (SlotIndex != 1 && SlotIndex != 2) continue;
+				auto& Charge = Pair.Value;
+				const float Full = Now - Charge.MaxCharges * Charge.RechargeDuration;
+				if (Charge.LastRechargeStartTime > Full)
+					Charge.LastRechargeStartTime = FMath::Max(Full, Charge.LastRechargeStartTime - DeltaTime * Rate);
+			}
+		}
+	}
 	if (!bPendingWeaponAttackPassive)
 	{
-		SetComponentTickEnabled(false);
+		SetComponentTickEnabled(!ActiveFields.IsEmpty());
 		return;
 	}
 
@@ -203,25 +243,11 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Res
     if (IsValid(SkillLogicData) && SkillLogicData->HasAnyFlags(RF_ClassDefaultObject))
     {
         SkillLogicData = NewObject<USkillLogicBase>(Attacker, SkillLogicData->GetClass());
-        // 英雄技能：叠加已选中的技能符文（可被首饰强化）及佩戴的首饰通用战纹
         if (HeroAttacker)
         {
-            if (const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(HeroAttacker))
+            if (const auto* SkillSub = USkillProgressionSubsystem::GetForActor(HeroAttacker))
             {
-                if (const USkillSystemConfigDataAsset* SkillConfig = SkillSub->GetConfig())
-                {
-                    int32 OwningSlot = INDEX_NONE;
-                    SkillConfig->FindSkillEntry(SkillID, &OwningSlot);
-                    TArray<TPair<const FWarRuneEntry*, int32>> ActiveRunes;
-                    SkillSub->CollectActiveRunes(SkillID, OwningSlot, ActiveRunes);
-                    for (const TPair<const FWarRuneEntry*, int32>& Pair : ActiveRunes)
-                    {
-                        if (Pair.Key)
-                        {
-                            SkillLogicData->ApplyVariableBonus(Pair.Key->GetBonus(Pair.Value), Pair.Key->ModifierClass);
-                        }
-                    }
-                }
+                SkillSub->ApplyCastRunes(*SkillLogicData, SkillID);
             }
         }
     }
@@ -287,6 +313,14 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Res
     ActiveSkillLogic->ExecuteOnStart();
     if (HeroAttacker)
     {
+        if (const auto* Progress = USkillProgressionSubsystem::GetForActor(HeroAttacker))
+        {
+            Progress->ApplyCastBuffs(HeroAttacker, SkillLogicData);
+        }
+        if (SkillLogicData->Bonus(TEXT("TriggerJump")) > 0.f)
+        {
+            UEquipmentComponent::TriggerPassives(HeroAttacker, EEquipmentTrigger::Jump, nullptr, nullptr, true);
+        }
         if (SkillLogicData->AttackSource == ESkillAttackSource::Shield)
         {
             UEquipmentComponent::TriggerPassives(HeroAttacker, EEquipmentTrigger::ShieldAttack, InitSkillVfxContext.TargetActor);

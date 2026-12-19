@@ -616,7 +616,11 @@ bool FSplineLayoutStraightLevelTest::RunTest(const FString& Parameters)
 	IgnoreRoot->SetRootComponent(IgnoreRootComponent);
 	IgnoreRootComponent->SetMobility(EComponentMobility::Static);
 	IgnoreRootComponent->RegisterComponent();
+#if WITH_EDITOR
 	IgnoreRoot->SetActorLabel(TEXT("Donot_Layout"));
+#else
+	IgnoreRoot->Rename(TEXT("Donot_Layout"));
+#endif
 	AStaticMeshActor* Ignored = AuthorWorld.World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), FTransform(FVector(220.f, 30.f, 0.f)), AuthorParams);
 	Ignored->GetStaticMeshComponent()->SetStaticMesh(Mesh);
 	Ignored->AttachToActor(IgnoreRoot, FAttachmentTransformRules::KeepWorldTransform);

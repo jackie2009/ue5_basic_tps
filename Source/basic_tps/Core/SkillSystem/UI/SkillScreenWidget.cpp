@@ -270,7 +270,6 @@ void USkillScreenWidget::RefreshOverviewPage()
 			TEXT("普通攻击"),
 			GetNormalAttackIcon(),
 			FString(),
-			false,
 			1, 1, 1, true);
 		AddCardToRow(bUseSplitRows ? MouseSlotsBox.Get() : SlotTabsBox.Get(), LmbCard, true, 22.0f);
 	}
@@ -282,11 +281,8 @@ void USkillScreenWidget::RefreshOverviewPage()
 		USkillSlotTabWidget* Card = CreateWidget<USkillSlotTabWidget>(this, SkillSlotTabClass);
 		if (!Card) continue;
 
-		const int32 EquippedID = Subsystem->GetEquippedSkill(SlotIdx);
 		const FString EquippedName = Subsystem->GetEquippedSkillDisplayName(SlotIdx);
 		const FString RuneName = Subsystem->GetEquippedSlotRuneDisplayName(SlotIdx);
-		const FName SelectedRuneID = EquippedID > 0 ? Subsystem->GetSelectedSkillRune(EquippedID) : NAME_None;
-		const bool bEmpowered = !SelectedRuneID.IsNone() && Subsystem->HasJewelryWarRune(SelectedRuneID);
 
 		int32 UnlockedCount = 0;
 		int32 TotalCount = 0;
@@ -299,7 +295,6 @@ void USkillScreenWidget::RefreshOverviewPage()
 			EquippedName,
 			Subsystem->GetEquippedSkillIcon(SlotIdx),
 			RuneName,
-			bEmpowered,
 			UnlockedCount,
 			TotalCount,
 			Subsystem->GetSlotEarliestUnlockLevel(SlotIdx),
@@ -330,7 +325,7 @@ void USkillScreenWidget::RefreshOverviewPage()
 		const FString Summary = Subsystem->DescribeAllEquippedJewelryWarRunes();
 		if (Summary.IsEmpty())
 		{
-			JewelryRunesSummaryText->SetText(FText::FromString(TEXT("佩戴带有战纹的戒指或项链，可强化符文或获得额外增益。")));
+			JewelryRunesSummaryText->SetText(FText::FromString(TEXT("首饰战纹可同时强化同标签的技能和装备被动，同名取最高档。")));
 			JewelryRunesSummaryText->SetColorAndOpacity(FSlateColor(FLinearColor(0.46f, 0.54f, 0.56f, 1.0f)));
 		}
 		else
@@ -452,7 +447,8 @@ void USkillScreenWidget::RefreshDetailPanel()
 	}
 	if (DetailSkillNameText)
 	{
-		DetailSkillNameText->SetText(State.DisplayName);
+		DetailSkillNameText->SetText(FText::FromString(State.DisplayName.ToString() + TEXT(" ") + State.TagLabels));
+		DetailSkillNameText->SetColorAndOpacity(FSlateColor(State.bTagEnhanced ? FLinearColor(1.f, .72f, .18f) : FLinearColor::White));
 	}
 	if (DetailTierText)
 	{
@@ -476,7 +472,7 @@ void USkillScreenWidget::RefreshDetailPanel()
 		const FString GeneralRunes = Subsystem->DescribeActiveGeneralWarRunes(State.SkillID);
 		if (!GeneralRunes.IsEmpty())
 		{
-			Desc += FString::Printf(TEXT("   （生效首饰通用战纹：%s）"), *GeneralRunes);
+			Desc += FString::Printf(TEXT("   （生效战纹：%s）"), *GeneralRunes);
 		}
 		DetailDescText->SetText(FText::FromString(Desc));
 	}
@@ -647,40 +643,18 @@ void USkillScreenWidget::RefreshRuneDetail(const TArray<FSkillRuneViewState>& Ru
 		{
 			Title += FString::Printf(TEXT("   ·   Lv.%d 解锁"), ActiveOpt->UnlockLevel);
 		}
-		else if (ActiveOpt->bIsEmpoweredByJewelry)
-		{
-			Title += TEXT("   ·   战纹已强化");
-		}
 		else
 		{
 			Title += FString::Printf(TEXT("   ·   已解锁  Lv.%d"), ActiveOpt->UnlockLevel);
 		}
 		RuneDetailNameText->SetText(FText::FromString(Title));
 		RuneDetailNameText->SetColorAndOpacity(FSlateColor(
-			ActiveOpt->bIsEmpoweredByJewelry ? FLinearColor(0.35f, 0.86f, 0.82f, 1.0f)
-			: (ActiveOpt->bIsUnlocked ? FLinearColor(0.94f, 0.76f, 0.45f, 1.0f) : FLinearColor(0.55f, 0.62f, 0.64f, 1.0f))));
+			(ActiveOpt->bIsUnlocked ? FLinearColor(0.94f, 0.76f, 0.45f, 1.0f) : FLinearColor(0.55f, 0.62f, 0.64f, 1.0f))));
 	}
 
 	if (RuneDetailDescText)
 	{
-		FString FullDesc;
-		const USkillSystemConfigDataAsset* Config = Subsystem ? Subsystem->GetConfig() : nullptr;
-		const FWarRuneEntry* RawRune = (!ActiveOpt->bIsNoneOption && Config) ? Config->FindSkillRune(ActiveOpt->RuneID) : nullptr;
-		if (RawRune)
-		{
-			FullDesc = RawRune->DescLv1.ToString();
-			if (!RawRune->DescLv2.IsEmpty())
-			{
-				FullDesc += ActiveOpt->bIsEmpoweredByJewelry
-					? FString::Printf(TEXT("\n战纹生效　%s"), *RawRune->DescLv2.ToString())
-					: FString::Printf(TEXT("\n战纹强化　%s"), *RawRune->DescLv2.ToString());
-			}
-		}
-		else
-		{
-			FullDesc = ActiveOpt->Description.ToString();
-		}
-		RuneDetailDescText->SetText(FText::FromString(FullDesc));
+		RuneDetailDescText->SetText(ActiveOpt->Description);
 	}
 }
 

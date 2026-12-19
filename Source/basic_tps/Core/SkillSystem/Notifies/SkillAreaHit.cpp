@@ -47,6 +47,7 @@ namespace SkillAreaHit
 			Ctx.Instigator = Attacker;
 			Ctx.TargetActor = Victim;
 			Ctx.SkillLogic = Logic;
+			Ctx.bCenterHit = FVector::DistSquared2D(Center, Victim->GetActorLocation()) <= FMath::Square(Radius * .5f);
 			Attacker->CombatComp->TryHurtTarget(Victim, Ctx);
 		}
 		return Victims.Num();

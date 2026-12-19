@@ -5,6 +5,7 @@
 
 #include "FVfxSpawnConfig.h"
  
+#include "basic_tps/Core/SkillSystem/SkillSystemTypes.h"
 #include "SkillLogicBase.generated.h"
 
 
@@ -36,6 +37,16 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent ,meta=(ToolTip="扣除目标血量后做处理 比如吸血"))
 	void PostDamageProcess();
 public:
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cast")
+	TArray<ESkillMechanic> SkillTags;
+
+	// 只属于本次施放。技能符文仍用 ApplyVariableBonus 写入技能或独立 Modifier。
+	TMap<FName, float> CastBonuses;
+	float Bonus(FName Key) const { return CastBonuses.FindRef(Key); }
+	bool bEquipmentCast = false;
+	void ApplyCastParameters();
+	float HitScale(ACombatCharacter* Victim, bool bCenter, bool bDirect = true);
+	bool bFirstImpact = true;
 	UPROPERTY(BlueprintReadOnly)
 	FCombatResult    CombatResult;
 	UPROPERTY(BlueprintReadOnly)

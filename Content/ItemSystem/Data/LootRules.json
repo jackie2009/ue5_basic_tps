@@ -123,7 +123,7 @@
         {
           "Type": "FixedItem",
           "Weight": 25,
-          "ItemID": 205,
+          "ItemID": 12074,
           "ForcedQuality": -1
         }
       ]
@@ -134,7 +134,7 @@
         {
           "Type": "FixedItem",
           "Weight": 30,
-          "ItemID": 32006,
+          "ItemID": 12050,
           "ForcedQuality": 3
         }
       ]
@@ -145,13 +145,13 @@
         {
           "Type": "FixedItem",
           "Weight": 25,
-          "ItemID": 32009,
+          "ItemID": 12050,
           "ForcedQuality": 3
         },
         {
           "Type": "FixedItem",
           "Weight": 10,
-          "ItemID": 50503,
+          "ItemID": 11120,
           "ForcedQuality": 2
         }
       ]

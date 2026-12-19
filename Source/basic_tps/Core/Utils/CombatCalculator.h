@@ -22,7 +22,7 @@ class BASIC_TPS_API UCombatCalculator : public UBlueprintFunctionLibrary
 	
 public:
 	static void CaptureAttributeSnapshot( FCombatResult& Result,bool bPureBuffEffect);
-	static void PreDamageProcess( FCombatResult& Result);
+	static void PreDamageProcess(FCombatResult& Result, float ExtraCrit = 0.f);
 	static void EvaluateCoreFormula( FCombatResult& Result);
 	static void AdjustFinalDamage( FCombatResult& Result);
 	static void CommitActualDamage( FCombatResult& Result);
@@ -33,8 +33,8 @@ public:
 	 * Element 为 DamageElementEnum 下标时按受击方对应抗性减免；-1 表示不减免（例如已减免过的灼烧）。
 	 * 返回真实扣掉的血量。
 	 */
-	UFUNCTION(BlueprintCallable, Category = "Combat")
-	static int32 ApplyExtraDamage(ACombatCharacter* Attacker, ACombatCharacter* Victim, int32 Element, float RawDamage);
+	UFUNCTION(BlueprintCallable, Category = "Combat", meta=(DefaultToSelf="SourceObject", HidePin="SourceObject"))
+	static int32 ApplyExtraDamage(ACombatCharacter* Attacker, ACombatCharacter* Victim, int32 Element, float RawDamage, UObject* SourceObject = nullptr, float SplashRadius = 0.f);
 
 	/**
 	 * 闪电连锁（蓝图在“元素状态判定(闪电)”为真时按需调用）：从 Origin 跳到附近敌人，每跳衰减。

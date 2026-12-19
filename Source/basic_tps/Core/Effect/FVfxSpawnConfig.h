@@ -105,6 +105,9 @@ public:
 	//创建的第几代 用来计算分裂发射次数控制 与伤害衰减等
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "MagicEffect")
 	int Generation=0;
+
+	TWeakObjectPtr<AMagicEffect> SourceEffect;
+	bool bCenterHit = false;
 	
 	// 2. 溯源信息
 	// 加上 UPROPERTY 才能在蓝图中显示

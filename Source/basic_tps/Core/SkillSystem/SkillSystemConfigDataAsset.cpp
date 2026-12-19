@@ -6,58 +6,67 @@ const FEquipmentPassive* USkillSystemConfigDataAsset::FindEquipmentPassive(FName
 	return EquipmentPassives.FindByPredicate([ID](const FEquipmentPassive& Entry) { return Entry.ID == ID; });
 }
 
+namespace
+{
+	bool IsEligiblePassive(const FEquipmentPassive& Entry, EEquipSlot ItemSlot, bool bSuperior)
+	{
+		if (Entry.ID.IsNone() || !Entry.SkillClass || Entry.bSuperior != bSuperior || !Entry.Slots.Contains(ItemSlot)) return false;
+		switch (ItemSlot)
+		{
+		case EEquipSlot::MainHand: return Entry.Trigger == EEquipmentTrigger::WeaponAttack || Entry.Trigger == EEquipmentTrigger::Hit;
+		case EEquipSlot::SubHand: return Entry.Trigger == EEquipmentTrigger::ShieldAttack;
+		case EEquipSlot::Body: return Entry.Trigger == EEquipmentTrigger::TakeHit;
+		case EEquipSlot::Feet: return Entry.Trigger == EEquipmentTrigger::Jump;
+		default: return false;
+		}
+	}
+}
+
+const FEquipmentPassive* USkillSystemConfigDataAsset::GetPassiveForSlot(EEquipSlot ItemSlot, const FItemInstance& Item) const
+{
+	if (Item.Quality < static_cast<int32>(EItemQuality::Magic) || Item.PassiveIDs.IsEmpty()) return nullptr;
+	const FEquipmentPassive* Entry = FindEquipmentPassive(Item.PassiveIDs[0]);
+	return Entry && IsEligiblePassive(*Entry, ItemSlot, Item.Quality >= static_cast<int32>(EItemQuality::Unique)) ? Entry : nullptr;
+}
+
 void USkillSystemConfigDataAsset::RollEquipmentPassives(EEquipSlot ItemSlot, FItemInstance& Item, FRandomStream& Rng) const
 {
 	Item.PassiveIDs.Reset();
+	const bool bJewelry = MakeArrayView(JewelrySlots).Contains(ItemSlot);
 	if (Item.Quality < static_cast<int32>(EItemQuality::Magic)) return;
+	if (Item.Quality == static_cast<int32>(EItemQuality::Magic) && Rng.FRand() >= (bJewelry ? 0.40f : 0.35f)) return;
 
-	if (MakeArrayView(JewelrySlots).Contains(ItemSlot))
+	FName Selected;
+	if (bJewelry)
 	{
-		// 首饰战纹池 = 技能符文（符文强化） + 首饰通用战纹，按权重无放回抽取，同件不重复。
-		TArray<const FWarRuneEntry*> Pool;
-		Pool.Reserve(SkillRunes.Num() + GeneralWarRunes.Num());
-		for (const FWarRuneEntry& Rune : SkillRunes)
-		{
-			if (!Rune.RuneID.IsNone() && Rune.Weight > 0.f) Pool.Add(&Rune);
-		}
+		float TotalWeight = 0.f;
+		TArray<const FWarRuneEntry*, TInlineAllocator<16>> Candidates;
 		for (const FWarRuneEntry& Rune : GeneralWarRunes)
 		{
-			if (!Rune.RuneID.IsNone() && Rune.Weight > 0.f) Pool.Add(&Rune);
+			if (!Rune.IsGeneralWarRune() || Rune.RuneID.IsNone() || Rune.Weight <= 0.f) continue;
+			Candidates.Add(&Rune);
+			TotalWeight += Rune.Weight;
 		}
-
-		const int32 Count = FMath::Min(Item.Quality, static_cast<int32>(EItemQuality::Unique));
-		for (int32 PickIndex = 0; PickIndex < Count; ++PickIndex)
+		if (Candidates.IsEmpty()) return;
+		float Ticket = Rng.FRand() * TotalWeight;
+		for (const FWarRuneEntry* Candidate : Candidates)
 		{
-			float TotalWeight = 0.f;
-			const FWarRuneEntry* Selected = nullptr;
-			for (const FWarRuneEntry* Rune : Pool)
-			{
-				if (Item.PassiveIDs.Contains(Rune->RuneID)) continue;
-				TotalWeight += Rune->Weight;
-				if (Rng.FRand() * TotalWeight < Rune->Weight) Selected = Rune;
-			}
-			if (!Selected) break;
-			Item.PassiveIDs.Add(Selected->RuneID);
+			Selected = Candidate->RuneID;
+			Ticket -= Candidate->Weight;
+			if (Ticket < 0.f) break;
 		}
-		return;
 	}
-
-	TArray<FName, TInlineAllocator<8>> Common, Superior;
-	for (const FEquipmentPassive& Entry : EquipmentPassives)
+	else
 	{
-		if (Entry.ID.IsNone() || !Entry.SkillClass || !Entry.Slots.Contains(ItemSlot)) continue;
-		(Entry.bSuperior ? Superior : Common).AddUnique(Entry.ID);
+		int32 Count = 0;
+		for (const FEquipmentPassive& Entry : EquipmentPassives)
+		{
+			if (!IsEligiblePassive(Entry, ItemSlot, Item.Quality >= static_cast<int32>(EItemQuality::Unique))) continue;
+			++Count;
+			if (Rng.RandRange(1, Count) == 1) Selected = Entry.ID;
+		}
 	}
-	const auto Pick = [&Item, &Rng](auto& Pool)
-	{
-		if (Pool.IsEmpty()) return;
-		const int32 Index = Rng.RandRange(0, Pool.Num() - 1);
-		Item.PassiveIDs.AddUnique(Pool[Index]);
-		Pool.RemoveAtSwap(Index);
-	};
-	if (Item.Quality >= static_cast<int32>(EItemQuality::Rare)) Pick(Superior);
-	Pick(Common);
-	if (Item.Quality >= static_cast<int32>(EItemQuality::Unique)) Pick(Common);
+	if (!Selected.IsNone()) Item.PassiveIDs.Add(Selected);
 }
 
 USkillSystemConfigDataAsset::USkillSystemConfigDataAsset()

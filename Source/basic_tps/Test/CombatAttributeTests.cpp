@@ -144,7 +144,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCombatDamageFormulaByType, "BasicTPS.Combat.Da
 bool FCombatDamageFormulaByType::RunTest(const FString& Parameters)
 {
 	using namespace CombatAttributeTests;
-	FCombatTestScene Scene(false);
+	FCombatTestScene Scene(true);
 	AHeroCharacter* Hero = Scene.SpawnHero();
 	ACombatCharacter* Enemy = Scene.SpawnEnemy(FVector(200, 0, 0));
 	using namespace SkillEffectTypeEnum;
@@ -226,13 +226,25 @@ bool FCombatDamageFormulaByType::RunTest(const FString& Parameters)
 	SetAttr(Enemy, AttributeEnum::Block, 0);
 	SetAttr(Enemy, AttributeEnum::AttackLow, 40);
 	SetAttr(Enemy, AttributeEnum::AttackHigh, 40);
+	APlayerController* PC = Scene.World->SpawnActor<APlayerController>();
+	PC->Possess(Hero);
+	UEquipmentComponent* Equipment = NewObject<UEquipmentComponent>(PC);
+	Equipment->RegisterComponent();
+	PC->AddInstanceComponent(Equipment);
+	FRandomStream Rng(7);
+	FItemInstance Replaced;
+	TestTrue(TEXT("Equip shield"), Equipment->Equip(UItemDatabaseSubsystem::Get(Scene.World)->CreateRolledInstance(11110, 0, Rng), EEquipSlot::SubHand, Replaced));
+	Hero->BlockChanceCap = 100.f;
+	SetAttr(Hero, AttributeEnum::Defence, 0);
 	SetAttr(Hero, AttributeEnum::Block, 100);
+	const int32 HpBeforeBlock = Hero->CharacterDataComp->GetCurrentHP();
 	FCombatResult Blocked = Hit(Enemy, Hero, Physical, { 100, 0 });
 	TestTrue(TEXT("Hero blocks with 100% block chance"), Blocked.bIsBlock);
-	TestEqual(TEXT("Block reduces damage to 25%"), Blocked.Calc.DamageBeforeCommit, 10);
-	// 破甲 60%：格挡减伤只按 40% 生效 → 减 75% × 40% = 30%，40 × 0.7 = 28
+	TestTrue(TEXT("Full block cancels the hit"), Blocked.bIsMiss);
+	TestEqual(TEXT("Full block prevents HP loss"), Hero->CharacterDataComp->GetCurrentHP(), HpBeforeBlock);
+	// 破甲 60% 穿过格挡，40 × 0.6 = 24
 	SetAttr(Enemy, AttributeEnum::ArmorPenetration, 60);
-	TestEqual(TEXT("Armor penetration weakens block"), Hit(Enemy, Hero, Physical, { 100, 0 }).Calc.DamageBeforeCommit, 28);
+	TestEqual(TEXT("Armor penetration weakens block"), Hit(Enemy, Hero, Physical, { 100, 0 }).Calc.DamageBeforeCommit, 24);
 	SetAttr(Enemy, AttributeEnum::ArmorPenetration, 0);
 	SetAttr(Hero, AttributeEnum::Block, 0);
 
@@ -416,8 +428,9 @@ bool FCombatResourceAttributes::RunTest(const FString& Parameters)
 	SetAttr(Hero, AttributeEnum::StaminaRegenPercent, 50);
 	TestTrue(TEXT("Stamina regen +50%"), FMath::IsNearlyEqual(Hero->GetEffectiveStaminaRegenRate(), Hero->StaminaRegenRate * 1.5f, 1e-3f));
 
+	const int32 BaseRage = Hero->GetMaxRageCharges();
 	SetAttr(Hero, AttributeEnum::RageMax, 2);
-	TestEqual(TEXT("Rage max +2"), Hero->GetMaxRageCharges(), 7);
+	TestEqual(TEXT("Rage max +2"), Hero->GetMaxRageCharges(), BaseRage + 2);
 	SetAttr(Hero, AttributeEnum::RageGainPercent, 50);
 	Hero->SetCurrentRage(0.0f);
 	Hero->OnNormalAttackAccumulateRage();
@@ -463,17 +476,17 @@ bool FCombatEquipmentSummary::RunTest(const FString& Parameters)
 	};
 
 	FItemInstance Replaced;
-	// 佣兵巨剑 4-14（锐器），武器伤害强化 +50%，物理伤害 +10%
-	Equipment->Equip(MakeItem(201, { FIntPoint(7020, 50), FIntPoint(7012, 10) }), EEquipSlot::MainHand, Replaced);
-	// 皮盔 Ac 4，防御强化 +100%，生命 +30
-	Equipment->Equip(MakeItem(402, { FIntPoint(1021, 100), FIntPoint(1001, 30) }), EEquipSlot::Head, Replaced);
-	// 小木盾 Ac 2，格挡 12
-	Equipment->Equip(MakeItem(801, TArray<FIntPoint>()), EEquipSlot::SubHand, Replaced);
+	// 短剑 4-9（锐器），武器伤害强化 +50%，物理伤害 +10%
+	Equipment->Equip(MakeItem(11071, { FIntPoint(7020, 50), FIntPoint(7012, 10) }), EEquipSlot::MainHand, Replaced);
+	// 皮帽 Ac 4，防御强化 +100%，生命 +30
+	Equipment->Equip(MakeItem(12010, { FIntPoint(1021, 100), FIntPoint(1001, 30) }), EEquipSlot::Head, Replaced);
+	// 小圆盾 Ac 2，格挡 12
+	Equipment->Equip(MakeItem(11110, TArray<FIntPoint>()), EEquipSlot::SubHand, Replaced);
 
 	const FEquipmentStatSummary S = UEquipmentStatsLibrary::Summarize(Equipment);
 	TestEqual(TEXT("Active weapon is MainHand"), S.ActiveWeaponSlot, EEquipSlot::MainHand);
 	TestEqual(TEXT("Weapon min x (1 + 50%)"), S.WeaponDamageMin, 6);
-	TestEqual(TEXT("Weapon max x (1 + 50%)"), S.WeaponDamageMax, 21);
+	TestEqual(TEXT("Weapon max x (1 + 50%)"), S.WeaponDamageMax, 14);
 	TestEqual(TEXT("Weapon is sharp"), S.WeaponPhysType, static_cast<int32>(EWeaponPhysType::Sharp));
 	TestEqual(TEXT("Local percent does not leak into attributes"), S.Get(EItemAffixAttr::WeaponDamagePercent), 0);
 	TestEqual(TEXT("Physical% counted"), S.Get(EItemAffixAttr::PhysicalHarm), 10);
@@ -496,12 +509,12 @@ bool FCombatEquipmentSummary::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Unequip removes HP"), Hero->CharacterDataComp->GetAttr(AttributeEnum::HP) - HpBefore, 0);
 	TestEqual(TEXT("Unequip removes helm defence"), Hero->CharacterDataComp->GetAttr(AttributeEnum::Defence) - DefBefore, 2);
 
-	// 换成钢制战锤 205（钝器 6-13）
-	Equipment->Equip(MakeItem(205, TArray<FIntPoint>()), EEquipSlot::MainHand, Replaced);
-	TestEqual(TEXT("Replaced item is the sword"), Replaced.BaseID, 201);
+	// 换成钉头锤 12074（钝器 10-14）
+	Equipment->Equip(MakeItem(12074, TArray<FIntPoint>()), EEquipSlot::MainHand, Replaced);
+	TestEqual(TEXT("Replaced item is the sword"), Replaced.BaseID, 11071);
 	Hero->RefreshEquipmentAttributes();
 	TestEqual(TEXT("Hammer is a blunt weapon"), Hero->CharacterDataComp->WeaponPhysType, static_cast<int32>(EWeaponPhysType::Blunt));
-	TestEqual(TEXT("Hammer weapon damage"), Hero->CharacterDataComp->WeaponDamageMax, 13);
+	TestEqual(TEXT("Hammer weapon damage"), Hero->CharacterDataComp->WeaponDamageMax, 14);
 
 	return true;
 }

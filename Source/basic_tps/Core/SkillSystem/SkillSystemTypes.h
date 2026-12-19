@@ -5,6 +5,31 @@
 
 class UTexture2D;
 class USkillModifier;
+class UBuffLogicBase;
+
+UENUM(BlueprintType)
+enum class ESkillMechanic : uint8
+{
+	None UMETA(DisplayName="不限标签"),
+	Projectile UMETA(DisplayName="投射"),
+	Field UMETA(DisplayName="驻场"),
+	Boon UMETA(DisplayName="增益"),
+	Impact UMETA(DisplayName="震击"),
+	Movement UMETA(DisplayName="位移")
+};
+
+inline FString SkillTagLabel(ESkillMechanic Tag)
+{
+	switch (Tag)
+	{
+	case ESkillMechanic::Projectile: return TEXT("[投射]");
+	case ESkillMechanic::Field: return TEXT("[驻场]");
+	case ESkillMechanic::Boon: return TEXT("[增益]");
+	case ESkillMechanic::Impact: return TEXT("[震击]");
+	case ESkillMechanic::Movement: return TEXT("[位移]");
+	default: return {};
+	}
+}
 
 /** 单个主动技能配置条目（暗黑3 式：随人物等级自动解锁，没有技能点与技能等级，规则见 游戏设计/11_技能与战纹.md） */
 USTRUCT(BlueprintType)
@@ -37,12 +62,7 @@ struct BASIC_TPS_API FSkillUnlockEntry
 	int32 UnlockLevel = 1;
 };
 
-/**
- * 技能符文 / 首饰通用战纹条目（规则见 游戏设计/11_技能与战纹.md v5.0）：
- * - SkillID > 0：技能符文。随人物等级 UnlockLevel 解锁，在技能面板给该技能选 1 个（生效 BonusLv1 / DescLv1）；
- *   若佩戴的首饰（戒指/项链）抽到同名 RuneID（即「符文强化」战纹），则升级为 BonusLv2 / DescLv2。
- * - SkillID <= 0：首饰通用战纹。由戒指/项链提供，按 SlotIndex（-1 全部）生效，同名不叠加（始终使用 BonusLv1 / DescLv1）。
- */
+/** 单技能符文只读第一档。首饰战纹按标签、槽位和来源过滤，同名取最高档。 */
 USTRUCT(BlueprintType)
 struct BASIC_TPS_API FWarRuneEntry
 {
@@ -53,14 +73,24 @@ struct BASIC_TPS_API FWarRuneEntry
 	FName RuneID;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune")
+	ESkillMechanic RequiredTag = ESkillMechanic::None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune")
+	bool bPassiveOnly = false;
+
+	/** 施放时施加给自身的增益，时长和数值由当前档的 CastBuffDuration / CastBuffValue 控制。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune")
+	TSubclassOf<UBuffLogicBase> CastBuff;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune")
 	FText DisplayName;
 
 	/** 基础效果描述（技能符文默认效果 / 通用战纹效果） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "基础效果描述", MultiLine = "true"))
 	FText DescLv1;
 
-	/** 首饰「符文强化」生效后的效果描述（仅技能符文使用） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "首饰强化后描述", MultiLine = "true"))
+	/** 暗金首饰描述 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "暗金战纹描述", MultiLine = "true"))
 	FText DescLv2;
 
 	/** 技能符文所属技能 ID（> 0 为技能符文，忽略 SlotIndex；0 为首饰通用战纹） */
@@ -84,10 +114,10 @@ struct BASIC_TPS_API FWarRuneEntry
 	TMap<FName, float> BonusLv1;
 
 	/** 强化后加成：填总量（不是增量）；留空 = 和基础一样 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "首饰强化后加成"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "暗金战纹加成"))
 	TMap<FName, float> BonusLv2;
 
-	/** 首饰生成权重（技能符文 = 符文强化战纹权重；通用战纹 = 自身权重；0 表示不进首饰池） */
+	/** 首饰生成权重（仅首饰战纹使用；0 表示不进首饰池） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (ClampMin = "0.0"))
 	float Weight = 1.0f;
 
@@ -121,6 +151,9 @@ USTRUCT(BlueprintType)
 struct BASIC_TPS_API FSkillNodeViewState
 {
 	GENERATED_BODY()
+
+	FString TagLabels;
+	bool bTagEnhanced = false;
 
 	/** 归属技能槽位下标（0, 1, 2, ...） */
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
@@ -170,10 +203,6 @@ struct BASIC_TPS_API FSkillNodeViewState
 	/** 当前选中符文的显示名（空 = 无符文） */
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	FString SelectedRuneName;
-
-	/** 当前选中符文是否正被穿戴的首饰战纹强化 */
-	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	bool bSelectedRuneEmpowered = false;
 };
 
 /** 供 UI 展示的单个技能符文选项快照 */
@@ -188,13 +217,9 @@ struct BASIC_TPS_API FSkillRuneViewState
 	UPROPERTY(BlueprintReadOnly, Category = "Rune")
 	FText DisplayName;
 
-	/** 当前生效描述（若被首饰强化则包含强化后效果，否则基础效果） */
+	/** 当前技能符文描述 */
 	UPROPERTY(BlueprintReadOnly, Category = "Rune")
 	FText Description;
-
-	/** 首饰强化后的描述（用于提示可强化方向） */
-	UPROPERTY(BlueprintReadOnly, Category = "Rune")
-	FText EmpoweredDescription;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Rune")
 	int32 UnlockLevel = 1;
@@ -204,9 +229,6 @@ struct BASIC_TPS_API FSkillRuneViewState
 
 	UPROPERTY(BlueprintReadOnly, Category = "Rune")
 	bool bIsSelected = false;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Rune")
-	bool bIsEmpoweredByJewelry = false;
 
 	/** true = 「无符文（原版技能）」选项 */
 	UPROPERTY(BlueprintReadOnly, Category = "Rune")

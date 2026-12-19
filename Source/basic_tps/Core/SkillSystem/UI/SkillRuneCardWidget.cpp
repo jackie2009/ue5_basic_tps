@@ -8,12 +8,10 @@
 namespace SkillRuneCardStyle
 {
 	const FLinearColor GoldText(0.95f, 0.78f, 0.44f, 1.0f);
-	const FLinearColor EmpoweredText(0.35f, 0.86f, 0.82f, 1.0f);
 	const FLinearColor ParchmentText(0.91f, 0.92f, 0.87f, 1.0f);
 	const FLinearColor MutedText(0.46f, 0.54f, 0.56f, 1.0f);
 
 	const FLinearColor SelectedBg(0.115f, 0.225f, 0.245f, 0.98f);
-	const FLinearColor EmpoweredBg(0.075f, 0.165f, 0.195f, 0.92f);
 	const FLinearColor NormalBg(0.055f, 0.095f, 0.110f, 0.82f);
 	const FLinearColor LockedBg(0.042f, 0.060f, 0.070f, 0.62f);
 }
@@ -51,7 +49,7 @@ void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState, bool
 			? SkillRuneCardStyle::SelectedBg
 			: (!InState.bIsUnlocked
 				? SkillRuneCardStyle::LockedBg
-				: (InState.bIsEmpoweredByJewelry ? SkillRuneCardStyle::EmpoweredBg : SkillRuneCardStyle::NormalBg));
+				: SkillRuneCardStyle::NormalBg);
 		CardBorder->SetBrushColor(Bg);
 	}
 
@@ -77,12 +75,10 @@ void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState, bool
 	}
 	else if (RuneGlyphText)
 	{
-		FString Glyph = InState.bIsNoneOption ? TEXT("○") : (InState.bIsEmpoweredByJewelry ? TEXT("★") : TEXT("◆"));
+		FString Glyph = InState.bIsNoneOption ? TEXT("○") : TEXT("◆");
 		FLinearColor GlyphColor = !InState.bIsUnlocked
 			? SkillRuneCardStyle::MutedText
-			: (InState.bIsEmpoweredByJewelry
-				? SkillRuneCardStyle::EmpoweredText
-				: (bInPreviewSelected ? SkillRuneCardStyle::GoldText : SkillRuneCardStyle::ParchmentText));
+			: (bInPreviewSelected ? SkillRuneCardStyle::GoldText : SkillRuneCardStyle::ParchmentText);
 		RuneGlyphText->SetText(FText::FromString(Glyph));
 		RuneGlyphText->SetColorAndOpacity(FSlateColor(GlyphColor));
 	}
@@ -94,7 +90,7 @@ void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState, bool
 			? SkillRuneCardStyle::GoldText
 			: (!InState.bIsUnlocked
 				? SkillRuneCardStyle::MutedText
-				: (InState.bIsEmpoweredByJewelry ? SkillRuneCardStyle::EmpoweredText : SkillRuneCardStyle::ParchmentText));
+				: SkillRuneCardStyle::ParchmentText);
 		RuneNameText->SetColorAndOpacity(FSlateColor(NameColor));
 	}
 
@@ -105,11 +101,6 @@ void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState, bool
 		if (!InState.bIsUnlocked)
 		{
 			StatusStr = FString::Printf(TEXT("Lv.%d 解锁"), InState.UnlockLevel);
-		}
-		else if (InState.bIsEmpoweredByJewelry)
-		{
-			StatusStr = InState.bIsSelected ? TEXT("已选用 · 强化") : TEXT("首饰强化");
-			StatusColor = SkillRuneCardStyle::EmpoweredText;
 		}
 		else if (InState.bIsSelected)
 		{

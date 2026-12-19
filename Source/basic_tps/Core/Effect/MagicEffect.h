@@ -17,6 +17,28 @@ class BASIC_TPS_API AMagicEffect : public AActor
 public:	
 	AMagicEffect();
 
+	/** 驻场判定半径（厘米）。仅在真正持续存在的区域上设置。 */
+	UPROPERTY(EditDefaultsOnly, Category="Config", meta=(ClampMin="0"))
+	float FieldRadius = 0.f;
+
+	/** 由蓝图选择参与齐射的首发弹体，后续派生效果不会递归分裂。 */
+	UPROPERTY(EditDefaultsOnly, Category="Config")
+	bool bVolleySource = false;
+
+	/** 直线弹道命中不同目标的上限。0 由蓝图自己判定。 */
+	UPROPERTY(EditDefaultsOnly, Category="Config", meta=(ClampMin="0"))
+	int32 ProjectileHitLimit = 0;
+
+	UPROPERTY(EditDefaultsOnly, Category="Config", meta=(ClampMin="0"))
+	float ImpactRadius = 0.f;
+
+	bool IsCentralHit(const AActor* Target) const;
+
+	UFUNCTION(BlueprintPure, Category="MagicEffect")
+	double ModifiedEffectValue(double BaseValue, FName PercentKey, FName AddKey) const;
+
+	const FEffectContext& GetEffectContext() const { return MyContext; }
+
 	// 核心初始化接口（值传递）
  
 	virtual void InitializeEffect(FEffectContext InContext,USceneComponent* InAttachComp,FTransform & SpawnTransform);

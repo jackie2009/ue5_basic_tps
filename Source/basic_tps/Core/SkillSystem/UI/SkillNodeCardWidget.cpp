@@ -117,8 +117,8 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 
 	if (SkillNameText)
 	{
-		SkillNameText->SetText(InState.DisplayName);
-		SkillNameText->SetColorAndOpacity(FSlateColor(
+		SkillNameText->SetText(FText::FromString(InState.DisplayName.ToString() + TEXT(" ") + InState.TagLabels));
+		SkillNameText->SetColorAndOpacity(FSlateColor(InState.bTagEnhanced ? FLinearColor(1.f, .72f, .18f) :
 			bInSelected ? SkillCardStyle::GoldText
 			: (InState.bIsUnlocked ? SkillCardStyle::ParchmentText : SkillCardStyle::MutedText)));
 	}
@@ -151,10 +151,8 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 	{
 		if (InState.bIsUnlocked && !InState.SelectedRuneName.IsEmpty())
 		{
-			MetaText->SetText(FText::FromString(InState.bSelectedRuneEmpowered
-				? FString::Printf(TEXT("强化   %s"), *InState.SelectedRuneName)
-				: FString::Printf(TEXT("符文   %s"), *InState.SelectedRuneName)));
-			MetaText->SetColorAndOpacity(FSlateColor(InState.bSelectedRuneEmpowered ? SkillCardStyle::ReadyText : SkillCardStyle::GoldText));
+			MetaText->SetText(FText::FromString(FString::Printf(TEXT("符文   %s"), *InState.SelectedRuneName)));
+			MetaText->SetColorAndOpacity(FSlateColor(SkillCardStyle::GoldText));
 			MetaText->SetVisibility(ESlateVisibility::HitTestInvisible);
 		}
 		else

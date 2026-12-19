@@ -63,5 +63,6 @@ void UMonsterDataComponent::CalBaseAttributes()
 
 	// 怪物等级 = 区域等级（护甲公式 K 用）；nameColor #A335EE = Boss（不会被冻结）
 	BaseDataComp->Level = FMath::Max(1, baseVo->Lvl);
+	BaseDataComp->bIsElite = baseVo->nameColor.Contains(TEXT("0070DD"), ESearchCase::IgnoreCase);
 	BaseDataComp->bIsBoss = baseVo->nameColor.Contains(TEXT("A335EE"), ESearchCase::IgnoreCase);
 }

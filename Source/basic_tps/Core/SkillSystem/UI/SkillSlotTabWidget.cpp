@@ -44,7 +44,7 @@ void USkillSlotTabWidget::HandleClicked()
 
 void USkillSlotTabWidget::RefreshOverviewCard(int32 InSlotIndex, const FText& InKeyCap, const FText& InSlotTitle,
 	const FString& InEquippedName, const TSoftObjectPtr<UTexture2D>& InIcon,
-	const FString& InEquippedRuneName, bool bInRuneEmpowered,
+	const FString& InEquippedRuneName,
 	int32 InUnlockedCount, int32 InTotalCount, int32 InNextUnlockLevel, bool bInFixedSlot)
 {
 	SlotIndex = InSlotIndex;
@@ -133,11 +133,9 @@ void USkillSlotTabWidget::RefreshOverviewCard(int32 InSlotIndex, const FText& In
 		}
 		else if (!InEquippedRuneName.IsEmpty())
 		{
-			const FString RuneLine = bInRuneEmpowered
-				? FString::Printf(TEXT("%s   ·   强化"), *InEquippedRuneName)
-				: FString::Printf(TEXT("符文   %s"), *InEquippedRuneName);
+			const FString RuneLine = FString::Printf(TEXT("符文   %s"), *InEquippedRuneName);
 			UnlockCountText->SetText(FText::FromString(RuneLine));
-			UnlockCountText->SetColorAndOpacity(FSlateColor(bInRuneEmpowered ? SkillSlotCardStyle::Jade : SkillSlotCardStyle::Gold));
+			UnlockCountText->SetColorAndOpacity(FSlateColor(SkillSlotCardStyle::Gold));
 		}
 		else
 		{

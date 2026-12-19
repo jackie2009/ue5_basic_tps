@@ -2422,7 +2422,7 @@ bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Lv.3 bonus HP is 25"), LevelSub->GetLevelBonusHP(), 25);
 	TestEqual(TEXT("Lv.3 bonus Constitution is 2"), LevelSub->GetLevelBonusConstitution(), 2);
 
-	// 2. 验证技能系统按等级解锁、选符文与首饰战纹强化
+	// 2. 验证技能系统按等级解锁、选符文与首饰独立取档
 	USkillSystemConfigDataAsset* Config = NewObject<USkillSystemConfigDataAsset>(GetTransientPackage());
 	Config->PopulateDefaults();
 	{
@@ -2441,6 +2441,7 @@ bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 		General.SkillID = 0;
 		General.SlotIndex = -1;
 		General.BonusLv1.Add(TEXT("BonusPercent"), 25.0f);
+		General.BonusLv2.Add(TEXT("BonusPercent"), 45.0f);
 	}
 	Sub->OverrideConfigForTest(Config);
 
@@ -2458,14 +2459,14 @@ bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Base rune bonus 50"), Active.Num() == 1 && Active[0].Value == 1 && Active[0].Key->GetBonus(Active[0].Value).FindRef(TEXT("AftershockPercent")) == 50.0f);
 	}
 
-	// 开启首饰战纹强化 + 通用战纹（Lv2 = 80%，共 2 条生效）
-	TestTrue(TEXT("Enable jewelry empower"), Sub->DebugSetWarRune(TEXT("TestHeavyWave"), 1));
-	TestTrue(TEXT("Enable general war rune"), Sub->DebugSetWarRune(TEXT("TestOpening"), 1));
+	// 首饰独立取档，技能符文不升档
+	TestFalse(TEXT("Jewelry cannot empower a skill rune"), Sub->DebugSetWarRune(TEXT("TestHeavyWave"), 1));
+	TestTrue(TEXT("Enable general war rune"), Sub->DebugSetWarRune(TEXT("TestOpening"), 2));
 	{
 		TArray<TPair<const FWarRuneEntry*, int32>> Active;
 		Sub->CollectActiveRunes(100004, 0, Active);
-		TestEqual(TEXT("2 active runes (empowered skill rune + general)"), Active.Num(), 2);
-		TestTrue(TEXT("Empowered bonus 80"), Active.Num() >= 1 && Active[0].Value == 2 && Active[0].Key->GetBonus(Active[0].Value).FindRef(TEXT("AftershockPercent")) == 80.0f);
+		TestEqual(TEXT("2 active runes (skill rune + jewelry)"), Active.Num(), 2);
+		TestTrue(TEXT("Independent tiers"), Active.Num() == 2 && Active[0].Value == 1 && Active[1].Value == 2 && Active[0].Key->GetBonus(Active[0].Value).FindRef(TEXT("AftershockPercent")) == 50.0f);
 	}
 
 	// 重置清理

@@ -2,6 +2,7 @@
 
 #include "Dom/JsonObject.h"
 #include "basic_tps/Core/SkillSystem/SkillSystemConfigDataAsset.h"
+#include "basic_tps/Core/Effect/SkillLogicBase.h"
 #include "basic_tps/Core/SkillSystem/SkillSystemSettings.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
@@ -397,6 +398,10 @@ FItemInstance UItemDatabaseSubsystem::CreateRolledInstance(int32 BaseID, int32 T
 
 	if (Row->IsEquipment())
 	{
+		if (MakeArrayView(JewelrySlots).Contains(static_cast<EEquipSlot>(Row->EquipType)))
+		{
+			Item.Quality = FMath::Max(Item.Quality, static_cast<int32>(EItemQuality::Magic));
+		}
 		RollAffixesForInstance(*Row, Item, Rng);
 		if (Item.Quality > 0)
 		{
@@ -693,40 +698,28 @@ bool UItemDatabaseSubsystem::BuildItemTooltip(const FItemInstance& Item, FItemTo
 	{
 		if (const auto* Config = GetDefault<USkillSystemSettings>()->SkillConfigAsset.LoadSynchronous())
 		{
-			const bool bJewelry = MakeArrayView(JewelrySlots).Contains(static_cast<EEquipSlot>(Row->EquipType));
-			for (const FName ID : Item.PassiveIDs)
+			const EEquipSlot ItemSlot = static_cast<EEquipSlot>(Row->EquipType);
+			if (MakeArrayView(JewelrySlots).Contains(ItemSlot))
 			{
-				if (bJewelry)
+				if (const FWarRuneEntry* Rune = Config->FindGeneralWarRune(Item.PassiveIDs[0]))
 				{
-					if (const FWarRuneEntry* Rune = Config->FindRune(ID))
-					{
-						if (Rune->IsSkillRune())
-						{
-							const FSkillUnlockEntry* SkillEntry = Config->FindSkillEntry(Rune->SkillID);
-							const FString SkillName = (SkillEntry && !SkillEntry->DisplayNameOverride.IsEmpty())
-								? SkillEntry->DisplayNameOverride.ToString()
-								: FString::Printf(TEXT("技能%d"), Rune->SkillID);
-							const FString EmpowerDesc = !Rune->DescLv2.IsEmpty() ? Rune->DescLv2.ToString() : Rune->DescLv1.ToString();
-							Out.AffixLines.Add(FString::Printf(TEXT("战纹 · 强化「%s」（%s）  %s"),
-								*Rune->DisplayName.ToString(), *SkillName, *EmpowerDesc));
-						}
-						else
-						{
-							Out.AffixLines.Add(FString::Printf(TEXT("战纹 · %s  %s"),
-								*Rune->DisplayName.ToString(), *Rune->DescLv1.ToString()));
-						}
-					}
-					continue;
+					const bool bT2 = Item.Quality >= static_cast<int32>(EItemQuality::Unique);
+					Out.AffixLines.Add(FString::Printf(TEXT("战纹 T%d【%s】%s %s"), bT2 ? 2 : 1,
+						*Rune->DisplayName.ToString(), *SkillTagLabel(Rune->RequiredTag),
+						*(bT2 ? Rune->DescLv2 : Rune->DescLv1).ToString()));
 				}
-				const FEquipmentPassive* Entry = Config->FindEquipmentPassive(ID);
-				if (!Entry) continue;
+			}
+			else if (const FEquipmentPassive* Entry = Config->GetPassiveForSlot(ItemSlot, Item))
+			{
+				FString Labels;
+				for (ESkillMechanic Tag : Entry->SkillClass.GetDefaultObject()->SkillTags) Labels += SkillTagLabel(Tag);
 				FString Line = FString::Printf(TEXT("%s有 %g%% 的几率施放%s"),
 					ItemDatabaseInternal::GetTriggerText(Entry->Trigger), Entry->Chance, *Entry->DisplayName);
 				if (Entry->Cooldown > 0.f)
 				{
 					Line += FString::Printf(TEXT("（CD %gs）"), Entry->Cooldown);
 				}
-				Out.AffixLines.Add(MoveTemp(Line));
+				Out.AffixLines.Add(Labels + Line);
 			}
 		}
 	}

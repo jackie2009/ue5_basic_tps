@@ -4,6 +4,8 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "MagicEffect.h"
 #include "SkillModifier.h"
+#include "basic_tps/Core/Character/MonsterCharacter.h"
+#include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
 #include "basic_tps/Core/Character/SkillComponent.h"
 #include "basic_tps/Core/ItemSystem/Equipment/EquipmentComponent.h"
@@ -101,6 +103,48 @@ static void AddToVariable(UObject& Target, FName VarName, double Add, const TCHA
 	}
 }
 
+// Only touch numeric Blueprint parameters explicitly named in the equipped bonus data.
+void USkillLogicBase::ApplyCastParameters()
+{
+	for (const auto& Pair : CastBonuses)
+	{
+		FString Key = Pair.Key.ToString();
+		const bool bScale = Key.RemoveFromStart(TEXT("Scale."));
+		if (!bScale && !Key.RemoveFromStart(TEXT("Add."))) continue;
+		const FName Variable(*Key);
+		const auto* Property = CastField<FNumericProperty>(GetClass()->FindPropertyByName(Variable));
+		if (!Property) continue;
+		const void* Ptr = Property->ContainerPtrToValuePtr<void>(this);
+		const double Base = Property->IsInteger() ? static_cast<double>(Property->GetSignedIntPropertyValue(Ptr)) : Property->GetFloatingPointPropertyValue(Ptr);
+		AddToVariable(*this, Variable, bScale ? Base * Pair.Value / 100. : Pair.Value, TEXT("战纹"));
+	}
+}
+
+float USkillLogicBase::HitScale(ACombatCharacter* Victim, bool bCenter, bool bDirect)
+{
+	float Percent = bCenter ? Bonus(TEXT("CenterDamagePercent")) : 0.f;
+	if (bFirstImpact) Percent += Bonus(TEXT("FirstDamagePercent"));
+	bFirstImpact = false;
+	AMonsterCharacter* Monster = Cast<AMonsterCharacter>(Victim);
+	if (Monster && Monster->CharacterDataComp && Monster->IsInAttackOpening())
+	{
+		Percent += Bonus(TEXT("OpeningDamagePercent"));
+		if (Monster->CharacterDataComp->bIsBoss || Monster->CharacterDataComp->bIsElite)
+		{
+			const float Gain = Bonus(TEXT("OpeningRage"));
+			if (bDirect && Gain > 0.f)
+			{
+				if (auto* Hero = Cast<AHeroCharacter>(Owner)) Hero->AddRage(Gain);
+			}
+		}
+		else if (Bonus(TEXT("InterruptOpening")) > 0.f && !Monster->bUninterruptibleAttack)
+		{
+			Monster->InterruptAttack();
+		}
+	}
+	return (1.f + Percent / 100.f) * (1.f + Bonus(TEXT("DamagePercent")) / 100.f);
+}
+
 void USkillLogicBase::ApplyVariableBonus(const TMap<FName, float>& Values, TSubclassOf<USkillModifier> ModifierClass)
 {
 	UObject* Target = this;
@@ -113,7 +157,10 @@ void USkillLogicBase::ApplyVariableBonus(const TMap<FName, float>& Values, TSubc
 	}
 	for (const TPair<FName, float>& Pair : Values)
 	{
-		AddToVariable(*Target, Pair.Key, Pair.Value, TEXT("施放加成"));
+		if (!ModifierClass || Target->GetClass()->FindPropertyByName(Pair.Key))
+		{
+			AddToVariable(*Target, Pair.Key, Pair.Value, TEXT("施放加成"));
+		}
 	}
 }
 

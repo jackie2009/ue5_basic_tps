@@ -67,7 +67,7 @@ public:
 
 	void RefreshOverviewCard(int32 InSlotIndex, const FText& InKeyCap, const FText& InSlotTitle,
 		const FString& InEquippedName, const TSoftObjectPtr<UTexture2D>& InIcon,
-		const FString& InEquippedRuneName, bool bInRuneEmpowered,
+		const FString& InEquippedRuneName,
 		int32 InUnlockedCount, int32 InTotalCount, int32 InNextUnlockLevel, bool bInFixedSlot);
 
 protected:

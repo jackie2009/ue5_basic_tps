@@ -1,6 +1,8 @@
 #include "BuffComponent.h"
 
 #include "AIController.h"
+#include "HeroCharacter.h"
+#include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 #include "BrainComponent.h"
 #include "CombatCharacter.h"
 #include "CombatComponent.h"
@@ -21,10 +23,41 @@ UBuffComponent::UBuffComponent()
     FMemory::Memzero(LastAppliedBuffDeltas, sizeof(LastAppliedBuffDeltas));
 }
 
+bool UBuffComponent::HasCombatEffect(bool bHarmful) const
+{
+    for (const auto& Effect : BuffList)
+    {
+        if (!IsValid(Effect)) continue;
+        const auto Kind = Effect->Disposition;
+        if (bHarmful ? Kind == EBuffDisposition::Harmful :
+            (Kind == EBuffDisposition::Beneficial || Kind == EBuffDisposition::Shield)) return true;
+    }
+    return false;
+}
+
 void UBuffComponent::AddBuff(UBuffLogicBase *NewBuff) {
     if (bIsOwnerDead)return;
     if (IsValid(NewBuff->EffectRole)==false)return;
     if (NewBuff->Duration <=0)return;
+    const auto Kind = NewBuff->Disposition;
+    if (Kind != EBuffDisposition::Neutral && Cast<AHeroCharacter>(NewBuff->FromRole))
+    {
+        if (const auto* Progress = USkillProgressionSubsystem::GetForActor(NewBuff->FromRole))
+        {
+            if (Kind == EBuffDisposition::Harmful)
+            {
+                NewBuff->Duration *= 1.f + Progress->EquippedBonus(TEXT("DebuffDurationPercent")) / 100.f;
+            }
+            else if (NewBuff->FromRole == NewBuff->EffectRole)
+            {
+                NewBuff->Duration *= 1.f + Progress->EquippedBonus(TEXT("BoonDurationPercent")) / 100.f;
+                if (Kind == EBuffDisposition::Shield)
+                {
+                    NewBuff->Value = FMath::RoundToInt(NewBuff->Value * (1.f + Progress->EquippedBonus(TEXT("ShieldCapacityPercent")) / 100.f));
+                }
+            }
+        }
+    }
     NewBuff->Owner=NewBuff->EffectRole;
     NewBuff->OwnerBuff=this;
    

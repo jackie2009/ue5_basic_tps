@@ -1,4 +1,6 @@
 #include "SkillProgressionSubsystem.h"
+#include "basic_tps/Core/Effect/SkillModifier.h"
+#include "basic_tps/Core/Effect/BuffLogicBase.h"
 
 #include "SkillSystemConfigDataAsset.h"
 #include "SkillSystemSettings.h"
@@ -49,7 +51,7 @@ namespace SkillConsoleCommands
 
 	static FAutoConsoleCommandWithWorldAndArgs CmdSetWarRune(
 		TEXT("Skill.Rune"),
-		TEXT("调试覆盖首饰战纹（符文强化 / 通用战纹；-1 恢复穿戴值，0 关闭，1 开启）。用法: Skill.Rune [战纹ID] [状态，默认1]；不带参数列出全部"),
+		TEXT("调试覆盖首饰战纹（-1 恢复穿戴值，0 关闭，1 T1，2 T2）。用法: Skill.Rune [战纹ID] [状态，默认1]；不带参数列出全部"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* InWorld)
 		{
 			USkillProgressionSubsystem* Sub = ResolveSubsystem(InWorld);
@@ -61,24 +63,18 @@ namespace SkillConsoleCommands
 			}
 			if (Args.Num() < 1)
 			{
-				for (const FWarRuneEntry& Rune : Config->SkillRunes)
-				{
-					NotifyScreenAndLog(FString::Printf(TEXT("[符文强化] %s  %s (Lv.%d)  首饰强化:%s"),
-						*Rune.RuneID.ToString(), *Rune.DisplayName.ToString(), Rune.UnlockLevel,
-						Sub->HasJewelryWarRune(Rune.RuneID) ? TEXT("是") : TEXT("否")));
-				}
 				for (const FWarRuneEntry& Rune : Config->GeneralWarRunes)
 				{
-					NotifyScreenAndLog(FString::Printf(TEXT("[通用战纹] %s  %s  生效:%s"),
+					NotifyScreenAndLog(FString::Printf(TEXT("[首饰战纹] %s  %s  档位:%d"),
 						*Rune.RuneID.ToString(), *Rune.DisplayName.ToString(),
-						Sub->HasJewelryWarRune(Rune.RuneID) ? TEXT("是") : TEXT("否")));
+						Sub->JewelryTier(Rune.RuneID)));
 				}
 				return;
 			}
 			const int32 State = (Args.Num() > 1 && Args[1].IsNumeric()) ? FCString::Atoi(*Args[1]) : 1;
 			const bool bOk = Sub->DebugSetWarRune(FName(*Args[0]), State);
 			NotifyScreenAndLog(FString::Printf(TEXT("Skill.Rune %s → %s：%s"),
-				*Args[0], State < 0 ? TEXT("恢复穿戴") : (State > 0 ? TEXT("开启") : TEXT("关闭")),
+				*Args[0], State < 0 ? TEXT("恢复穿戴") : (State >= 2 ? TEXT("T2") : (State == 1 ? TEXT("T1") : TEXT("关闭"))),
 				bOk ? TEXT("成功") : TEXT("失败（没有这个战纹）")),
 				bOk ? FColor(140, 235, 140) : FColor::Red);
 		}));
@@ -503,61 +499,115 @@ FString USkillProgressionSubsystem::GetEquippedSlotRuneDisplayName(int32 SlotInd
 
 bool USkillProgressionSubsystem::HasJewelryWarRune(FName RuneID) const
 {
-	if (RuneID.IsNone())
-	{
-		return false;
-	}
-	if (const bool* OverrideState = DebugWarRunes.Find(RuneID))
-	{
-		return *OverrideState;
-	}
-	const APlayerController* PC = GetPlayerController();
-	const UEquipmentComponent* Gear = PC ? PC->FindComponentByClass<UEquipmentComponent>() : nullptr;
-	if (!Gear)
-	{
-		return false;
-	}
-
-	const TArray<FItemInstance>& Equipped = Gear->GetAllSlots();
-	for (const EEquipSlot JewelrySlot : JewelrySlots)
-	{
-		const int32 Idx = static_cast<int32>(JewelrySlot);
-		if (Equipped.IsValidIndex(Idx) && Equipped[Idx].IsValid() && Equipped[Idx].PassiveIDs.Contains(RuneID))
-		{
-			return true; // 同名战纹不叠加
-		}
-	}
-	return false;
+	return JewelryTier(RuneID) > 0;
 }
 
-void USkillProgressionSubsystem::CollectActiveRunes(int32 SkillID, int32 SlotIndex, TArray<TPair<const FWarRuneEntry*, int32>>& OutRunes) const
+int32 USkillProgressionSubsystem::JewelryTier(FName RuneID) const
+{
+	const auto* Config = GetConfig();
+	if (RuneID.IsNone() || !Config || !Config->FindGeneralWarRune(RuneID)) return 0;
+	if (const int32* Forced = DebugWarRunes.Find(RuneID)) return *Forced;
+	const APlayerController* PC = GetPlayerController();
+	const UEquipmentComponent* Gear = PC ? PC->FindComponentByClass<UEquipmentComponent>() : nullptr;
+	if (!Gear) return 0;
+	int32 Tier = 0;
+	for (const EEquipSlot JewelrySlot : JewelrySlots)
+	{
+		const auto& Equipped = Gear->GetAllSlots();
+		const int32 Index = static_cast<int32>(JewelrySlot);
+		if (!Equipped.IsValidIndex(Index)) continue;
+		const auto& Item = Equipped[Index];
+		if (!Item.IsValid() || Item.Quality < 1 || Item.PassiveIDs.IsEmpty() || Item.PassiveIDs[0] != RuneID) continue;
+		if (Item.Quality >= static_cast<int32>(EItemQuality::Unique)) return 2;
+		Tier = 1;
+	}
+	return Tier;
+}
+
+float USkillProgressionSubsystem::EquippedBonus(FName Key) const
+{
+	float Total = 0.f;
+	if (const auto* Config = GetConfig())
+	{
+		for (const auto& Rune : Config->GeneralWarRunes)
+		{
+			if (!Rune.BonusLv1.Contains(Key) && !Rune.BonusLv2.Contains(Key)) continue;
+			const int32 Tier = JewelryTier(Rune.RuneID);
+			if (Tier) Total += Rune.GetBonus(Tier).FindRef(Key);
+		}
+	}
+	return Total;
+}
+
+void USkillProgressionSubsystem::CollectActiveRunes(int32 SkillID, int32 SlotIndex, TArray<TPair<const FWarRuneEntry*, int32>>& OutRunes, const USkillLogicBase* Logic) const
 {
 	OutRunes.Reset();
-	const USkillSystemConfigDataAsset* Config = GetConfig();
-	if (!Config)
+	const auto* Config = GetConfig();
+	if (!Config) return;
+	const bool bPassive = Logic && Logic->bEquipmentCast;
+	if (!bPassive && SkillID > 0)
 	{
-		return;
-	}
-
-	// 1. 当前技能选中的技能符文（无首饰强化 = 1 级基础值；佩戴对应符文强化首饰 = 2 级强化值）
-	const FName SelectedRune = GetSelectedSkillRune(SkillID);
-	if (!SelectedRune.IsNone())
-	{
-		if (const FWarRuneEntry* SkillRune = Config->FindSkillRune(SelectedRune))
+		if (const auto* Selected = Config->FindSkillRune(GetSelectedSkillRune(SkillID)))
 		{
-			const int32 EffLevel = HasJewelryWarRune(SkillRune->RuneID) ? 2 : 1;
-			OutRunes.Emplace(SkillRune, EffLevel);
+			if (Selected->SkillID == SkillID) OutRunes.Emplace(Selected, 1);
+		}
+		if (!Logic)
+		{
+			if (const auto* Tables = UTableDataManagerSubsystem::Get())
+			{
+				const auto* Rows = Tables->SkillBaseMap.Find(SkillID);
+				if (Rows && !Rows->IsEmpty()) Logic = USkillComponent::LoadSkillLogicCDO((*Rows)[0]);
+			}
 		}
 	}
-
-	// 2. 首饰通用战纹（佩戴即生效，同名不叠加，按基础档生效）
-	for (const FWarRuneEntry& GeneralRune : Config->GeneralWarRunes)
+	for (const auto& Rune : Config->GeneralWarRunes)
 	{
-		if ((GeneralRune.SlotIndex < 0 || GeneralRune.SlotIndex == SlotIndex) && HasJewelryWarRune(GeneralRune.RuneID))
+		if (Rune.bPassiveOnly && !bPassive) continue;
+		if (Rune.SlotIndex >= 0 && Rune.SlotIndex != SlotIndex) continue;
+		if (Rune.RequiredTag != ESkillMechanic::None && (!Logic || !Logic->SkillTags.Contains(Rune.RequiredTag))) continue;
+		const int32 Tier = JewelryTier(Rune.RuneID);
+		if (Tier) OutRunes.Emplace(&Rune, Tier);
+	}
+}
+
+void USkillProgressionSubsystem::ApplyCastBuffs(AHeroCharacter* Hero, const USkillLogicBase* Logic) const
+{
+	const auto* Config = GetConfig();
+	if (!Config || !Hero || !Hero->BuffComp) return;
+	for (const auto& Rune : Config->GeneralWarRunes)
+	{
+		if (!Rune.CastBuff || Rune.bPassiveOnly) continue;
+		if (Logic ? !Logic->SkillTags.Contains(Rune.RequiredTag) : Rune.RequiredTag != ESkillMechanic::Movement) continue;
+		const int32 Tier = JewelryTier(Rune.RuneID);
+		if (!Tier) continue;
+		const auto& Values = Rune.GetBonus(Tier);
+		const float Duration = Values.FindRef(TEXT("CastBuffDuration"));
+		if (Duration <= 0.f) continue;
+		auto* Buff = NewObject<UBuffLogicBase>(Hero, Rune.CastBuff);
+		Buff->InitBaseData(Hero, Hero, Duration, FMath::RoundToInt(Values.FindRef(TEXT("CastBuffValue"))));
+		Hero->BuffComp->AddBuff(Buff);
+	}
+}
+
+void USkillProgressionSubsystem::ApplyCastRunes(USkillLogicBase& Logic, int32 SkillID) const
+{
+	int32 SlotIndex = INDEX_NONE;
+	if (SkillID > 0 && GetConfig()) GetConfig()->FindSkillEntry(SkillID, &SlotIndex);
+	TArray<TPair<const FWarRuneEntry*, int32>> Active;
+	CollectActiveRunes(SkillID, SlotIndex, Active, &Logic);
+	for (const auto& Pair : Active)
+	{
+		const auto& Values = Pair.Key->GetBonus(Pair.Value);
+		if (Pair.Key->IsSkillRune() || (Pair.Key->ModifierClass && !Values.Contains(TEXT("CastBuffDuration"))))
 		{
-			OutRunes.Emplace(&GeneralRune, 1);
+			Logic.ApplyVariableBonus(Values, Pair.Key->ModifierClass);
+		}
+		if (Pair.Key->IsGeneralWarRune())
+		{
+			for (const auto& Value : Values) Logic.CastBonuses.FindOrAdd(Value.Key) += Value.Value;
 		}
 	}
+	Logic.ApplyCastParameters();
 }
 
 TArray<FSkillRuneViewState> USkillProgressionSubsystem::BuildSkillRuneStates(int32 SkillID) const
@@ -596,17 +646,7 @@ TArray<FSkillRuneViewState> USkillProgressionSubsystem::BuildSkillRuneStates(int
 		Opt.UnlockLevel = FMath::Max(1, Rune->UnlockLevel);
 		Opt.bIsUnlocked = IsSkillRuneUnlocked(Rune->RuneID);
 		Opt.bIsSelected = Opt.bIsUnlocked && (SelectedRuneID == Rune->RuneID);
-		Opt.bIsEmpoweredByJewelry = HasJewelryWarRune(Rune->RuneID);
-		Opt.EmpoweredDescription = Rune->DescLv2;
-		if (Opt.bIsEmpoweredByJewelry && !Rune->DescLv2.IsEmpty())
-		{
-			Opt.Description = FText::FromString(FString::Printf(TEXT("%s\n[首饰强化] %s"),
-				*Rune->DescLv1.ToString(), *Rune->DescLv2.ToString()));
-		}
-		else
-		{
-			Opt.Description = Rune->DescLv1;
-		}
+		Opt.Description = Rune->DescLv1;
 		Result.Add(MoveTemp(Opt));
 	}
 	return Result;
@@ -621,12 +661,11 @@ FString USkillProgressionSubsystem::DescribeActiveGeneralWarRunes(int32 SkillID)
 		return FString();
 	}
 	TArray<FString> Names;
-	for (const FWarRuneEntry& Rune : Config->GeneralWarRunes)
+	TArray<TPair<const FWarRuneEntry*, int32>> Active;
+	CollectActiveRunes(SkillID, SlotIndex, Active);
+	for (const auto& Pair : Active)
 	{
-		if ((Rune.SlotIndex < 0 || Rune.SlotIndex == SlotIndex) && HasJewelryWarRune(Rune.RuneID))
-		{
-			Names.Add(Rune.DisplayName.ToString());
-		}
+		if (Pair.Key->IsGeneralWarRune()) Names.Add(FString::Printf(TEXT("%s T%d"), *Pair.Key->DisplayName.ToString(), Pair.Value));
 	}
 	return FString::Join(Names, TEXT("、"));
 }
@@ -639,22 +678,12 @@ FString USkillProgressionSubsystem::DescribeAllEquippedJewelryWarRunes() const
 		return FString();
 	}
 	TArray<FString> Parts;
-	for (const FWarRuneEntry& Rune : Config->SkillRunes)
+	for (const auto& Rune : Config->GeneralWarRunes)
 	{
-		if (HasJewelryWarRune(Rune.RuneID))
+		if (const int32 Tier = JewelryTier(Rune.RuneID))
 		{
-			const FSkillUnlockEntry* SkillEntry = Config->FindSkillEntry(Rune.SkillID);
-			const FString SkillName = SkillEntry ? ResolveSkillName(SkillEntry->SkillID, SkillEntry->DisplayNameOverride) : FString();
-			Parts.Add(SkillName.IsEmpty()
-				? FString::Printf(TEXT("★强化「%s」"), *Rune.DisplayName.ToString())
-				: FString::Printf(TEXT("★强化「%s」（%s）"), *Rune.DisplayName.ToString(), *SkillName));
-		}
-	}
-	for (const FWarRuneEntry& Rune : Config->GeneralWarRunes)
-	{
-		if (HasJewelryWarRune(Rune.RuneID))
-		{
-			Parts.Add(FString::Printf(TEXT("◆%s：%s"), *Rune.DisplayName.ToString(), *Rune.DescLv1.ToString()));
+			Parts.Add(FString::Printf(TEXT("◆%s T%d %s%s"), *Rune.DisplayName.ToString(), Tier,
+				*SkillTagLabel(Rune.RequiredTag), *(Tier == 2 ? Rune.DescLv2 : Rune.DescLv1).ToString()));
 		}
 	}
 	return FString::Join(Parts, TEXT("      "));
@@ -663,7 +692,7 @@ FString USkillProgressionSubsystem::DescribeAllEquippedJewelryWarRunes() const
 bool USkillProgressionSubsystem::DebugSetWarRune(FName RuneID, int32 State)
 {
 	const USkillSystemConfigDataAsset* Config = GetConfig();
-	if (!Config || !Config->FindRune(RuneID))
+	if (!Config || !Config->FindGeneralWarRune(RuneID))
 	{
 		return false;
 	}
@@ -673,7 +702,7 @@ bool USkillProgressionSubsystem::DebugSetWarRune(FName RuneID, int32 State)
 	}
 	else
 	{
-		DebugWarRunes.Add(RuneID, State > 0);
+		DebugWarRunes.Add(RuneID, FMath::Clamp(State, 0, 2));
 	}
 	OnSkillProgressionChanged.Broadcast();
 	return true;
@@ -931,7 +960,17 @@ bool USkillProgressionSubsystem::BuildSkillViewState(int32 SkillID, FSkillNodeVi
 	OutState.bIsEquipped = OutState.bIsUnlocked && (GetEquippedSkill(SlotIndex) == Entry->SkillID);
 	OutState.SelectedRuneID = GetSelectedSkillRune(Entry->SkillID);
 	OutState.SelectedRuneName = GetSelectedSkillRuneDisplayName(Entry->SkillID);
-	OutState.bSelectedRuneEmpowered = !OutState.SelectedRuneID.IsNone() && HasJewelryWarRune(OutState.SelectedRuneID);
+	if (const auto* Template = USkillComponent::LoadSkillLogicCDO(Vo))
+	{
+		for (ESkillMechanic Tag : Template->SkillTags)
+		{
+			OutState.TagLabels += SkillTagLabel(Tag);
+			for (const auto& Rune : Config->GeneralWarRunes)
+			{
+				if (Rune.RequiredTag == Tag && HasJewelryWarRune(Rune.RuneID)) OutState.bTagEnhanced = true;
+			}
+		}
+	}
 	return true;
 }
 

@@ -51,7 +51,7 @@ public:
 	 * HitSource：这一下伤害来自哪次出招（技能逻辑实例）。“命中目标”事件同一次出招只判定一次
 	 * （多段、弹射、范围技能都只算第一下）；装备被动自己打出的伤害不会再触发“命中目标”。
 	 */
-	static void TriggerPassives(AHeroCharacter* Hero, EEquipmentTrigger Event, ACombatCharacter* Other = nullptr, const UObject* HitSource = nullptr);
+	static void TriggerPassives(AHeroCharacter* Hero, EEquipmentTrigger Event, ACombatCharacter* Other = nullptr, const UObject* HitSource = nullptr, bool bGuaranteed = false);
 
 	/** 英雄开始一次新的出招。普攻等会复用同一个技能逻辑实例，开始新的一下时清掉它的“已判定命中”记录。 */
 	static void NotifyCastStarted(AHeroCharacter* Hero, const UObject* Source);

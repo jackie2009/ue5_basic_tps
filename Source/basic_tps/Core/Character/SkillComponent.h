@@ -81,7 +81,10 @@ public:
 
 	/** 技能表 skillVisualDataID 指向的技能逻辑蓝图类默认对象（“weapon” 普攻没有固定蓝图，返回空） */
 	static USkillLogicBase* LoadSkillLogicCDO(const struct FSkillBaseVo* SkillVo);
+	void TrackField(AMagicEffect* Field);
+	bool IsInsideField() const;
 private:
+	TArray<TWeakObjectPtr<AMagicEffect>> ActiveFields;
 	bool TryScheduleWeaponAttackPassive(AHeroCharacter* HeroAttacker, ACombatCharacter* PassiveTarget);
 	void CancelPendingWeaponAttackPassive();
 

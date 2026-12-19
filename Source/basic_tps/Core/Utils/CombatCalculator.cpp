@@ -1,5 +1,9 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 #include "CombatCalculator.h"
+#include "Engine/OverlapResult.h"
+#include "basic_tps/Core/SkillSystem/Notifies/SkillAreaHit.h"
+#include "basic_tps/Core/Effect/MagicEffect.h"
+#include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 
 #include "basic_tps/Core/Character/CombatCharacter.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
@@ -312,7 +316,9 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
     if (!bIsHarmSkill) return Result;
 
     //阶段 II：前置伤害的buff修正 忽视防御 低血量斩杀等 (Source-Side Pre-Processing)
-    PreDamageProcess(Result);
+    const float ExtraCrit = Logic && Defencer && Defencer->BuffComp && Defencer->BuffComp->HasCombatEffect(true)
+        ? Logic->Bonus(TEXT("DebuffCritPercent")) : 0.f;
+    PreDamageProcess(Result, ExtraCrit);
     // 设置   具体逻辑蓝图 前置伤害修正
     if (Result.Attacker&&EffectContext.SkillLogic!=nullptr)
     {
@@ -338,6 +344,13 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
     if (Result.Attacker&&EffectContext.SkillLogic!=nullptr)
     {
         EffectContext.SkillLogic->AdjustFinalDamage_Ref(Result);
+        if (Result.FinalDamage > 0 && !Result.bIsMiss)
+        {
+            const auto* Source = EffectContext.SourceEffect.Get();
+            const float Scale = EffectContext.SkillLogic->HitScale(Defencer, EffectContext.bCenterHit || (Source && Source->IsCentralHit(Defencer)));
+            Result.Calc.DamageValue *= Scale;
+            Result.FinalDamage = FMath::Max(1, FMath::RoundToInt(Result.FinalDamage * Scale));
+        }
     }
     if (IsValid(Result.Attacker) && Result.Attacker != Result.Victim && IsValid(Result.Attacker->BuffComp))
     {
@@ -455,13 +468,19 @@ void UCombatCalculator::CaptureAttributeSnapshot(FCombatResult& Result,bool bPur
     }
 }
 
-void UCombatCalculator::PreDamageProcess(FCombatResult& Result)
+void UCombatCalculator::PreDamageProcess(FCombatResult& Result, float ExtraCrit)
 {
     using namespace CombatCalcInternal;
     // 命中由玩家操作决定，没有命中/闪避判定
     if (Result.Attacker)
     {
-        Result.bIsCritical = (FMath::FRand() * 100.f) < GetAttr(Result.Attacker, AttributeEnum::Critical);
+        float Crit = GetAttr(Result.Attacker, AttributeEnum::Critical) + ExtraCrit;
+        if (Cast<AHeroCharacter>(Result.Attacker) && Result.Attacker->BuffComp && Result.Attacker->BuffComp->HasCombatEffect(false))
+        {
+            if (const auto* Progress = USkillProgressionSubsystem::GetForActor(Result.Attacker))
+                Crit += Progress->EquippedBonus(TEXT("BoonCritPercent"));
+        }
+        Result.bIsCritical = FMath::FRand() * 100.f < Crit;
     }
     // 英雄的被动格挡已经在流水线开头判过（被破甲穿透才会走到这里）
     if (Result.Calc.BlockReduction > 0.0f)
@@ -590,6 +609,22 @@ void UCombatCalculator::CommitActualDamage( FCombatResult& Result)
 {
     if (Result.Victim)
     {
+        float Scale = 1.f;
+        if (Cast<AHeroCharacter>(Result.Attacker) && Result.Attacker->BuffComp && Result.Attacker->BuffComp->HasCombatEffect(false))
+        {
+            if (const auto* Progress = USkillProgressionSubsystem::GetForActor(Result.Attacker))
+                Scale *= 1.f + Progress->EquippedBonus(TEXT("BoonDamagePercent")) / 100.f;
+        }
+        if (Cast<AHeroCharacter>(Result.Victim) && Result.Victim->SkillComp && Result.Victim->SkillComp->IsInsideField())
+        {
+            if (const auto* Progress = USkillProgressionSubsystem::GetForActor(Result.Victim))
+                Scale *= 1.f - Progress->EquippedBonus(TEXT("FieldReductionPercent")) / 100.f;
+        }
+        if (Result.FinalDamage > 0 && !FMath::IsNearlyEqual(Scale, 1.f))
+        {
+            Result.Calc.DamageValue *= Scale;
+            Result.FinalDamage = FMath::Max(1, FMath::RoundToInt(Result.FinalDamage * Scale));
+        }
         Result.Victim->CombatComp->HandleHurt(Result);
     }
 }
@@ -637,12 +672,36 @@ void UCombatCalculator::PostDamageProcess( FCombatResult& Result, bool bVictimAl
     EvaluateElementTriggers(Result, Victim->IsAlive());
 }
 
-int32 UCombatCalculator::ApplyExtraDamage(ACombatCharacter* Attacker, ACombatCharacter* Victim, int32 Element, float RawDamage)
+int32 UCombatCalculator::ApplyExtraDamage(ACombatCharacter* Attacker, ACombatCharacter* Victim, int32 Element, float RawDamage, UObject* SourceObject, float SplashRadius)
 {
     using namespace CombatCalcInternal;
     if (!IsValid(Victim) || !Victim->IsAlive() || RawDamage <= 0.0f) return 0;
 
     float Damage = RawDamage;
+    if (auto* SourceLogic = Cast<USkillLogicBase>(SourceObject); SourceLogic && SplashRadius > 0.f && IsValid(Attacker))
+    {
+        const float Radius = SplashRadius * (1.f + SourceLogic->Bonus(TEXT("ImpactRadiusPercent")) / 100.f);
+        const FVector Center = Victim->GetActorLocation();
+        TArray<FOverlapResult> Overlaps;
+        Attacker->GetWorld()->OverlapMultiByObjectType(Overlaps, Center, FQuat::Identity,
+            FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(Radius));
+        TSet<ACombatCharacter*> Seen;
+        Seen.Add(Victim);
+        Damage *= SourceLogic->HitScale(Victim, true, false);
+        for (const FOverlapResult& Overlap : Overlaps)
+        {
+            auto* Other = Cast<ACombatCharacter>(Overlap.GetActor());
+            if (!IsValid(Other) || !Other->IsAlive() || Seen.Contains(Other) || !SkillAreaHit::IsHostile(Attacker, Other)) continue;
+            Seen.Add(Other);
+            const bool bCenter = FVector::DistSquared2D(Center, Other->GetActorLocation()) <= FMath::Square(Radius * .5f);
+            ApplyExtraDamage(Attacker, Other, Element, RawDamage * SourceLogic->HitScale(Other, bCenter, false));
+        }
+    }
+    if (const auto* Effect = Cast<AMagicEffect>(SourceObject))
+    {
+        auto* Logic = Effect->GetEffectContext().SkillLogic.Get();
+        if (IsValid(Logic)) Damage *= Logic->HitScale(Victim, Effect->IsCentralHit(Victim), false);
+    }
     if (Element >= 0 && Element < DamageElementEnum::Count)
     {
         Damage *= 1.0f - GetEffectiveResist(Victim, Element) / 100.0f;

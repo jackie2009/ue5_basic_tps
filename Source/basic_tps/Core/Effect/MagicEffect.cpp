@@ -1,4 +1,7 @@
 #include "MagicEffect.h"
+#include "SkillLogicBase.h"
+#include "GameFramework/ProjectileMovementComponent.h"
+#include "basic_tps/Core/Character/SkillComponent.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 
 #include "NiagaraComponent.h"
@@ -13,6 +16,18 @@
 #include "Components/SphereComponent.h"
 #include "Kismet/KismetMathLibrary.h"
 #include "Components/PrimitiveComponent.h"
+
+double AMagicEffect::ModifiedEffectValue(double BaseValue, FName PercentKey, FName AddKey) const
+{
+	const auto* Logic = MyContext.SkillLogic.Get();
+	if (!IsValid(Logic)) return BaseValue;
+	return BaseValue * (1. + Logic->Bonus(PercentKey) / 100.) + Logic->Bonus(AddKey);
+}
+
+bool AMagicEffect::IsCentralHit(const AActor* Target) const
+{
+	return Target && ImpactRadius > 0.f && FVector::DistSquared2D(GetActorLocation(), Target->GetActorLocation()) <= FMath::Square(ImpactRadius * .5f);
+}
 
 AMagicEffect::AMagicEffect()
 {
@@ -72,6 +87,15 @@ void AMagicEffect::PostInitializeComponents()
 		 
 	}
 
+	if (bVolleySource && IsValid(MyContext.SkillLogic))
+	{
+		if (auto* Movement = FindComponentByClass<UProjectileMovementComponent>())
+		{
+			const float SpeedScale = 1.f + MyContext.SkillLogic->Bonus(TEXT("FlightSpeedPercent")) / 100.f;
+			Movement->Velocity *= SpeedScale;
+			Movement->MaxSpeed *= SpeedScale;
+		}
+	}
 	if (MainCollision)
 	{
 		 
@@ -197,15 +221,26 @@ AMagicEffect* AMagicEffect::SpawnMagicEffect(const UObject* WorldContextObject,T
 	FActorSpawnParameters Params;
 	Params.Instigator = InContext.Instigator;
 
-	// 1. 开启延迟生成
-	AMagicEffect* NewEffect = World->SpawnActorDeferred<AMagicEffect>(ClassToSpawn, SpawnTransform);
-
-	if (NewEffect)
+	// 仅蓝图指定的首发弹体参与齐射，沿用同一次施放和消耗。
+	const auto* Defaults = EffectClass->GetDefaultObject<AMagicEffect>();
+	const auto* Logic = InContext.SkillLogic.Get();
+	const bool bSplit = Defaults->bVolleySource && (!InContext.SourceEffect.IsValid() || !InContext.SourceEffect->bVolleySource) && IsValid(Logic) && Logic->Bonus(TEXT("VolleyCount")) > 0.f;
+	AMagicEffect* NewEffect = nullptr;
+	const FTransform Initial = SpawnTransform;
+	for (int32 Index = 0; Index < (bSplit ? 2 : 1); ++Index)
 	{
-	 
-		NewEffect->InitializeEffect(InContext, AttachToComp,SpawnTransform);
-	
-		 
+		FTransform Shot = Initial;
+		if (bSplit)
+		{
+			const float Yaw = Index == 0 ? -6.f : 6.f;
+			Shot.SetRotation(FRotator(0.f, Yaw, 0.f).Quaternion() * Initial.GetRotation());
+			Shot.AddToTranslation(Initial.GetUnitAxis(EAxis::Y) * (Index == 0 ? -16.f : 16.f));
+		}
+		if (auto* Effect = World->SpawnActorDeferred<AMagicEffect>(ClassToSpawn, Shot))
+		{
+			Effect->InitializeEffect(InContext, AttachToComp, Shot);
+			if (!NewEffect) NewEffect = Effect;
+		}
 	}
 
 	return NewEffect;
@@ -216,6 +251,28 @@ void AMagicEffect::InitializeEffect(FEffectContext InContext, USceneComponent* I
 {
 	MyContext = InContext;
 	MyContext.Generation++;
+	MyContext.SourceEffect = this;
+	if (IsValid(MyContext.SkillLogic))
+	{
+		float Scale = 1.f;
+		if (ProjectileHitLimit > 0)
+		{
+			ProjectileHitLimit += FMath::RoundToInt(MyContext.SkillLogic->Bonus(TEXT("ExtraHits")));
+		}
+		if (FieldRadius > 0.f)
+		{
+			Scale += MyContext.SkillLogic->Bonus(TEXT("FieldRadiusPercent")) / 100.f;
+			FieldRadius *= Scale;
+			if (EffectConfig.LifeSpan > 0.f) EffectConfig.LifeSpan += MyContext.SkillLogic->Bonus(TEXT("FieldSeconds"));
+			if (MyContext.Instigator && MyContext.Instigator->SkillComp) MyContext.Instigator->SkillComp->TrackField(this);
+		}
+		if (ImpactRadius > 0.f)
+		{
+			Scale += MyContext.SkillLogic->Bonus(TEXT("ImpactRadiusPercent")) / 100.f;
+			ImpactRadius *= Scale;
+		}
+		SpawnTransform.SetScale3D(SpawnTransform.GetScale3D() * Scale);
+	}
 	// 先做组件初始化处理 在做 依赖组件的逻辑
 	 FinishSpawning(SpawnTransform);
 	auto Config = &EffectConfig;
@@ -227,7 +284,7 @@ void AMagicEffect::InitializeEffect(FEffectContext InContext, USceneComponent* I
 		SpawnSpace == EVfxSpawnSpace::AttachToVictim))
 	{
 		auto CombatComp=Cast<UCombatComponent>(InAttachComp->GetOwner()->GetComponentByClass(UCombatComponent::StaticClass()));
-		AttachToComponent(CombatComp->GetEffectAttachSource( Config->SocketName), FAttachmentTransformRules::SnapToTargetIncludingScale,
+		AttachToComponent(CombatComp->GetEffectAttachSource( Config->SocketName), ImpactRadius > 0.f ? FAttachmentTransformRules::SnapToTargetNotIncludingScale : FAttachmentTransformRules::SnapToTargetIncludingScale,
 		                 Config->SocketName);
 		SetOwner(InAttachComp->GetOwner());
  
@@ -276,12 +333,18 @@ void   AMagicEffect::ProcessImpact(AActor* OtherActor, UPrimitiveComponent* Othe
 			return;
 		}
 	}
-	if (EffectConfig.HitFirstTarget== EHitFirstTargetHandle::Disable||EffectConfig.HitFirstTarget== EHitFirstTargetHandle::Destroy)
+	const bool bCountHit = ProjectileHitLimit > 0 && Cast<ACombatCharacter>(OtherActor);
+	if (bCountHit)
+	{
+		MyContext.IgnoreTargetSet.Add(OtherActor);
+		--ProjectileHitLimit;
+	}
+	if ((bCountHit && ProjectileHitLimit == 0) || (!bCountHit && EffectConfig.HitFirstTarget != EHitFirstTargetHandle::Keep))
 	{
 		
 		if (IsValid(MainCollision)) MainCollision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
-		if (EffectConfig.HitFirstTarget== EHitFirstTargetHandle::Destroy)SetLifeSpan(0.3f);
+		if (EffectConfig.HitFirstTarget == EHitFirstTargetHandle::Destroy) SetLifeSpan(0.3f);
 
 	}
 	auto targetActor = Cast<ACombatCharacter>(OtherActor);

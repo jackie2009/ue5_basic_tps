@@ -89,7 +89,7 @@
       "GoldScaleMax": 1.6,
       "GuaranteedDrops": [
         {
-          "ItemID": 32006,
+          "ItemID": 12050,
           "ForcedQuality": 3,
           "Count": 1,
           "bFirstKillOnly": true
@@ -118,7 +118,7 @@
       "UniqueWeightMultiplier": 1.5,
       "GuaranteedDrops": [
         {
-          "ItemID": 32009,
+          "ItemID": 12050,
           "ForcedQuality": 3,
           "Count": 1,
           "bFirstKillOnly": true

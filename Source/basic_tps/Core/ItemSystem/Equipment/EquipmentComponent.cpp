@@ -103,7 +103,7 @@ void UEquipmentComponent::NotifyCastStarted(AHeroCharacter* Hero, const UObject*
 	}
 }
 
-void UEquipmentComponent::TriggerPassives(AHeroCharacter* Hero, EEquipmentTrigger Event, ACombatCharacter* Other, const UObject* HitSource)
+void UEquipmentComponent::TriggerPassives(AHeroCharacter* Hero, EEquipmentTrigger Event, ACombatCharacter* Other, const UObject* HitSource, bool bGuaranteed)
 {
 	if (!IsValid(Hero) || !Hero->IsAlive() || !Hero->GetController() || !Hero->GetWorld()) return;
 	UEquipmentComponent* Gear = Hero->GetController()->FindComponentByClass<UEquipmentComponent>();
@@ -122,26 +122,27 @@ void UEquipmentComponent::TriggerPassives(AHeroCharacter* Hero, EEquipmentTrigge
 	if (!Config) return;
 	const double Now = Hero->GetWorld()->GetTimeSeconds();
 	TArray<TSubclassOf<USkillLogicBase>, TInlineAllocator<4>> Pending;
-	for (int32 Index = 0; Index < Gear->Slots.Num(); ++Index)
+	const float ChanceScale = 1.f + Sub->EquippedBonus(TEXT("ProcChancePercent")) / 100.f;
+	const float CooldownScale = FMath::Max(0.f, 1.f - Sub->EquippedBonus(TEXT("ProcCooldownReduction")) / 100.f);
+	for (const EEquipSlot ItemSlot : {EEquipSlot::MainHand, EEquipSlot::SubHand, EEquipSlot::Body, EEquipSlot::Feet})
 	{
-		if (MakeArrayView(JewelrySlots).Contains(static_cast<EEquipSlot>(Index))) continue;
-		const FItemInstance& Item = Gear->Slots[Index];
-		for (const FName ID : Item.PassiveIDs)
-		{
-			const FEquipmentPassive* Entry = Config->FindEquipmentPassive(ID);
-			if (!Entry || Entry->Trigger != Event || !Entry->SkillClass || Entry->SkillClass->HasAnyClassFlags(CLASS_Abstract)) continue;
-			if (Gear->PassiveReadyTimes.FindRef(ID) > Now || FMath::FRand() * 100.f >= Entry->Chance) continue;
-			Gear->PassiveReadyTimes.Add(ID, Now + Entry->Cooldown);
-			Pending.Add(Entry->SkillClass);
-		}
+		const auto& Item = Gear->Slots[static_cast<int32>(ItemSlot)];
+		const auto* Entry = Item.IsValid() ? Config->GetPassiveForSlot(ItemSlot, Item) : nullptr;
+		if (!Entry || Entry->Trigger != Event || Entry->SkillClass->HasAnyClassFlags(CLASS_Abstract)) continue;
+		if (Gear->PassiveReadyTimes.FindRef(Entry->ID) > Now) continue;
+		if (!bGuaranteed && FMath::FRand() * 100.f >= Entry->Chance * ChanceScale) continue;
+		Gear->PassiveReadyTimes.Add(Entry->ID, Now + Entry->Cooldown * CooldownScale);
+		Pending.Add(Entry->SkillClass);
 	}
 
-	// 在遍历装备之后执行蓝图。独立上下文不继承主动技、战纹、消耗或充能，也不替换 ActiveSkillLogic。
+	// 独立上下文只接收自身标签的战纹，保留主动技能的施放状态。
 	for (TSubclassOf<USkillLogicBase> SkillClass : Pending)
 	{
 		USkillLogicBase* Logic = NewObject<USkillLogicBase>(Hero, SkillClass);
 		// 被动自己打出的伤害不再触发“命中目标”被动
 		Gear->MarkHitSourceUsed(Logic);
+		Logic->bEquipmentCast = true;
+		Sub->ApplyCastRunes(*Logic);
 		FEffectContext Context{};
 		Context.Instigator = Hero;
 		Context.TargetActor = IsValid(Other) ? Other : nullptr;

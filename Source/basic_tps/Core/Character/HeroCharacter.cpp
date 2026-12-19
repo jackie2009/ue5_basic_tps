@@ -468,6 +468,10 @@ bool AHeroCharacter::CanJumpInternal_Implementation() const
 void AHeroCharacter::OnJumped_Implementation()
 {
 	Super::OnJumped_Implementation();
+	if (const auto* Progress = USkillProgressionSubsystem::GetForActor(this))
+	{
+		Progress->ApplyCastBuffs(this, nullptr);
+	}
 	UEquipmentComponent::TriggerPassives(this, EEquipmentTrigger::Jump);
 	// 实际离地后才淡出已解锁的出招动作，保留举盾等无技能锁的蒙太奇。
 	if (UAnimMontage* Montage = GetCurrentMontage(); Montage && HasSkillLockNotify(*Montage))

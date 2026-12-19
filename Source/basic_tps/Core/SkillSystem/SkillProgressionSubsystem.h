@@ -6,6 +6,7 @@
 #include "SkillProgressionSubsystem.generated.h"
 
 class AHeroCharacter;
+class USkillLogicBase;
 class APlayerController;
 class FSkillSystemInputProcessor;
 class UCharacterLevelSubsystem;
@@ -16,10 +17,10 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSkillProgressionChanged);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnSkillSlotEquippedChanged, int32, SlotIndex, int32, NewSkillID);
 
 /**
- * 暗黑3 式技能与符文选择子系统（规则见 游戏设计/11_技能与战纹.md v5.0）。
+ * 暗黑3 式技能与符文选择子系统（规则见 游戏设计/11_技能与战纹.md v6.0）。
  * - 角色经验与等级归独立子系统 UCharacterLevelSubsystem；本子系统只读当前等级判断解锁，不管理经验与技能点；
  * - 没有技能点、技能没有等级、没有槽位精通；技能与技能符文随人物等级自动解锁，在面板自由组合；
- * - 首饰战纹由穿戴的戒指和项链提供：可强化已选中的技能符文（Lv2 数值），或提供通用战纹效果（同名不叠加）；
+ * - 首饰战纹由穿戴的戒指和项链提供：按机制标签强化主动与装备被动（同名取最高档）；
  * - 切关卡、回营地、死亡均在本次运行内保留，以后接存档时一起存。
  */
 UCLASS()
@@ -88,12 +89,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
 	FString GetEquippedSlotRuneDisplayName(int32 SlotIndex) const;
 
-	/** 当前穿戴的首饰（戒指×2 + 项链）是否带有指定战纹（符文强化或通用战纹，同名不叠加） */
+	/** 当前穿戴的首饰（戒指×2 + 项链）是否带有指定战纹（同名取最高档） */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
 	bool HasJewelryWarRune(FName RuneID) const;
 
-	/** 施放某技能时收集所有生效的符文与战纹（返回条目指针及生效档位：技能符文 1=基础 2=首饰强化；通用战纹=1） */
-	void CollectActiveRunes(int32 SkillID, int32 SlotIndex, TArray<TPair<const FWarRuneEntry*, int32>>& OutRunes) const;
+	int32 JewelryTier(FName RuneID) const;
+	float EquippedBonus(FName Key) const;
+	void CollectActiveRunes(int32 SkillID, int32 SlotIndex, TArray<TPair<const FWarRuneEntry*, int32>>& OutRunes, const USkillLogicBase* Logic = nullptr) const;
+	void ApplyCastBuffs(AHeroCharacter* Hero, const USkillLogicBase* Logic) const;
+	void ApplyCastRunes(USkillLogicBase& Logic, int32 SkillID = 0) const;
 
 	/** 构造某个技能的所有可选符文视图列表（首项为「无符文（原版技能）」，后按解锁等级升序） */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|UI")
@@ -227,6 +231,6 @@ private:
 	/** 每个技能当前选中的技能符文（SkillID -> RuneID；缺省或 None = 原版技能） */
 	TMap<int32, FName> SelectedSkillRunes;
 
-	/** 调试用首饰战纹覆盖（RuneID -> true 强制生效 / false 强制关闭） */
-	TMap<FName, bool> DebugWarRunes;
+	/** 调试用首饰战纹覆盖（RuneID -> 1 或 2 强制档位 / 0 强制关闭） */
+	TMap<FName, int32> DebugWarRunes;
 };

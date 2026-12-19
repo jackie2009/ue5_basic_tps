@@ -14,12 +14,21 @@
  
 struct FEffectContext;
  
+UENUM(BlueprintType)
+enum class EBuffDisposition : uint8
+{
+	Neutral, Beneficial, Shield, Harmful
+};
+
 UCLASS(Blueprintable, Abstract, EditInlineNew, DefaultToInstanced)
 class UBuffLogicBase : public UObject
 {
 	GENERATED_BODY()
 
 public:
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Buff")
+	EBuffDisposition Disposition = EBuffDisposition::Neutral;
+
 	UPROPERTY(BlueprintReadOnly)
 	TObjectPtr<ACombatCharacter> Owner;
 	UPROPERTY(BlueprintReadOnly)
