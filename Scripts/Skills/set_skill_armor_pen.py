@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """
 给技能逻辑蓝图配“技能破甲%”（USkillLogicBase.ArmorPenetrationPercent，2026-12-10）：
-跳斩 100010 → 60，重击 100004 → 40，盾牌冲锋 100001 → 40。
+跳斩 100010 → 60，重击 100004 → 40。
 按技能表 SkillBaseVo 里这一行配的技能逻辑类去找蓝图，写类默认值后保存。可重复执行。结果写 Saved/SkillArmorPen.txt
 """
 import unreal, os, csv, io, traceback
 
 OUT = os.path.join(unreal.Paths.project_saved_dir(), "SkillArmorPen.txt")
-TARGETS = {100010: 60, 100004: 40, 100001: 40}
+TARGETS = {100010: 60, 100004: 40}
 log = []
 try:
     dt = unreal.load_asset("/Game/TableData/SkillBaseVo")

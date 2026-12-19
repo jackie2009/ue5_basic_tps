@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
 """
 PIE 自动测试：12-15 资源分工 + 蓄怒战纹。在营地 Lvl_Camp01 执行，不要先开 PIE。结果写 Saved/ResourceRulesPIE.txt。
-测：技能不耗体力（冲锋 / 跳斩 / 投掷），冲锋低体力也能放；普攻耗体力；怒气上限 3；脱战 6 秒后衰减；
-    蓄怒冲锋 / 跳斩 / 飞盾命中 +1（飞盾配多段弹射也只 +1）。
+测：技能不耗体力（跳斩 / 投掷），跳斩低体力也能放；普攻耗体力；怒气上限 3；脱战 6 秒后衰减；
+    蓄怒跳斩 / 飞盾命中 +1（飞盾配多段弹射也只 +1）。
 跑之前建议关掉编辑器后台降帧（bThrottleCPUWhenNotForeground），否则帧数太低动画通知会漏。
 """
 import os, time, traceback, unreal
 
 OUT = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "ResourceRulesPIE.txt")
-CHARGE, LEAP, THROW, NORMAL = 100001, 100010, 200010, 100003
+LEAP, THROW, NORMAL = 100010, 200010, 100003
 log = []
 st = {"t0": None, "h": None, "gen": None, "wake": 0.0}
 
@@ -32,10 +32,10 @@ def run():
                      key=lambda a: a.get_actor_location().distance(hero.get_actor_location()))
     z = hero.get_actor_location().z
     sub.reset_progression()
-    for sid in (CHARGE, LEAP, THROW):
+    for sid in (LEAP, THROW):
         sub.debug_set_learned(sid, True)
     slot_of = {}
-    for sid in (CHARGE, LEAP, THROW):
+    for sid in (LEAP, THROW):
         for i in range(6):
             if sub.equip_skill_to_slot(i, sid):
                 slot_of[sid] = i; break
@@ -57,7 +57,7 @@ def run():
         pc.set_control_rotation(unreal.Rotator(0, -10, 90))
 
     def cast(sid, target):
-        # 冲锋 / 跳斩 / 投掷都在 Q 槽，施放前先装上要测的那个
+        # 跳斩 / 投掷都在 Q 槽，施放前先装上要测的那个
         sub.equip_skill_to_slot(slot_of[sid], sid)
         lg_ok = hero.use_skill_slot(slot_of[sid], 1, target)
         lg = sc.get_editor_property("active_skill_logic")
@@ -66,10 +66,10 @@ def run():
     def lost(n=3):
         return [int(data(d).get_max_hp() - data(d).get_current_hp()) for d in dummies[:n]]
 
-    # 1. 技能不耗体力；冲锋在体力 10 时也能放
-    for sid, name in ((THROW, "盾牌投掷"), (LEAP, "跳斩"), (CHARGE, "盾牌冲锋")):
+    # 1. 技能不耗体力；跳斩在体力 10 时也能放
+    for sid, name in ((THROW, "盾牌投掷"), (LEAP, "跳斩")):
         setup([(550, 0)]); yield 1.0
-        mp = 10.0 if sid == CHARGE else data(hero).get_max_mp()
+        mp = 10.0 if sid == LEAP else data(hero).get_max_mp()
         data(hero).set_current_mp(mp)
         mp0 = data(hero).get_current_mp()
         ok = cast(sid, dummies[0])
@@ -100,9 +100,9 @@ def run():
     w("脱战怒气每秒（前 6 秒左右不变，之后每秒 -0.5）", samples)
 
     # 5. 蓄怒战纹：命中 +1，每次施放一次
-    for rune in ("ChargeRage", "LeapRage", "ThrowRage"):
+    for rune in ("LeapRage", "ThrowRage"):
         sub.debug_set_rune(rune, 1)
-    for sid, name, pts in ((CHARGE, "蓄怒冲锋", [(550, 0)]), (LEAP, "蓄怒跳斩", [(550, 0)]),
+    for sid, name, pts in ((LEAP, "蓄怒跳斩", [(550, 0)]),
                            (THROW, "蓄怒飞盾 + 多段弹射 2（撞 3 个木桩）", [(550, 0), (700, 220), (700, -220)])):
         if sid == THROW:
             sub.debug_set_rune("ThrowBounce", 2)
@@ -115,10 +115,10 @@ def run():
         yield 6.5
     sub.debug_set_rune("ThrowBounce", 0)
 
-    # 6. 没装战纹时冲锋命中不加怒气（跳斩也不再自带 0.3）
-    for rune in ("ChargeRage", "LeapRage", "ThrowRage"):
+    # 6. 没装战纹时跳斩命中不加怒气
+    for rune in ("LeapRage", "ThrowRage"):
         sub.debug_set_rune(rune, 0)
-    for sid, name in ((CHARGE, "冲锋 无战纹"), (LEAP, "跳斩 无战纹")):
+    for sid, name in ((LEAP, "跳斩 无战纹"),):
         setup([(550, 0)]); yield 1.0
         hero.set_current_rage(0.0)
         ok = cast(sid, dummies[0])

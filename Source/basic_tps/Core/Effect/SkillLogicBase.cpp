@@ -146,6 +146,20 @@ float USkillLogicBase::HitScale(ACombatCharacter* Victim, bool bCenter, bool bDi
 	return (1.f + Percent / 100.f) * (1.f + Bonus(TEXT("DamagePercent")) / 100.f);
 }
 
+void USkillLogicBase::ApplySkillLevel(int32 InSkillLevel)
+{
+	SkillLevel = FMath::Max(1, InSkillLevel);
+	const int32 Steps = SkillLevel - 1;
+	if (Steps <= 0)
+	{
+		return;
+	}
+	for (const TPair<FName, float>& Pair : LevelBonus)
+	{
+		AddToVariable(*this, Pair.Key, static_cast<double>(Pair.Value) * Steps, TEXT("每级加成"));
+	}
+}
+
 void USkillLogicBase::ApplyVariableBonus(const TMap<FName, float>& Values, TSubclassOf<USkillModifier> ModifierClass)
 {
 	UObject* Target = this;

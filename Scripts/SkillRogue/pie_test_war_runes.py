@@ -6,7 +6,7 @@ PIE 自动测试战纹（营地，有训练木桩）。编辑器里执行，不�
 import os, time, traceback, unreal
 
 OUT = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "WarRunePIE.txt")
-HEAVY, CHARGE, LEAP, THROW = 100004, 100001, 100010, 200010
+HEAVY, LEAP, THROW = 100004, 100010, 200010
 log = []
 st = {"t0": None, "h": None, "gen": None, "wake": 0.0}
 

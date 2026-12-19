@@ -69,13 +69,13 @@ void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState, bool
 		}
 		else
 		{
-			RuneArt->SetActiveWidgetIndex(InState.bIsNoneOption ? 0 : 1);
+			RuneArt->SetActiveWidgetIndex(InState.bIsPlaceholder ? 0 : 1);
 		}
 		RuneArt->SetRenderOpacity(InState.bIsUnlocked || bInPreviewSelected ? 1.f : 0.62f);
 	}
 	else if (RuneGlyphText)
 	{
-		FString Glyph = InState.bIsNoneOption ? TEXT("○") : TEXT("◆");
+		FString Glyph = InState.bIsPlaceholder ? TEXT("○") : TEXT("◆");
 		FLinearColor GlyphColor = !InState.bIsUnlocked
 			? SkillRuneCardStyle::MutedText
 			: (bInPreviewSelected ? SkillRuneCardStyle::GoldText : SkillRuneCardStyle::ParchmentText);
@@ -85,7 +85,7 @@ void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState, bool
 
 	if (RuneNameText)
 	{
-		RuneNameText->SetText(InState.bIsNoneOption ? FText::FromString(TEXT("无符文")) : InState.DisplayName);
+		RuneNameText->SetText(InState.bIsPlaceholder ? FText::FromString(TEXT("待设计")) : InState.DisplayName);
 		const FLinearColor NameColor = bInPreviewSelected
 			? SkillRuneCardStyle::GoldText
 			: (!InState.bIsUnlocked
@@ -109,7 +109,7 @@ void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState, bool
 		}
 		else
 		{
-			StatusStr = InState.bIsNoneOption ? TEXT("基础效果") : FString::Printf(TEXT("Lv.%d"), InState.UnlockLevel);
+			StatusStr = InState.bIsPlaceholder ? TEXT("待设计") : FString::Printf(TEXT("技能 %d 级"), InState.UnlockLevel);
 		}
 		StatusText->SetText(FText::FromString(StatusStr));
 		StatusText->SetColorAndOpacity(FSlateColor(StatusColor));

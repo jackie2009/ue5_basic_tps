@@ -36,6 +36,7 @@
 
 namespace CombatHUDRuntimeStyle
 {
+	constexpr int32 SkillHintPointCount = 3;
 	constexpr float SkillSlotGap = 6.0f;
 	constexpr float RageFlamePadX = 1.5f;
 	constexpr float RageFlamePadY = 2.5f;
@@ -189,10 +190,14 @@ void UCombatHUDWidget::SyncHintKeyLabels()
 		}
 	}
 
-	// 菜单统一走 Tab（装备、技能都在里面，Q / E 切页）：技能那一行收起，装备那一行改成“Tab 菜单”
+	// 前三个技能点尚未查看时，额外显示直达技能页的按键。
 	if (IsValid(HintSkillMenuRow))
 	{
 		HintSkillMenuRow->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	if (IsValid(HintSkillMenuKeyText))
+	{
+		HintSkillMenuKeyText->SetText(GetDefault<USkillSystemSettings>()->ToggleKey.GetDisplayName(false));
 	}
 	if (IsValid(HintInventoryKeyText))
 	{
@@ -517,6 +522,10 @@ void UCombatHUDWidget::HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, in
 	}
 
 	TArray<FString> UnlockParts;
+	if (NewLevel > OldLevel)
+	{
+		UnlockParts.Add(FString::Printf(TEXT("技能点 +%d"), NewLevel - OldLevel));
+	}
 	if (ULocalPlayer* LP = GetOwningLocalPlayer())
 	{
 		if (const USkillProgressionSubsystem* SkillSub = LP->GetSubsystem<USkillProgressionSubsystem>())
@@ -526,11 +535,7 @@ void UCombatHUDWidget::HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, in
 			SkillSub->CollectUnlocksForLevelRange(OldLevel, NewLevel, NewSkills, NewRunes);
 			if (!NewSkills.IsEmpty())
 			{
-				UnlockParts.Add(FString::Printf(TEXT("解锁技能：%s"), *FString::Join(NewSkills, TEXT("、"))));
-			}
-			if (!NewRunes.IsEmpty())
-			{
-				UnlockParts.Add(FString::Printf(TEXT("解锁符文：%s"), *FString::Join(NewRunes, TEXT("、"))));
+				UnlockParts.Add(FString::Printf(TEXT("可学习技能：%s"), *FString::Join(NewSkills, TEXT("、"))));
 			}
 		}
 	}
@@ -550,6 +555,18 @@ void UCombatHUDWidget::HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, in
 		LevelUpDetailsText->SetText(FText::FromString(FString::Join(Lines, TEXT("\n"))));
 	}
 
+	// 人物从 1 级开始，每升一级获得 1 点。跨级时也只显示一次提示。
+	bShowingSkillPointHint = NewLevel > OldLevel && OldLevel <= CombatHUDRuntimeStyle::SkillHintPointCount;
+	if (LevelUpSkillPromptText)
+	{
+		LevelUpSkillPromptText->SetVisibility(bShowingSkillPointHint ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		if (bShowingSkillPointHint)
+		{
+			const FText KeyLabel = GetDefault<USkillSystemSettings>()->ToggleKey.GetDisplayName(false);
+			LevelUpSkillPromptText->SetText(FText::Format(
+				FText::FromString(TEXT("按  [ {0} ]  学习或升级技能")), KeyLabel));
+		}
+	}
 	LevelUpBannerElapsed = 0.0f;
 	LevelUpBannerBorder->SetVisibility(ESlateVisibility::HitTestInvisible);
 	LevelUpBannerBorder->SetRenderOpacity(0.0f);
@@ -563,9 +580,9 @@ void UCombatHUDWidget::UpdateLevelUpBanner(float DeltaTime)
 	}
 
 	constexpr float FadeInSec = 0.25f;
-	constexpr float HoldSec = 3.0f;
+	const float HoldSec = bShowingSkillPointHint ? 6.0f : 3.0f;
 	constexpr float FadeOutSec = 0.65f;
-	constexpr float TotalSec = FadeInSec + HoldSec + FadeOutSec;
+	const float TotalSec = FadeInSec + HoldSec + FadeOutSec;
 
 	LevelUpBannerElapsed += DeltaTime;
 	if (LevelUpBannerElapsed >= TotalSec)
@@ -877,9 +894,21 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 	}
 
 	const bool bHasNewUnlocks = SkillSub && SkillSub->HasUnseenUnlocks();
+	if (bShowingSkillPointHint && SkillSub && SkillSub->IsSkillScreenOpen())
+	{
+		bShowingSkillPointHint = false;
+		LevelUpBannerElapsed = -1.0f;
+		if (LevelUpBannerBorder) LevelUpBannerBorder->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	const bool bPrompt = HintSkillMenuRow && bHasNewUnlocks && SkillSub->GetCharacterLevel() <= CombatHUDRuntimeStyle::SkillHintPointCount + 1
+		&& SkillSub->GetAvailableSkillPoints() > 0;
+	if (HintSkillMenuRow)
+	{
+		HintSkillMenuRow->SetVisibility(bPrompt ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
 	if (IsValid(HintInventoryLabelText))
 	{
-		if (bHasNewUnlocks)
+		if (bHasNewUnlocks && !bPrompt)
 		{
 			HintInventoryLabelText->SetText(FText::FromString(TEXT("菜单 ●")));
 			HintInventoryLabelText->SetColorAndOpacity(FSlateColor(FLinearColor(0.98f, 0.82f, 0.36f, 1.0f)));

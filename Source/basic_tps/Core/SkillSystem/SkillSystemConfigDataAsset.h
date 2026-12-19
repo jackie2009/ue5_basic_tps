@@ -26,11 +26,15 @@ public:
 	const FEquipmentPassive* GetPassiveForSlot(EEquipSlot ItemSlot, const FItemInstance& Item) const;
 	void RollEquipmentPassives(EEquipSlot ItemSlot, FItemInstance& Item, FRandomStream& Rng) const;
 
+	/** 每个技能最高可加到的等级（默认 10；3 / 6 级各自动激活 1 个符文） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SkillSlots", meta = (DisplayName = "技能最高等级", ClampMin = "1", ClampMax = "20"))
+	int32 MaxSkillLevel = 10;
+
 	/** 技能槽位数组（下标 0, 1, 2, 3... 即槽位编号，按键标签纯为 UI 展示文案） */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SkillSlots", meta = (DisplayName = "技能槽位"))
 	TArray<FSkillSlotCatalog> SlotCatalogs;
 
-	/** 技能符文池（每个技能若干条，随人物等级解锁、技能面板选 1 个） */
+	/** 技能符文池（每个技能最多 2 条，分别在技能 Lv.3 与 Lv.6 自动激活并同时生效） */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SkillRune", meta = (DisplayName = "技能符文", TitleProperty = "DisplayName"))
 	TArray<FWarRuneEntry> SkillRunes;
 
@@ -50,7 +54,7 @@ public:
 	/** 获取某个技能的全部技能符文（按 UnlockLevel 升序排列） */
 	void GetSkillRunesForSkill(int32 SkillID, TArray<const FWarRuneEntry*>& OutRunes) const;
 
-	/** 填充默认的 4 槽位 10 个战士技能与解锁等级（对应 11 号文档 §2.2） */
+	/** 填充默认的 4 槽位 8 个战士技能与解锁等级（对应 11 号文档 §2.2） */
 	void PopulateDefaults();
 
 	/** 配置的技能槽位总数 */

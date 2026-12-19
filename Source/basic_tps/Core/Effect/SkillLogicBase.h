@@ -78,6 +78,19 @@ public:
 		meta = (ToolTip = "施放条件检查（在扣除资源/进入冷却前及 HUD 可用状态刷新时调用），默认检查需要持有盾牌等通用条件。"))
 	bool CanCastSkill(ACombatCharacter* InOwner) const;
 
+	/** 本次施放的技能等级（1 起，ApplyCastRunes 按已学等级写入） */
+	UPROPERTY(BlueprintReadOnly, Category = "Level")
+	int32 SkillLevel = 1;
+
+	/**
+	 * 每升一级给本技能变量加多少（变量名 → 每级增量），例如 DamagePercent → 15、BaseHarm → 2。
+	 * 施放时按 (等级 - 1) 倍加到这次的技能实例上；支持整数 / 浮点 / 布尔。
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Level", meta = (DisplayName = "每级加成"))
+	TMap<FName, float> LevelBonus;
+
+	void ApplySkillLevel(int32 InSkillLevel);
+
 	/** 直接调整本次技能，或创建独立效果并把参数写入该效果。 */
 	void ApplyVariableBonus(const TMap<FName, float>& Values, TSubclassOf<USkillModifier> ModifierClass);
 
@@ -123,7 +136,7 @@ public:
 
 	/**
 	 * 伤害计算时是否带上攻击方装备的附加火焰 / 冰霜 / 闪电伤害。
-	 * 用武器打的技能保持勾选；盾击、盾牌冲锋这类不是用武器打的技能取消勾选。
+	 * 用武器打的技能保持勾选；盾击这类不是用武器打的技能取消勾选。
 	 * 元素技能（EffectType 2～4）取消勾选时，只算技能自带的元素伤害。元素伤害% 不受影响。
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damage", meta = (DisplayName = "计算装备元素伤害"))

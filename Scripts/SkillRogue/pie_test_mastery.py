@@ -7,7 +7,7 @@ import os, time, base64, traceback, asyncio, unreal
 
 SAVED = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir())
 OUT = os.path.join(SAVED, "SkillMasteryPIE.txt")
-HEAVY, CHARGE, SMITE, LEAP = 100004, 100001, 100012, 100010
+HEAVY, SMITE, LEAP = 100004, 100012, 100010
 log = []
 st = {"t0": None, "h": None, "gen": None, "wake": 0.0, "shot": False}
 
@@ -32,12 +32,11 @@ def run():
     base = hero.get_actor_location(); z = base.z
 
     sub.reset_progression()
-    w("开局已学", [s for s in (HEAVY, CHARGE, SMITE, LEAP) if sub.is_skill_unlocked(s)],
+    w("开局已学", [s for s in (HEAVY, SMITE, LEAP) if sub.is_skill_unlocked(s)],
       "装备", [sub.get_equipped_skill(i) for i in range(4)], "点数", sub.get_available_skill_points())
     w("没点时学跳斩", sub.learn_skill(LEAP))
     w("加经验 1499 得点", sub.add_skill_exp(1499), "再 +1 得点", sub.add_skill_exp(1), "可用", sub.get_available_skill_points())
     w("学跳斩", sub.learn_skill(LEAP), "可用", sub.get_available_skill_points(), "Q 槽装备", sub.get_equipped_skill(1))
-    w("Q 槽切回冲锋", sub.equip_skill_to_slot(1, CHARGE), "再切跳斩", sub.equip_skill_to_slot(1, LEAP))
     sub.add_bonus_skill_points(2)
     w("升 Q 精通", sub.upgrade_slot_mastery(1), sub.upgrade_slot_mastery(1), "Q 精通", sub.get_slot_mastery(1), "可用", sub.get_available_skill_points())
 

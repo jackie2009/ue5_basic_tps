@@ -35,4 +35,8 @@ public:
 	/** 创建/无损更新角色升级与暗黑3 式技能系统资产（DT_CharacterLevel、WBP_SkillRuneCard、WBP_SkillScreen、WBP_CombatCharater、WBP_HUD_SkillSlot、DA_SkillSystemConfig） */
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Editor")
 	static bool BuildCharacterLevelAndSkillV5Assets();
+
+	/** 更新技能目录与每级加成，并校验现有技能界面蓝图 */
+	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Editor")
+	static bool BuildD2SkillTreeAssets();
 };

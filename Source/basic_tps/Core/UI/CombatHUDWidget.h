@@ -232,6 +232,9 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> LevelUpDetailsText = nullptr;
 
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> LevelUpSkillPromptText = nullptr;
+
 	// 药水格（在 WBP_CombatCharater 中自由摆放与编辑样式）
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<USizeBox> PotionSlot = nullptr;
@@ -307,6 +310,7 @@ private:
 	int32 ExpLastLevel = -1;
 	int64 ExpLastTotal = -1;
 	float LevelUpBannerElapsed = -1.0f;
+	bool bShowingSkillPointHint = false;
 
 	int32 LastAppliedZoneCapacities[HeroStaminaDefaults::ZoneCount] = { -1, -1, -1, -1 };
 	int32 LastAppliedMaxRage = -1;

@@ -350,7 +350,7 @@ bool USkillSystemAssetBuilder::BuildAllSkillSystemAssets()
 		TopLine->AddChildToHorizontalBox(UnlockCountText);
 		InfoCol->AddChildToVerticalBox(TopLine);
 
-		UTextBlock* EquippedSkillText = MakeText(Tree, TEXT("EquippedSkillText"), TEXT("盾牌冲锋"), 14, Gold, true, true, true);
+		UTextBlock* EquippedSkillText = MakeText(Tree, TEXT("EquippedSkillText"), TEXT("跳斩"), 14, Gold, true, true, true);
 		if (UVerticalBoxSlot* VS = InfoCol->AddChildToVerticalBox(EquippedSkillText))
 		{
 			VS->SetPadding(FMargin(0.0f, 4.0f, 0.0f, 0.0f));
@@ -439,7 +439,7 @@ bool USkillSystemAssetBuilder::BuildAllSkillSystemAssets()
 		}
 
 		UHorizontalBox* NameRow = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("NameRow"));
-		UTextBlock* SkillNameText = MakeText(Tree, TEXT("SkillNameText"), TEXT("盾牌冲锋"), 15, Parchment, true, true, true);
+		UTextBlock* SkillNameText = MakeText(Tree, TEXT("SkillNameText"), TEXT("跳斩"), 15, Parchment, true, true, true);
 		NameRow->AddChildToHorizontalBox(SkillNameText);
 		UTextBlock* TierText = MakeText(Tree, TEXT("TierText"), TEXT("[基础]"), 11, SubText, false, false, true);
 		if (UHorizontalBoxSlot* HS = NameRow->AddChildToHorizontalBox(TierText))
@@ -711,7 +711,7 @@ bool USkillSystemAssetBuilder::BuildAllSkillSystemAssets()
 		UVerticalBox* DetailVBox = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("DetailVBox"));
 		DetailBorder->SetContent(DetailVBox);
 
-		UTextBlock* DetailSkillNameText = MakeText(Tree, TEXT("DetailSkillNameText"), TEXT("盾牌冲锋"), 18, Gold, true, true, true);
+		UTextBlock* DetailSkillNameText = MakeText(Tree, TEXT("DetailSkillNameText"), TEXT("跳斩"), 18, Gold, true, true, true);
 		DetailVBox->AddChildToVerticalBox(DetailSkillNameText);
 
 		UTextBlock* DetailTierText = MakeText(Tree, TEXT("DetailTierText"), TEXT("归属键位：[Q]  ·  阶位：基础  ·  仅学习激活（无升级）"), 11, SubText, false, false, true, true);
@@ -845,33 +845,29 @@ bool USkillSystemAssetBuilder::BuildCharacterLevelAndSkillV5Assets()
 		UE_LOG(LogSkillSystemBuilder, Display, TEXT("已保存 DT_CharacterLevel（%d 行）"), DefaultRows.Num());
 	}
 
-	// 2. 更新 DA_SkillSystemConfig 中 10 个技能的解锁等级与专属图标（/Game/UI/Menu/Art/T_*）
+	// 2. 更新 DA_SkillSystemConfig 中 8 个技能的解锁等级与专属图标（/Game/UI/Menu/Art/T_*）
 	if (USkillSystemConfigDataAsset* ConfigAsset = LoadObject<USkillSystemConfigDataAsset>(nullptr,
 		TEXT("/Game/Data/Skill/DA_SkillSystemConfig.DA_SkillSystemConfig")))
 	{
 		static const TMap<int32, int32> UnlockLevelMap = {
 			{ 100004, 1 }, // 重击
 			{ 100011, 4 }, // 旋风斩
-			{ 100001, 1 }, // 盾牌冲锋
-			{ 100010, 3 }, // 跳斩
+			{ 100010, 1 }, // 跳斩
 			{ 200010, 6 }, // 盾牌投掷
 			{ 100012, 2 }, // 惩戒律令
 			{ 100014, 7 }, // 裁决律令
 			{ 100013, 5 }, // 神圣护盾
 			{ 100015, 8 }, // 风暴战旗
-			{ 100016, 9 }, // 祝福战旗
 		};
 		static const TMap<int32, const TCHAR*> IconPathMap = {
 			{ 100004, TEXT("/Game/UI/Menu/Art/T_HeavyBlow.T_HeavyBlow") },
 			{ 100011, TEXT("/Game/UI/Menu/Art/T_Cyclone.T_Cyclone") },
-			{ 100001, TEXT("/Game/UI/Menu/Art/T_Charge.T_Charge") },
 			{ 100010, TEXT("/Game/UI/Menu/Art/T_Leap.T_Leap") },
 			{ 200010, TEXT("/Game/UI/Menu/Art/T_Disc.T_Disc") },
 			{ 100012, TEXT("/Game/UI/Menu/Art/T_Edict.T_Edict") },
 			{ 100014, TEXT("/Game/UI/Menu/Art/T_Judgement.T_Judgement") },
 			{ 100013, TEXT("/Game/UI/Menu/Art/T_Ward.T_Ward") },
 			{ 100015, TEXT("/Game/UI/Menu/Art/T_Tempest.T_Tempest") },
-			{ 100016, TEXT("/Game/UI/Menu/Art/T_Grace.T_Grace") },
 		};
 		ConfigAsset->Modify();
 		for (FSkillSlotCatalog& Catalog : ConfigAsset->SlotCatalogs)
@@ -1029,6 +1025,7 @@ bool USkillSystemAssetBuilder::BuildCharacterLevelAndSkillV5Assets()
 			{
 				WBP->OnVariableRemoved(Old->GetFName());
 				WBP->WidgetTree->RemoveWidget(Old);
+				Old->Rename(nullptr, GetTransientPackage(), REN_DontCreateRedirectors | REN_NonTransactional);
 			}
 		}
 		WBP->WidgetVariableNameToGuidMap.Reset();
@@ -1146,13 +1143,13 @@ bool USkillSystemAssetBuilder::BuildCharacterLevelAndSkillV5Assets()
 		}
 		InfoCol->AddChildToVerticalBox(TopLine);
 
-		UTextBlock* SkillName = AddText(WBP_SlotTab, TEXT("EquippedSkillText"), TEXT("盾牌冲锋"), 17, D3Parchment, true, true, true);
+		UTextBlock* SkillName = AddText(WBP_SlotTab, TEXT("EquippedSkillText"), TEXT("跳斩"), 17, D3Parchment, true, true, true);
 		if (UVerticalBoxSlot* VS = InfoCol->AddChildToVerticalBox(SkillName))
 		{
 			VS->SetPadding(FMargin(0.0f, 6.0f, 0.0f, 4.0f));
 		}
 
-		UTextBlock* RuneLine = AddText(WBP_SlotTab, TEXT("UnlockCountText"), TEXT("◆ 震慑冲锋"), 12, D3Gold, false, false, true);
+		UTextBlock* RuneLine = AddText(WBP_SlotTab, TEXT("UnlockCountText"), TEXT("◆ 崩岳"), 12, D3Gold, false, false, true);
 		InfoCol->AddChildToVerticalBox(RuneLine);
 
 		Tree->RootWidget = RootBorder;
@@ -1594,7 +1591,7 @@ bool USkillSystemAssetBuilder::BuildCharacterLevelAndSkillV5Assets()
 			HS->SetPadding(FMargin(0.0f, 0.0f, 10.0f, 0.0f));
 		}
 
-		UTextBlock* DName = AddText(WBP_Screen, TEXT("DetailSkillNameText"), TEXT("盾牌冲锋"), 17, D3Gold, true, true, true);
+		UTextBlock* DName = AddText(WBP_Screen, TEXT("DetailSkillNameText"), TEXT("跳斩"), 17, D3Gold, true, true, true);
 		if (UHorizontalBoxSlot* HS = DetailTopRow->AddChildToHorizontalBox(DName))
 		{
 			HS->SetVerticalAlignment(VAlign_Center);
@@ -1721,7 +1718,6 @@ bool USkillSystemAssetBuilder::BuildCharacterLevelAndSkillV5Assets()
 		{
 			CDO->SkillSlotTabClass = WBP_SlotTab->GeneratedClass;
 			CDO->SkillNodeCardClass = WBP_NodeCard->GeneratedClass;
-			CDO->SkillRuneCardClass = WBP_RuneCard->GeneratedClass;
 		}
 		if (!CompileAndSaveWBP(WBP_Screen))
 		{
@@ -1950,16 +1946,9 @@ bool USkillSystemAssetBuilder::VerifySkillSystemWBPAssets()
 
 	Require(Screen->SkillSlotTabClass.Get(), TEXT("WBP_SkillScreen.SkillSlotTabClass"));
 	Require(Screen->SkillNodeCardClass.Get(), TEXT("WBP_SkillScreen.SkillNodeCardClass"));
-	Require(Screen->SkillRuneCardClass.Get(), TEXT("WBP_SkillScreen.SkillRuneCardClass"));
 	Require(Screen->AvailablePointsText, TEXT("WBP_SkillScreen.AvailablePointsText"));
-	Require(Screen->TotalExpText, TEXT("WBP_SkillScreen.TotalExpText"));
-	Require(Screen->ExpProgressBar, TEXT("WBP_SkillScreen.ExpProgressBar"));
-	Require(Screen->ViewSwitcher, TEXT("WBP_SkillScreen.ViewSwitcher"));
-	Require(Screen->MouseSlotsBox, TEXT("WBP_SkillScreen.MouseSlotsBox"));
-	Require(Screen->ActionSlotsBox, TEXT("WBP_SkillScreen.ActionSlotsBox"));
-	Require(Screen->SelectedSlotHeaderText, TEXT("WBP_SkillScreen.SelectedSlotHeaderText"));
+	Require(Screen->SlotTabsBox, TEXT("WBP_SkillScreen.SlotTabsBox"));
 	Require(Screen->SkillStripBox, TEXT("WBP_SkillScreen.SkillStripBox"));
-	Require(Screen->RuneStripBox, TEXT("WBP_SkillScreen.RuneStripBox"));
 	Require(Screen->DetailSkillNameText, TEXT("WBP_SkillScreen.DetailSkillNameText"));
 	Require(Screen->DetailDescText, TEXT("WBP_SkillScreen.DetailDescText"));
 	Require(Screen->DetailActionButton, TEXT("WBP_SkillScreen.DetailActionButton"));
@@ -1975,14 +1964,9 @@ bool USkillSystemAssetBuilder::VerifySkillSystemWBPAssets()
 			{
 				Tab->TakeWidget();
 			}
-			Require(Tab->RootBorder, TEXT("WBP_SkillSlotTab.RootBorder"));
 			Require(Tab->SelectButton, TEXT("WBP_SkillSlotTab.SelectButton"));
 			Require(Tab->KeyCapText, TEXT("WBP_SkillSlotTab.KeyCapText"));
-			Require(Tab->EquippedSkillText, TEXT("WBP_SkillSlotTab.EquippedSkillText"));
-			if (Tab->RootBorder)
-			{
-				Require(Tab->RootBorder->Background.GetResourceObject(), TEXT("WBP_SkillSlotTab.RootBorder.ResourceObject"));
-			}
+			Require(Tab->SlotTitleText, TEXT("WBP_SkillSlotTab.SlotTitleText"));
 		}
 	}
 
@@ -1990,16 +1974,8 @@ bool USkillSystemAssetBuilder::VerifySkillSystemWBPAssets()
 	{
 		Require(Screen->AvailablePointsText->GetFont().FontObject, TEXT("WBP_SkillScreen.AvailablePointsText.FontObject"));
 	}
-	if (UBorder* Bg = Cast<UBorder>(Screen->GetWidgetFromName(TEXT("Background"))))
-	{
-		Require(Bg->Background.GetResourceObject(), TEXT("WBP_SkillScreen.Background.ResourceObject"));
-	}
-	if (UBorder* DetailBg = Cast<UBorder>(Screen->GetWidgetFromName(TEXT("DetailBackground"))))
-	{
-		Require(DetailBg->Background.GetResourceObject(), TEXT("WBP_SkillScreen.DetailBackground.ResourceObject"));
-	}
 
-	// 验证子蓝图 WBP_SkillNodeCard 的 BindWidget、九宫格贴图与字体
+	// 验证子蓝图 WBP_SkillNodeCard 的 BindWidget 与字体
 	if (Screen->SkillNodeCardClass)
 	{
 		USkillNodeCardWidget* Card = CreateWidget<USkillNodeCardWidget>(TempWorld, Screen->SkillNodeCardClass);
@@ -2012,34 +1988,10 @@ bool USkillSystemAssetBuilder::VerifySkillSystemWBPAssets()
 			Require(Card->CardBorder, TEXT("WBP_SkillNodeCard.CardBorder"));
 			Require(Card->IconBorder, TEXT("WBP_SkillNodeCard.IconBorder"));
 			Require(Card->SkillNameText, TEXT("WBP_SkillNodeCard.SkillNameText"));
-			if (Card->CardBorder)
-			{
-				Require(Card->CardBorder->Background.GetResourceObject(), TEXT("WBP_SkillNodeCard.CardBorder.ResourceObject"));
-			}
-			if (Card->IconBorder)
-			{
-				Require(Card->IconBorder->Background.GetResourceObject(), TEXT("WBP_SkillNodeCard.IconBorder.ResourceObject"));
-			}
 			if (Card->SkillNameText)
 			{
 				Require(Card->SkillNameText->GetFont().FontObject, TEXT("WBP_SkillNodeCard.SkillNameText.FontObject"));
 			}
-		}
-	}
-
-	// 验证子蓝图 WBP_SkillRuneCard
-	if (Screen->SkillRuneCardClass)
-	{
-		USkillRuneCardWidget* RuneCard = CreateWidget<USkillRuneCardWidget>(TempWorld, Screen->SkillRuneCardClass);
-		if (Require(RuneCard, TEXT("WBP_SkillRuneCard instance")))
-		{
-			if (FSlateApplication::IsInitialized())
-			{
-				RuneCard->TakeWidget();
-			}
-			Require(RuneCard->CardBorder, TEXT("WBP_SkillRuneCard.CardBorder"));
-			Require(RuneCard->SelectButton, TEXT("WBP_SkillRuneCard.SelectButton"));
-			Require(RuneCard->RuneNameText, TEXT("WBP_SkillRuneCard.RuneNameText"));
 		}
 	}
 
@@ -2422,17 +2374,25 @@ bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Lv.3 bonus HP is 25"), LevelSub->GetLevelBonusHP(), 25);
 	TestEqual(TEXT("Lv.3 bonus Constitution is 2"), LevelSub->GetLevelBonusConstitution(), 2);
 
-	// 2. 验证技能系统按等级解锁、选符文与首饰独立取档
+	// 2. 验证暗黑2 式技能点、前置人物等级与 3/6 级自动激活双符文
 	USkillSystemConfigDataAsset* Config = NewObject<USkillSystemConfigDataAsset>(GetTransientPackage());
 	Config->PopulateDefaults();
+	Config->MaxSkillLevel = 10;
 	{
-		FWarRuneEntry& Rune = Config->SkillRunes.AddDefaulted_GetRef();
-		Rune.RuneID = TEXT("TestHeavyWave");
-		Rune.DisplayName = FText::FromString(TEXT("测试余波"));
-		Rune.SkillID = 100004;
-		Rune.UnlockLevel = 1;
-		Rune.BonusLv1.Add(TEXT("AftershockPercent"), 50.0f);
-		Rune.BonusLv2.Add(TEXT("AftershockPercent"), 80.0f);
+		FWarRuneEntry& R1 = Config->SkillRunes.AddDefaulted_GetRef();
+		R1.RuneID = TEXT("TestHeavyWave");
+		R1.DisplayName = FText::FromString(TEXT("测试余波"));
+		R1.SkillID = 100004;
+		R1.UnlockLevel = 3;
+		R1.BonusLv1.Add(TEXT("AftershockPercent"), 50.0f);
+	}
+	{
+		FWarRuneEntry& R2 = Config->SkillRunes.AddDefaulted_GetRef();
+		R2.RuneID = TEXT("TestHeavyOpen");
+		R2.DisplayName = FText::FromString(TEXT("测试破招"));
+		R2.SkillID = 100004;
+		R2.UnlockLevel = 6;
+		R2.BonusLv1.Add(TEXT("BonusPercent"), 45.0f);
 	}
 	{
 		FWarRuneEntry& General = Config->GeneralWarRunes.AddDefaulted_GetRef();
@@ -2445,34 +2405,59 @@ bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 	}
 	Sub->OverrideConfigForTest(Config);
 
-	TestTrue(TEXT("Lv.1 HeavyStrike unlocked"), Sub->IsSkillUnlocked(100004));
-	TestEqual(TEXT("Default slot 0 equipped HeavyStrike"), Sub->GetEquippedSkill(0), 100004);
-	TestFalse(TEXT("Lv.4 Whirlwind locked at Lv.1 fallback"), Sub->IsSkillUnlocked(100011));
-	TestFalse(TEXT("Cannot equip locked Whirlwind"), Sub->EquipSkillToSlot(0, 100011));
+	TestTrue(TEXT("No skills granted at creation"), Sub->GetSkillLevels().IsEmpty());
+	for (int32 SlotIndex = 0; SlotIndex < Config->GetSlotCount(); ++SlotIndex)
+	{
+		TestEqual(TEXT("New character starts with empty slots"), Sub->GetEquippedSkill(SlotIndex), 0);
+	}
+	TestFalse(TEXT("Lv.4 Whirlwind not learned at start"), Sub->IsSkillUnlocked(100011));
+	TestFalse(TEXT("Cannot equip unlearned Whirlwind"), Sub->EquipSkillToSlot(0, 100011));
+	TestEqual(TEXT("Available skill points at Lv.1 is 0"), Sub->GetAvailableSkillPoints(), 0);
 
-	// 选符文（未强化 Lv1 = 50%）
-	TestTrue(TEXT("Select skill rune"), Sub->SelectSkillRune(100004, TEXT("TestHeavyWave")));
+	// 调试加 1 点也不允许 1 级人物提前学 4 级旋风斩
+	Sub->AddDebugSkillPoints(1);
+	TestFalse(TEXT("Lv.1 hero cannot learn Lv.4 Whirlwind even with skill point"), Sub->LearnOrUpgradeSkill(100011));
+
+	TestTrue(TEXT("Learn first skill"), Sub->LearnOrUpgradeSkill(100004));
+	TestEqual(TEXT("First skill costs one point"), Sub->GetAvailableSkillPoints(), 0);
+	TestEqual(TEXT("First skill fills empty slot"), Sub->GetEquippedSkill(0), 100004);
+
+	// 加点升到 Lv.3：激活第一个符文；再升到 Lv.6：两个符文同时生效
+	Sub->AddDebugSkillPoints(5);
+	TestTrue(TEXT("Upgrade HeavyStrike to Lv.2"), Sub->LearnOrUpgradeSkill(100004));
+	TestFalse(TEXT("Rune1 inactive at Lv.2"), Sub->IsSkillRuneUnlocked(TEXT("TestHeavyWave")));
+	TestTrue(TEXT("Upgrade HeavyStrike to Lv.3"), Sub->LearnOrUpgradeSkill(100004));
+	TestTrue(TEXT("Rune1 active at Lv.3"), Sub->IsSkillRuneUnlocked(TEXT("TestHeavyWave")));
+	TestFalse(TEXT("Rune2 inactive at Lv.3"), Sub->IsSkillRuneUnlocked(TEXT("TestHeavyOpen")));
 	{
 		TArray<TPair<const FWarRuneEntry*, int32>> Active;
 		Sub->CollectActiveRunes(100004, 0, Active);
-		TestEqual(TEXT("1 active rune (selected skill rune)"), Active.Num(), 1);
-		TestTrue(TEXT("Base rune bonus 50"), Active.Num() == 1 && Active[0].Value == 1 && Active[0].Key->GetBonus(Active[0].Value).FindRef(TEXT("AftershockPercent")) == 50.0f);
+		TestEqual(TEXT("1 active rune at skill Lv.3"), Active.Num(), 1);
+	}
+	Sub->LearnOrUpgradeSkill(100004);
+	Sub->LearnOrUpgradeSkill(100004);
+	Sub->LearnOrUpgradeSkill(100004);
+	TestEqual(TEXT("HeavyStrike is now Lv.6"), Sub->GetSkillLevel(100004), 6);
+	{
+		TArray<TPair<const FWarRuneEntry*, int32>> Active;
+		Sub->CollectActiveRunes(100004, 0, Active);
+		TestEqual(TEXT("2 active skill runes simultaneously at Lv.6"), Active.Num(), 2);
 	}
 
-	// 首饰独立取档，技能符文不升档
+	// 首饰战纹独立叠加
 	TestFalse(TEXT("Jewelry cannot empower a skill rune"), Sub->DebugSetWarRune(TEXT("TestHeavyWave"), 1));
 	TestTrue(TEXT("Enable general war rune"), Sub->DebugSetWarRune(TEXT("TestOpening"), 2));
 	{
 		TArray<TPair<const FWarRuneEntry*, int32>> Active;
 		Sub->CollectActiveRunes(100004, 0, Active);
-		TestEqual(TEXT("2 active runes (skill rune + jewelry)"), Active.Num(), 2);
-		TestTrue(TEXT("Independent tiers"), Active.Num() == 2 && Active[0].Value == 1 && Active[1].Value == 2 && Active[0].Key->GetBonus(Active[0].Value).FindRef(TEXT("AftershockPercent")) == 50.0f);
+		TestEqual(TEXT("3 active runes (2 skill + 1 jewelry)"), Active.Num(), 3);
 	}
 
 	// 重置清理
 	Sub->ResetProgression();
-	TestFalse(TEXT("Reset clears debug war rune"), Sub->HasJewelryWarRune(TEXT("TestHeavyWave")));
-	TestTrue(TEXT("Reset clears selected rune"), Sub->GetSelectedSkillRune(100004).IsNone());
+	TestFalse(TEXT("Reset clears debug war rune"), Sub->HasJewelryWarRune(TEXT("TestOpening")));
+	TestTrue(TEXT("Reset clears learned skills"), Sub->GetSkillLevels().IsEmpty());
+	TestEqual(TEXT("Reset clears debug skill points"), Sub->GetAvailableSkillPoints(), 0);
 	return true;
 }
 
@@ -2599,4 +2584,88 @@ bool FHeavyStrikeSkillTest::RunTest(const FString& Parameters)
 	World->DestroyWorld(false);
 	return true;
 }
+
 #endif
+
+bool USkillSystemAssetBuilder::BuildD2SkillTreeAssets()
+{
+#if WITH_EDITOR
+	using namespace SkillWBPBuilderInternal;
+
+	// ---------------- 1. 更新 DA_SkillSystemConfig ----------------
+	USkillSystemConfigDataAsset* Config = LoadObject<USkillSystemConfigDataAsset>(nullptr,
+		TEXT("/Game/Data/Skill/DA_SkillSystemConfig.DA_SkillSystemConfig"));
+	if (!Config)
+	{
+		UE_LOG(LogSkillSystemBuilder, Error, TEXT("Failed to load DA_SkillSystemConfig"));
+		return false;
+	}
+	Config->Modify();
+	Config->MaxSkillLevel = 10;
+
+	// 按默认目录重建槽位，保留资产中配置的图标、描述和符文参数。
+	TArray<FSkillSlotCatalog> Catalogs = GetDefault<USkillSystemConfigDataAsset>()->SlotCatalogs;
+	for (FSkillSlotCatalog& Catalog : Catalogs)
+	{
+		for (FSkillUnlockEntry& Entry : Catalog.Skills)
+		{
+			if (const FSkillUnlockEntry* Existing = Config->FindSkillEntry(Entry.SkillID))
+			{
+				Entry.Icon = Existing->Icon;
+				Entry.DescriptionOverride = Existing->DescriptionOverride;
+				Entry.DisplayNameOverride = Existing->DisplayNameOverride;
+			}
+		}
+	}
+	Config->SlotCatalogs = MoveTemp(Catalogs);
+	Config->SkillRunes.RemoveAll([Config](const FWarRuneEntry& Rune)
+	{
+		return !Config->FindSkillEntry(Rune.SkillID);
+	});
+	if (!SaveAsset(Config))
+	{
+		UE_LOG(LogSkillSystemBuilder, Error, TEXT("Failed to save DA_SkillSystemConfig"));
+		return false;
+	}
+	UE_LOG(LogSkillSystemBuilder, Display, TEXT("Updated DA_SkillSystemConfig: MaxSkillLevel=%d, KeptRunes=%d"), Config->MaxSkillLevel, Config->SkillRunes.Num());
+
+	// ---------------- 2. 写入 8 个技能蓝图的适度「每级加成」 ----------------
+	struct FLevelBonusSpec { const TCHAR* Path; TArray<TPair<const TCHAR*, float>> Bonus; };
+	const FLevelBonusSpec BonusSpecs[] = {
+		{ TEXT("/Game/TableDataExtra/Skills/BP_SKLG_HeavyStrike.BP_SKLG_HeavyStrike"), { { TEXT("DamagePercent"), 15.f }, { TEXT("BaseHarm"), 2.f } } },
+		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_Whirlwind.BP_SKLG_Whirlwind"), { { TEXT("DamagePercent"), 5.f } } },
+		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_LeapStrike.BP_SKLG_LeapStrike"), { { TEXT("DamagePercent"), 12.f } } },
+		{ TEXT("/Game/TableDataExtra/Skills/BP_SKLG_ShieldThrow.BP_SKLG_ShieldThrow"), { { TEXT("DamagePercent"), 10.f }, { TEXT("BaseHarm"), 4.f } } },
+		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_Smite.BP_SKLG_Smite"), { { TEXT("DamagePercent"), 10.f } } },
+		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_JudgementMark.BP_SKLG_JudgementMark"), { { TEXT("DamagePercent"), 10.f } } },
+		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_HolyShield.BP_SKLG_HolyShield"), { { TEXT("BaseShieldAmount"), 8.f } } },
+		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_StormBanner.BP_SKLG_StormBanner"), { { TEXT("BannerDuration"), 0.5f } } },
+	};
+	for (const FLevelBonusSpec& Spec : BonusSpecs)
+	{
+		if (UBlueprint* BP = LoadObject<UBlueprint>(nullptr, Spec.Path))
+		{
+			if (UClass* GenClass = BP->GeneratedClass)
+			{
+				if (USkillLogicBase* CDO = Cast<USkillLogicBase>(GenClass->GetDefaultObject()))
+				{
+					CDO->Modify();
+					CDO->LevelBonus.Reset();
+					for (const auto& KV : Spec.Bonus)
+					{
+						CDO->LevelBonus.Add(FName(KV.Key), KV.Value);
+					}
+					FBlueprintEditorUtils::MarkBlueprintAsModified(BP);
+					FKismetEditorUtilities::CompileBlueprint(BP, EBlueprintCompileOptions::SkipGarbageCollection);
+					SaveAsset(BP);
+				}
+			}
+		}
+	}
+
+	// 正式界面在三个 WBP 中维护，刷新技能数据时不覆盖美术排版。
+	return VerifySkillSystemWBPAssets();
+#else
+	return false;
+#endif
+}

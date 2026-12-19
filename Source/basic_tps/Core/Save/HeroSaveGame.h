@@ -41,9 +41,9 @@ public:
 	UPROPERTY()
 	TArray<int32> EquippedSkillSlots;
 
-	/** 技能 ID → 选中的技能符文 */
+	/** 技能 ID → 已加等级 */
 	UPROPERTY()
-	TMap<int32, FName> SkillRunes;
+	TMap<int32, int32> SkillLevels;
 
 	/** 是否存过道具（还没生成过背包时为 false，读档时照常发起手装备） */
 	UPROPERTY()

@@ -57,8 +57,8 @@ struct BASIC_TPS_API FSkillUnlockEntry
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill", meta = (ClampMin = "1", ClampMax = "4"))
 	int32 Tier = 1;
 
-	/** 解锁所需的人物等级（Lv.1 表示开局自动可用） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill", meta = (DisplayName = "解锁等级", ClampMin = "1"))
+	/** 解锁/学习该技能所需的人物等级（Lv.1 表示开局可学；避免 1 级点到高级技能） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill", meta = (DisplayName = "学习所需人物等级", ClampMin = "1"))
 	int32 UnlockLevel = 1;
 };
 
@@ -101,9 +101,9 @@ struct BASIC_TPS_API FWarRuneEntry
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "通用：槽位（-1 全部）"))
 	int32 SlotIndex = -1;
 
-	/** 技能符文的解锁等级（仅技能符文使用） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "解锁等级", ClampMin = "1"))
-	int32 UnlockLevel = 1;
+	/** 技能符文的激活技能等级（3 或 6）；首饰战纹不使用 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "激活所需技能等级", ClampMin = "1"))
+	int32 UnlockLevel = 3;
 
 	/** 留空时调整技能蓝图自身的参数。指定时参数只写入本次独立创建的效果蓝图。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "施放效果蓝图（可选）"))
@@ -148,6 +148,41 @@ struct BASIC_TPS_API FSkillSlotCatalog
 	/** 该槽位下按等级解锁并自由切换装备的多个技能 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Slot")
 	TArray<FSkillUnlockEntry> Skills;
+};
+
+/** 供 UI 展示的单个技能符文快照（暗黑2 式：技能达到 3 / 6 级自动激活并同时生效） */
+USTRUCT(BlueprintType)
+struct BASIC_TPS_API FSkillRuneViewState
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Rune")
+	FName RuneID;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Rune")
+	FText DisplayName;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Rune")
+	FText Description;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Rune")
+	TSoftObjectPtr<UTexture2D> Icon;
+
+	/** 激活所需技能等级（3 或 6） */
+	UPROPERTY(BlueprintReadOnly, Category = "Rune")
+	int32 UnlockLevel = 3;
+
+	/** 技能等级是否已达到激活门槛 */
+	UPROPERTY(BlueprintReadOnly, Category = "Rune")
+	bool bIsUnlocked = false;
+
+	/** 当前是否生效（等同 bIsUnlocked） */
+	UPROPERTY(BlueprintReadOnly, Category = "Rune")
+	bool bIsSelected = false;
+
+	/** true = 预留空槽（符文待设计） */
+	UPROPERTY(BlueprintReadOnly, Category = "Rune")
+	bool bIsPlaceholder = false;
 };
 
 /** 供 UI 展示的单个技能运行时快照 */
@@ -203,41 +238,26 @@ struct BASIC_TPS_API FSkillNodeViewState
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	bool bMissingRequiredShield = false;
 
-	/** 当前为该技能选中的符文 ID（None = 原版技能） */
+	/** 供 UI 展示的技能符文（固定按技能 3 / 6 级顺序） */
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	FName SelectedRuneID;
+	TArray<FSkillRuneViewState> Runes;
 
-	/** 当前选中符文的显示名（空 = 无符文） */
+	/** 当前技能等级（0 = 未学习） */
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	FString SelectedRuneName;
-};
+	int32 Level = 0;
 
-/** 供 UI 展示的单个技能符文选项快照 */
-USTRUCT(BlueprintType)
-struct BASIC_TPS_API FSkillRuneViewState
-{
-	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "Skill")
+	int32 MaxLevel = 10;
 
-	UPROPERTY(BlueprintReadOnly, Category = "Rune")
-	FName RuneID;
+	/** 当前是否满足学习条件（人物等级够且有可用技能点）或可升级 */
+	UPROPERTY(BlueprintReadOnly, Category = "Skill")
+	bool bCanUpgrade = false;
 
-	UPROPERTY(BlueprintReadOnly, Category = "Rune")
-	FText DisplayName;
+	/** 人物等级是否已满足学习前置 */
+	UPROPERTY(BlueprintReadOnly, Category = "Skill")
+	bool bMeetsUnlockLevel = false;
 
-	/** 当前技能符文描述 */
-	UPROPERTY(BlueprintReadOnly, Category = "Rune")
-	FText Description;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Rune")
-	int32 UnlockLevel = 1;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Rune")
-	bool bIsUnlocked = false;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Rune")
-	bool bIsSelected = false;
-
-	/** true = 「无符文（原版技能）」选项 */
-	UPROPERTY(BlueprintReadOnly, Category = "Rune")
-	bool bIsNoneOption = false;
+	/** 每级成长简要说明（如 "每级：伤害 +15%、固定伤害 +2"） */
+	UPROPERTY(BlueprintReadOnly, Category = "Skill")
+	FString LevelBonusSummary;
 };

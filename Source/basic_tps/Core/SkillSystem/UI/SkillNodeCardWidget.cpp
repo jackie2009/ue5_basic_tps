@@ -6,17 +6,19 @@
 #include "Components/TextBlock.h"
 #include "Engine/Texture2D.h"
 
-namespace SkillCardStyle
+namespace SkillColumnStyle
 {
-	const FLinearColor GoldText(0.94f, 0.76f, 0.45f, 1.0f);
-	const FLinearColor ParchmentText(0.91f, 0.924f, 0.88f, 1.0f);
-	const FLinearColor MutedText(0.45f, 0.54f, 0.56f, 1.0f);
-	const FLinearColor ReadyText(0.336f, 0.822f, 0.79f, 1.0f);
-
-	const FLinearColor SelectedBg(0.11f, 0.22f, 0.24f, 0.98f);
-	const FLinearColor EquippedBg(0.075f, 0.145f, 0.16f, 0.92f);
-	const FLinearColor NormalBg(0.055f, 0.095f, 0.11f, 0.82f);
-	const FLinearColor LockedBg(0.042f, 0.062f, 0.072f, 0.65f);
+	const FLinearColor Gold(0.92f, 0.78f, 0.44f, 1.0f);
+	const FLinearColor GoldGlow(0.96f, 0.80f, 0.42f, 0.95f);
+	const FLinearColor Parchment(0.92f, 0.91f, 0.86f, 1.0f);
+	const FLinearColor Muted(0.34f, 0.43f, 0.46f, 1.0f);
+	const FLinearColor SelectedBg(1.0f, 0.72f, 0.32f, 0.83f);
+	const FLinearColor Transparent(0.0f, 0.0f, 0.0f, 0.0f);
+	const FLinearColor DimFrame(0.25f, 0.34f, 0.38f, 0.72f);
+	const FLinearColor EmptyFrame(0.19f, 0.27f, 0.30f, 0.46f);
+	const FLinearColor LineLit(0.86f, 0.72f, 0.40f, 0.90f);
+	const FLinearColor LineDim(0.36f, 0.41f, 0.44f, 0.60f);
+	const FLinearColor UnlockedText(0.52f, 0.82f, 0.76f, 1.0f);
 }
 
 void USkillNodeCardWidget::NativeConstruct()
@@ -26,10 +28,6 @@ void USkillNodeCardWidget::NativeConstruct()
 	{
 		CardButton->OnClicked.AddUniqueDynamic(this, &USkillNodeCardWidget::HandleCardClicked);
 	}
-	if (ActionButton)
-	{
-		ActionButton->OnClicked.AddUniqueDynamic(this, &USkillNodeCardWidget::HandleActionClicked);
-	}
 }
 
 void USkillNodeCardWidget::NativeDestruct()
@@ -37,10 +35,6 @@ void USkillNodeCardWidget::NativeDestruct()
 	if (CardButton)
 	{
 		CardButton->OnClicked.RemoveDynamic(this, &USkillNodeCardWidget::HandleCardClicked);
-	}
-	if (ActionButton)
-	{
-		ActionButton->OnClicked.RemoveDynamic(this, &USkillNodeCardWidget::HandleActionClicked);
 	}
 	Super::NativeDestruct();
 }
@@ -53,26 +47,25 @@ void USkillNodeCardWidget::HandleCardClicked()
 	}
 }
 
-void USkillNodeCardWidget::HandleActionClicked()
-{
-	if (CachedSkillID > 0)
-	{
-		OnCardActionClicked.Broadcast(CachedSkillID);
-	}
-}
-
 void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, bool bInSelected)
 {
 	CachedSkillID = InState.SkillID;
 
 	if (CardBorder)
 	{
-		const FLinearColor Bg = bInSelected
-			? SkillCardStyle::SelectedBg
-			: (!InState.bIsUnlocked
-				? SkillCardStyle::LockedBg
-				: (InState.bIsEquipped ? SkillCardStyle::EquippedBg : SkillCardStyle::NormalBg));
-		CardBorder->SetBrushColor(Bg);
+		CardBorder->SetBrushColor(bInSelected ? SkillColumnStyle::SelectedBg : SkillColumnStyle::Transparent);
+	}
+	if (EquippedBadgeText)
+	{
+		EquippedBadgeText->SetVisibility(InState.bIsEquipped ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+		EquippedBadgeText->SetColorAndOpacity(FSlateColor(SkillColumnStyle::Gold));
+	}
+	if (IconBorder)
+	{
+		const FLinearColor Rim = bInSelected
+			? SkillColumnStyle::GoldGlow
+			: (InState.bIsUnlocked ? FLinearColor(0.66f, 0.62f, 0.50f, 0.85f) : SkillColumnStyle::DimFrame);
+		IconBorder->SetBrushColor(Rim);
 	}
 
 	UTexture2D* LoadedIcon = InState.Icon.IsNull() ? nullptr : InState.Icon.LoadSynchronous();
@@ -82,9 +75,8 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 		{
 			IconImage->SetBrushFromTexture(LoadedIcon, false);
 			IconImage->SetVisibility(ESlateVisibility::HitTestInvisible);
-			IconImage->SetColorAndOpacity(InState.bIsUnlocked
-				? (bInSelected ? FLinearColor(1.0f, 0.96f, 0.86f, 1.0f) : FLinearColor::White)
-				: FLinearColor(0.52f, 0.64f, 0.70f, 0.74f));
+			const bool bBright = InState.bIsUnlocked || InState.bMeetsUnlockLevel || bInSelected;
+			IconImage->SetColorAndOpacity(bBright ? FLinearColor::White : FLinearColor(0.58f, 0.66f, 0.70f, 0.75f));
 		}
 		else
 		{
@@ -100,73 +92,115 @@ void USkillNodeCardWidget::SetSkillState(const FSkillNodeViewState& InState, boo
 		else
 		{
 			const FString NameStr = InState.DisplayName.ToString();
-			const FString FirstChar = NameStr.IsEmpty() ? TEXT("技") : NameStr.Left(1);
-			IconFallbackText->SetText(FText::FromString(FirstChar));
-			IconFallbackText->SetColorAndOpacity(FSlateColor(
-				bInSelected ? SkillCardStyle::GoldText
-				: (InState.bIsUnlocked ? SkillCardStyle::ParchmentText : SkillCardStyle::MutedText)));
+			IconFallbackText->SetText(FText::FromString(NameStr.IsEmpty() ? TEXT("技") : NameStr.Left(1)));
 			IconFallbackText->SetVisibility(ESlateVisibility::HitTestInvisible);
 		}
-	}
-	if (IconBorder)
-	{
-		IconBorder->SetBrushColor(bInSelected
-			? FLinearColor(0.94f, 0.76f, 0.45f, 0.65f)
-			: (InState.bIsEquipped ? FLinearColor(0.34f, 0.82f, 0.79f, 0.42f) : FLinearColor(0.52f, 0.75f, 0.72f, 0.16f)));
 	}
 
 	if (SkillNameText)
 	{
-		SkillNameText->SetText(FText::FromString(InState.DisplayName.ToString() + TEXT(" ") + InState.TagLabels));
-		SkillNameText->SetColorAndOpacity(FSlateColor(InState.bTagEnhanced ? FLinearColor(1.f, .72f, .18f) :
-			bInSelected ? SkillCardStyle::GoldText
-			: (InState.bIsUnlocked ? SkillCardStyle::ParchmentText : SkillCardStyle::MutedText)));
-	}
-
-	if (TierText)
-	{
-		FString StateStr;
-		FLinearColor Color = SkillCardStyle::MutedText;
-		if (!InState.bIsUnlocked)
-		{
-			StateStr = FString::Printf(TEXT("Lv.%d 解锁"), InState.UnlockLevel);
-		}
-		else if (InState.bIsEquipped)
-		{
-			StateStr = TEXT("已装备");
-			Color = SkillCardStyle::ReadyText;
-		}
-		else
-		{
-			StateStr = InState.SelectedRuneName.IsEmpty()
-				? FString::Printf(TEXT("Lv.%d 已解锁"), InState.UnlockLevel)
-				: TEXT("已解锁");
-			Color = SkillCardStyle::MutedText;
-		}
-		TierText->SetText(FText::FromString(StateStr));
-		TierText->SetColorAndOpacity(FSlateColor(Color));
-	}
-
-	if (MetaText)
-	{
-		if (InState.bIsUnlocked && !InState.SelectedRuneName.IsEmpty())
-		{
-			MetaText->SetText(FText::FromString(FString::Printf(TEXT("符文   %s"), *InState.SelectedRuneName)));
-			MetaText->SetColorAndOpacity(FSlateColor(SkillCardStyle::GoldText));
-			MetaText->SetVisibility(ESlateVisibility::HitTestInvisible);
-		}
-		else
-		{
-			MetaText->SetVisibility(ESlateVisibility::Collapsed);
-		}
+		const FString Label = InState.Level > 0
+			? FString::Printf(TEXT("%s  Lv.%d"), *InState.DisplayName.ToString(), InState.Level)
+			: InState.DisplayName.ToString();
+		SkillNameText->SetText(FText::FromString(Label));
+		const FLinearColor Color = bInSelected
+			? SkillColumnStyle::Gold
+			: (InState.bIsUnlocked ? SkillColumnStyle::Parchment : SkillColumnStyle::Muted);
+		SkillNameText->SetColorAndOpacity(FSlateColor(Color));
 	}
 
 	if (StatusText)
 	{
-		StatusText->SetVisibility(ESlateVisibility::Collapsed);
+		FString Hint;
+		FLinearColor HintColor = SkillColumnStyle::Muted;
+		if (InState.Level <= 0)
+		{
+			if (!InState.bMeetsUnlockLevel)
+			{
+				Hint = FString::Printf(TEXT("人物 %d 级开放"), InState.UnlockLevel);
+			}
+			else if (InState.bCanUpgrade)
+			{
+				Hint = TEXT("可学习");
+				HintColor = SkillColumnStyle::UnlockedText;
+			}
+			else
+			{
+				Hint = TEXT("未学习");
+			}
+		}
+		StatusText->SetText(FText::FromString(Hint));
+		StatusText->SetColorAndOpacity(FSlateColor(HintColor));
+		StatusText->SetVisibility(Hint.IsEmpty() ? ESlateVisibility::Hidden : ESlateVisibility::HitTestInvisible);
 	}
-	if (ActionButton)
+
+	const FSkillRuneViewState* Rune1 = InState.Runes.IsValidIndex(0) ? &InState.Runes[0] : nullptr;
+	const FSkillRuneViewState* Rune2 = InState.Runes.IsValidIndex(1) ? &InState.Runes[1] : nullptr;
+	ApplyRuneNode(Rune1, Line1, RuneHalo1, Rune1Border, Rune1Image, Rune1FallbackText);
+	ApplyRuneNode(Rune2, Line2, RuneHalo2, Rune2Border, Rune2Image, Rune2FallbackText);
+}
+
+void USkillNodeCardWidget::ApplyRuneNode(const FSkillRuneViewState* Rune, UBorder* Line, UImage* RuneHalo, UBorder* RuneBorder, UImage* RuneImg, UTextBlock* RuneFallback)
+{
+	const bool bHasRune = Rune && !Rune->bIsPlaceholder;
+	const bool bLit = bHasRune && Rune->bIsUnlocked;
+
+	if (Line)
 	{
-		ActionButton->SetVisibility(ESlateVisibility::Collapsed);
+		Line->SetBrushColor(bLit ? SkillColumnStyle::LineLit : SkillColumnStyle::LineDim);
+	}
+	if (RuneHalo)
+	{
+		RuneHalo->SetVisibility(bLit ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+	}
+	if (RuneBorder)
+	{
+		RuneBorder->SetBrushColor(bLit
+			? SkillColumnStyle::GoldGlow
+			: (bHasRune ? SkillColumnStyle::DimFrame : SkillColumnStyle::EmptyFrame));
+		RuneBorder->SetVisibility(bHasRune ? ESlateVisibility::Visible : ESlateVisibility::HitTestInvisible);
+		if (bHasRune)
+		{
+			const FString TitleStr = Rune->DisplayName.IsEmpty() ? Rune->RuneID.ToString() : Rune->DisplayName.ToString();
+			const FString StatusStr = Rune->bIsUnlocked
+				? FString::Printf(TEXT("技能 %d 级 · 已生效"), Rune->UnlockLevel)
+				: FString::Printf(TEXT("技能 %d 级激活"), Rune->UnlockLevel);
+			const FString DescStr = Rune->Description.ToString();
+			const FString Tip = DescStr.IsEmpty()
+				? FString::Printf(TEXT("%s（%s）"), *TitleStr, *StatusStr)
+				: FString::Printf(TEXT("%s（%s）\n%s"), *TitleStr, *StatusStr, *DescStr);
+			RuneBorder->SetToolTipText(FText::FromString(Tip));
+		}
+		else
+		{
+			RuneBorder->SetToolTipText(FText::GetEmpty());
+		}
+	}
+	UTexture2D* Tex = (bHasRune && !Rune->Icon.IsNull()) ? Rune->Icon.LoadSynchronous() : nullptr;
+	if (RuneImg)
+	{
+		if (Tex)
+		{
+			RuneImg->SetBrushFromTexture(Tex, false);
+			RuneImg->SetVisibility(ESlateVisibility::HitTestInvisible);
+			RuneImg->SetColorAndOpacity(bLit ? FLinearColor::White : FLinearColor(0.61f, 0.70f, 0.75f, 0.64f));
+		}
+		else
+		{
+			RuneImg->SetVisibility(ESlateVisibility::Hidden);
+		}
+	}
+	if (RuneFallback)
+	{
+		if (bHasRune && !Tex)
+		{
+			RuneFallback->SetText(FText::FromString(bLit ? TEXT("◆") : TEXT("◇")));
+			RuneFallback->SetColorAndOpacity(FSlateColor(bLit ? SkillColumnStyle::Gold : SkillColumnStyle::Muted));
+			RuneFallback->SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
+		else
+		{
+			RuneFallback->SetVisibility(ESlateVisibility::Collapsed);
+		}
 	}
 }
