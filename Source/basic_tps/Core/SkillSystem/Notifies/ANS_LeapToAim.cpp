@@ -70,7 +70,8 @@ void UANS_LeapToAim::NotifyBegin(USkeletalMeshComponent* MeshComp, UAnimSequence
 			}
 		}
 	}
-	AngleDeg = FMath::Clamp(AngleDeg, 5.0f, 85.0f);
+	// 动态缩短水平距离时需要接近垂直的角度，才能维持原来的竖直速度；仍避开 tan(90°) 奇点。
+	AngleDeg = FMath::Clamp(AngleDeg, 5.0f, 89.999f);
 
 	const float Vxy = Delta.Size2D() / T;
 	float Vz = Vxy * FMath::Tan(FMath::DegreesToRadians(AngleDeg));
@@ -121,7 +122,11 @@ void UANS_LeapToAim::NotifyEnd(USkeletalMeshComponent* MeshComp, UAnimSequenceBa
 	ACharacter* Owner = MeshComp ? Cast<ACharacter>(MeshComp->GetOwner()) : nullptr;
 	if (const FLeapState* S = States.Find(MeshComp); S && Owner && Owner->GetCharacterMovement())
 	{
-		Owner->GetCharacterMovement()->GravityScale = S->SavedGravityScale;
+		UCharacterMovementComponent* Move = Owner->GetCharacterMovement();
+		Move->GravityScale = S->SavedGravityScale;
+		// 跳跃通知结束后不要延续弹射的水平速度，避免落地后继续滑过目标。
+		Move->Velocity.X = 0.0f;
+		Move->Velocity.Y = 0.0f;
 	}
 	States.Remove(MeshComp);
 	if (!Owner) return;

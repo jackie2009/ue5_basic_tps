@@ -29,6 +29,16 @@ public:
 	static ACombatCharacter* FindBestHostileInCone(ACombatCharacter* Source, float MaxDistance, float HalfAngleDegrees,
 		FVector Forward, const TSet<AActor*>& Ignore);
 
+	/** 与原索敌规则一致，但允许单次指定朝向和距离权重；镜头权重仍为 0.1。 */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Targeting", meta = (DefaultToSelf = "Source", AutoCreateRefTerm = "Ignore"))
+	static ACombatCharacter* FindBestHostileInConeWeighted(ACombatCharacter* Source, float MaxDistance, float HalfAngleDegrees,
+		FVector Forward, const TSet<AActor*>& Ignore, float AngleWeight = 0.6f, float DistanceWeight = 0.3f);
+
+	/** 从调用者提供的候选 Actor 中按相同的范围、视线和权重选目标；调用者负责敌我和存活过滤。 */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Targeting", meta = (AutoCreateRefTerm = "Candidates"))
+	static AActor* FindBestCandidateInConeWeighted(AActor* Source, const TArray<AActor*>& Candidates,
+		float MaxDistance, float HalfAngleDegrees, FVector Forward, float AngleWeight = 0.6f, float DistanceWeight = 0.3f);
+
 	/**
 	 * 候选目标评分，越低越优。权重：主角朝向重合度 0.6 + 敌人距离 0.3 + 镜头朝向重合度 0.1。
 	 * @param DistanceRatio     距离 / 最大距离，0~1
