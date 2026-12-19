@@ -13,11 +13,7 @@ namespace SkillAreaHit
 	bool IsHostile(const ACombatCharacter* A, const ACombatCharacter* B)
 	{
 		if (!A || !B || !A->CharacterDataComp || !B->CharacterDataComp) return false;
-		const ECombatFaction FA = A->CharacterDataComp->Faction;
-		const ECombatFaction FB = B->CharacterDataComp->Faction;
-		const bool bAAllied = FA == ECombatFaction::Hero || FA == ECombatFaction::Pet;
-		const bool bBAllied = FB == ECombatFaction::Hero || FB == ECombatFaction::Pet;
-		return (bAAllied && FB == ECombatFaction::Monster) || (FA == ECombatFaction::Monster && bBAllied);
+		return AreCombatFactionsHostile(A->CharacterDataComp->Faction, B->CharacterDataComp->Faction);
 	}
 
 	int32 HitAround(ACombatCharacter* Attacker, const FVector& Center, float Radius)

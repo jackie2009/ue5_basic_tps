@@ -84,7 +84,7 @@ void AMonsterCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 void AMonsterCharacter::PreInitializeComponents()
 {
 	Super::PreInitializeComponents();
-	CharacterDataComp->Faction = ECombatFaction::Monster;
+	CharacterDataComp->Faction = Faction;
 	if (MonsterBaseID > 0)
 	{
 		MonsterDataComp = NewObject<UMonsterDataComponent>(this);

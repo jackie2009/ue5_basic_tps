@@ -333,7 +333,9 @@ void   AMagicEffect::ProcessImpact(AActor* OtherActor, UPrimitiveComponent* Othe
 	{
 		const UCharacterDataComponent* MyData = MyContext.Instigator->CharacterDataComp;
 		const UCharacterDataComponent* OtherData = OtherCombat->CharacterDataComp;
-		if (MyData && OtherData && MyData->Faction != ECombatFaction::Neutral && MyData->Faction == OtherData->Faction)
+		if (MyData && OtherData && MyData->Faction != ECombatFaction::Neutral
+			&& (MyData->Faction == OtherData->Faction
+				|| (IsMonsterSideFaction(MyData->Faction) && IsMonsterSideFaction(OtherData->Faction))))
 		{
 			return;
 		}

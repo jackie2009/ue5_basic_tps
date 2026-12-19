@@ -153,8 +153,26 @@ enum class ECombatFaction : uint8
 	Neutral = 0,
 	Hero = 1,
 	Monster = 2,
-	Pet = 3
+	Pet = 3,
+	/** 技能与伤害按 Monster 结算；只是不参与骷髅等 Monster 的同伴呼叫 */
+	Wild = 4
 };
+
+inline bool IsHeroSideFaction(ECombatFaction Faction)
+{
+	return Faction == ECombatFaction::Hero || Faction == ECombatFaction::Pet;
+}
+
+inline bool IsMonsterSideFaction(ECombatFaction Faction)
+{
+	return Faction == ECombatFaction::Monster || Faction == ECombatFaction::Wild;
+}
+
+inline bool AreCombatFactionsHostile(ECombatFaction A, ECombatFaction B)
+{
+	return (IsHeroSideFaction(A) && IsMonsterSideFaction(B))
+		|| (IsMonsterSideFaction(A) && IsHeroSideFaction(B));
+}
 
 UENUM(BlueprintType)
 enum class ESkillTargetType : uint8

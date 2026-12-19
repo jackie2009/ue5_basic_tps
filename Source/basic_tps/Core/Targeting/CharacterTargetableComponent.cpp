@@ -9,9 +9,5 @@ bool UCharacterTargetableComponent::CanBeTargetedBy_Implementation(AActor* Seeke
 	const auto* Source = Cast<ACombatCharacter>(Seeker);
 	if (!Target || !Source || !Target->IsAlive() || !Source->IsAlive()
 		|| !Target->CharacterDataComp || !Source->CharacterDataComp) return false;
-	const ECombatFaction A = Source->CharacterDataComp->Faction;
-	const ECombatFaction B = Target->CharacterDataComp->Faction;
-	const bool bAAllied = A == ECombatFaction::Hero || A == ECombatFaction::Pet;
-	const bool bBAllied = B == ECombatFaction::Hero || B == ECombatFaction::Pet;
-	return (bAAllied && B == ECombatFaction::Monster) || (A == ECombatFaction::Monster && bBAllied);
+	return AreCombatFactionsHostile(Source->CharacterDataComp->Faction, Target->CharacterDataComp->Faction);
 }

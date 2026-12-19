@@ -228,7 +228,9 @@ int32 UCombatCalculator::TriggerLightningChain(ACombatCharacter* Attacker, AComb
 		const UCombatTargetableComponent* TargetComp = Weak.Get();
 		ACombatCharacter* Candidate = TargetComp ? Cast<ACombatCharacter>(TargetComp->GetOwner()) : nullptr;
 		if (!Candidate || Candidate == Origin || Candidate == Attacker || !Candidate->IsAlive() || !Candidate->CharacterDataComp) continue;
-		if (Candidate->CharacterDataComp->Faction == AttackerFaction) continue;
+		const ECombatFaction CandidateFaction = Candidate->CharacterDataComp->Faction;
+		if (CandidateFaction == AttackerFaction) continue;
+		if (IsMonsterSideFaction(AttackerFaction) && IsMonsterSideFaction(CandidateFaction)) continue;
 		const float DistSq = FVector::DistSquared(OriginLoc, Candidate->GetActorLocation());
 		if (DistSq <= Radius * Radius)
 		{

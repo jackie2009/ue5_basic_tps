@@ -12,6 +12,7 @@
 #include "Navigation/PathFollowingComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "basic_tps/Core/Character/MonsterCharacter.h"
+#include "basic_tps/Core/Data/CharacterDataComponent.h"
 
 AMonsterAIController::AMonsterAIController()
 {
@@ -208,6 +209,11 @@ void AMonsterAIController::EnterAlert(AMonsterCharacter* M, AActor* Target, doub
 				continue;
 			}
 			if (FVector::Dist(Other->GetActorLocation(), M->GetActorLocation()) > M->AlertRadius)
+			{
+				continue;
+			}
+			if (!M->CharacterDataComp || !Other->CharacterDataComp
+				|| M->CharacterDataComp->Faction != Other->CharacterDataComp->Faction)
 			{
 				continue;
 			}

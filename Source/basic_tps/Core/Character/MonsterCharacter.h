@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "CombatCharacter.h"
+#include "basic_tps/Core/Data/CombatTypes.h"
 #include "MonsterCharacter.generated.h"
 
 class UAnimMontage;
@@ -96,6 +97,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
 	int32 MonsterBaseID = 0;
+
+	/** 默认 Monster。刺犬魔等独立游荡单位用 Wild：技能仍按怪物结算，只是不响应骷髅的同伴呼叫 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
+	ECombatFaction Faction = ECombatFaction::Monster;
 
 	/** 怪物掉落组件：打开怪物蓝图在右侧 Loot 分类下直接选 LootProfileId 或加必掉项即可 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Loot")
