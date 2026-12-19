@@ -3,9 +3,11 @@
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "GameFramework/GameUserSettings.h"
+#include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Scalability.h"
 #include "SessionStats.h"
+#include "basic_tps/Core/SkillSystem/SkillSystemSettings.h"
 
 void UDemoMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
@@ -25,6 +27,20 @@ void UDemoMenuWidget::NativeOnInitialized()
 	PreviousQualityButton->OnClicked.AddDynamic(this, &UDemoMenuWidget::PreviousQuality);
 	NextQualityButton->OnClicked.AddDynamic(this, &UDemoMenuWidget::NextQuality);
 	UpdateQuality(0);
+}
+
+
+
+void UDemoMenuWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+	if (ReturnToCampButton)
+	{
+		const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
+		const bool bInCamp = Settings && !Settings->CampLevel.IsNull()
+			&& UGameplayStatics::GetCurrentLevelName(this, true) == Settings->CampLevel.GetAssetName();
+		ReturnToCampButton->SetIsEnabled(!bInCamp);
+	}
 }
 
 void UDemoMenuWidget::HandleContinue()

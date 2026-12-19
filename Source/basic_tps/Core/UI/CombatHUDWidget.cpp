@@ -387,13 +387,9 @@ void UCombatHUDWidget::UpdateExpBar(float DeltaTime)
 		return;
 	}
 
-	// 营地里不显示经验条
-	const USkillSystemSettings* SkillSettings = GetDefault<USkillSystemSettings>();
-	const bool bInCamp = SkillSettings && !SkillSettings->CampLevel.IsNull()
-		&& UGameplayStatics::GetCurrentLevelName(this, true) == SkillSettings->CampLevel.GetAssetName();
 	ULocalPlayer* LocalPlayer = GetOwningLocalPlayer();
 	UCharacterLevelSubsystem* LevelSub = LocalPlayer ? LocalPlayer->GetSubsystem<UCharacterLevelSubsystem>() : nullptr;
-	if (bInCamp || !LevelSub)
+	if (!LevelSub)
 	{
 		ExpBarContainer->SetVisibility(ESlateVisibility::Collapsed);
 		if (IsValid(ExpLevelText))
