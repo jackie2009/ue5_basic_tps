@@ -98,3 +98,9 @@
 - 局部变量、参数、lambda 参数**不能和类成员同名**，父类（引擎类）的成员也算（C4458）。常见坑：UWidget 子类里的 `Cursor`、`Slot`、`Visibility`、`ToolTip`、`Clipping`、`Navigation`；AActor / UActorComponent 子类里的 `Owner`、`Instigator`、`Tags`。
 - 内层作用域**不能重复用外层的变量名或参数名**（C4456 / C4457），包括 if 初始化语句、for 循环变量、lambda 内部。
 - 窄化转换写显式 cast（如 `UE_ARRAY_COUNT` 返回的 `size_t` → `int32`，`double` → `float`）。
+
+---
+
+## 8. 暂不考虑旧存档兼容（发布前临时规则）
+
+项目尚未正式发布，开发人员每次都会用新号重新体验流程。**在正式发布前（用户明确移除本规则前），所有功能改动与开发都不需要考虑旧存档兼容，也不要为旧存档额外编写迁移、兜底或兼容代码。**

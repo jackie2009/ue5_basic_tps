@@ -383,6 +383,39 @@ void AMonsterCharacter::PlayMonsterHurtFeedback(bool bHitReact)
 	UAnimInstance* AnimInst = SkelMesh ? SkelMesh->GetAnimInstance() : nullptr;
 	const double Now = GetWorld()->GetTimeSeconds();
 
+	const bool bBreakGuardHit = (GuardBreakRequestedFrame == GFrameCounter);
+	const bool bHeavyStaggerHit = (HeavyStaggerRequestedFrame == GFrameCounter);
+	GuardBreakRequestedFrame = 0;
+	HeavyStaggerRequestedFrame = 0;
+
+	// 1a. 破盾技能命中持盾怪：直接击破盾防并进入破防冷却（仍尊重不可打断/招式霸体）
+	if (bBreakGuardHit && GuardChance > 0.0f && Now >= GuardDisabledUntil)
+	{
+		GuardedFrame = 0;
+		GuardHitTimes.Reset();
+		GuardsSinceCounter = 0;
+		GuardDisabledUntil = Now + GuardBreakCooldown;
+		ClearCounter();
+		HitReactTimes.Reset();
+		if (USoundBase* Sound = GuardSound ? GuardSound.Get() : HitSound.Get())
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation());
+		}
+		if (!((AttackMoves.IsValidIndex(ActiveMoveIndex) && bActiveMoveSuperArmor) || (bUninterruptibleAttack && IsBusy())))
+		{
+			InterruptAttack();
+			if (GuardBreakMontage)
+			{
+				PlayTacticMontage(GuardBreakMontage);
+			}
+			else if (HitMontage)
+			{
+				PlayTacticMontage(HitMontage, 0.7f);
+			}
+			return;
+		}
+	}
+
 	// 1. 这一下被盾挡住：播格挡动作；连挡几下就反击；3 秒内挡太多下破防
 	if (GuardedFrame == GFrameCounter)
 	{
@@ -431,8 +464,13 @@ void AMonsterCharacter::PlayMonsterHurtFeedback(bool bHitReact)
 		return;
 	}
 
-	// 3. 韧性：短时间被连打太多下，这一下不硬直，改为后跳脱身或霸体反击
-	if (PoiseHits > 0)
+	// 3. 韧性：高削韧打断忽略韧性上限并直接打断出招；普通攻击按韧性次数累计
+	if (bHeavyStaggerHit)
+	{
+		HitReactTimes.Reset();
+		InterruptAttack();
+	}
+	else if (PoiseHits > 0)
 	{
 		HitReactTimes.RemoveAll([Now](double T) { return Now - T > 2.5; });
 		HitReactTimes.Add(Now);
@@ -465,7 +503,8 @@ void AMonsterCharacter::PlayMonsterHurtFeedback(bool bHitReact)
 	}
 	if (HitAnim && AnimInst)
 	{
-		AnimInst->Montage_Play(HitAnim, HitMontagePlayRate);
+		const float PlayRate = bHeavyStaggerHit ? FMath::Min(HitMontagePlayRate, 0.85f) : HitMontagePlayRate;
+		AnimInst->Montage_Play(HitAnim, PlayRate);
 	}
 	// 招式表驱动的小怪挨打后想还手
 	if (IsTacticsDriven())

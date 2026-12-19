@@ -141,6 +141,10 @@ struct BASIC_TPS_API FSkillSlotCatalog
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Slot")
 	FText KeyCapLabel;
 
+	/** 阵地内冷却加速战纹是否作用于此槽位 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Slot", meta = (DisplayName = "受阵地冷却加速影响"))
+	bool bFieldCooldownRecovery = false;
+
 	/** 该槽位下按等级解锁并自由切换装备的多个技能 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Slot")
 	TArray<FSkillUnlockEntry> Skills;
@@ -152,7 +156,10 @@ struct BASIC_TPS_API FSkillNodeViewState
 {
 	GENERATED_BODY()
 
+	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	FString TagLabels;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	bool bTagEnhanced = false;
 
 	/** 归属技能槽位下标（0, 1, 2, ...） */

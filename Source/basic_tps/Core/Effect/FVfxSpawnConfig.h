@@ -106,7 +106,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "MagicEffect")
 	int Generation=0;
 
+	UPROPERTY(Transient)
 	TWeakObjectPtr<AMagicEffect> SourceEffect;
+	UPROPERTY(BlueprintReadOnly, Category = "MagicEffect")
 	bool bCenterHit = false;
 	
 	// 2. 溯源信息

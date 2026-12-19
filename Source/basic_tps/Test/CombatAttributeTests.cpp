@@ -242,9 +242,28 @@ bool FCombatDamageFormulaByType::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Hero blocks with 100% block chance"), Blocked.bIsBlock);
 	TestTrue(TEXT("Full block cancels the hit"), Blocked.bIsMiss);
 	TestEqual(TEXT("Full block prevents HP loss"), Hero->CharacterDataComp->GetCurrentHP(), HpBeforeBlock);
-	// 破甲 60% 穿过格挡，40 × 0.6 = 24
+	// 破甲与格挡/破盾已独立：破甲 60% 仍被英雄 100% 格挡完整挡下
 	SetAttr(Enemy, AttributeEnum::ArmorPenetration, 60);
-	TestEqual(TEXT("Armor penetration weakens block"), Hit(Enemy, Hero, Physical, { 100, 0 }).Calc.DamageBeforeCommit, 24);
+	FCombatResult BlockedWithPen = Hit(Enemy, Hero, Physical, { 100, 0 });
+	TestTrue(TEXT("Armor penetration no longer bypasses block"), BlockedWithPen.bIsBlock);
+	TestTrue(TEXT("Armor penetration still fully blocked"), BlockedWithPen.bIsMiss);
+	TestEqual(TEXT("Blocked hit with armor pen prevents HP loss"), Hero->CharacterDataComp->GetCurrentHP(), HpBeforeBlock);
+	// 破盾技能可以穿透格挡
+	{
+		FSkillBaseVo BreakVo;
+		BreakVo.ID = 900001;
+		BreakVo.EffectType = Physical;
+		FEffectContext BreakCtx;
+		BreakCtx.Instigator = Enemy;
+		BreakCtx.TargetActor = Hero;
+		BreakCtx.SkillBaseVo = &BreakVo;
+		UCombatTestSkillLogic* BreakLogic = UCombatTestSkillLogic::Make(100, 0);
+		BreakLogic->bBreakGuard = true;
+		BreakCtx.SkillLogic = BreakLogic;
+		FCombatResult BreakResult = UCombatCalculator::DamagePipeline(Enemy, Hero, BreakCtx);
+		TestFalse(TEXT("BreakGuard bypasses hero block"), BreakResult.bIsBlock);
+		TestEqual(TEXT("BreakGuard deals full damage"), BreakResult.Calc.DamageBeforeCommit, 40);
+	}
 	SetAttr(Enemy, AttributeEnum::ArmorPenetration, 0);
 	SetAttr(Hero, AttributeEnum::Block, 0);
 

@@ -903,6 +903,47 @@ void ULootWorldSubsystem::RegisterConsoleCommands()
 			Self->GiveElementWeaponToPlayerBag(Fire, Ice, Lightning, BaseID);
 		}),
 		ECVF_Default));
+
+	ConsoleCommands.Add(IConsoleManager::Get().RegisterConsoleCommand(
+		TEXT("money"),
+		TEXT("GM 增加玩家金币测试。用法: money [数量=10000]（支持负数扣减）"),
+		FConsoleCommandWithArgsDelegate::CreateLambda([WeakThis](const TArray<FString>& Args)
+		{
+			ULootWorldSubsystem* Self = WeakThis.Get();
+			if (!Self) return;
+
+			int32 Amount = 10000;
+			if (Args.Num() > 0 && !LexTryParseString(Amount, *Args[0]))
+			{
+				const FString Usage = TEXT("用法: money [数量=10000]（例: money / money 50000 / money -1000）");
+				UE_LOG(LogLootWorld, Warning, TEXT("%s"), *Usage);
+				if (GEngine)
+				{
+					GEngine->AddOnScreenDebugMessage(-1, 4.0f, FColor::Yellow, Usage);
+				}
+				return;
+			}
+
+			UInventoryGridComponent* Bag = Self->FindOrCreatePlayerBag();
+			if (!Bag)
+			{
+				UE_LOG(LogLootWorld, Warning, TEXT("money 失败：未找到玩家背包"));
+				if (GEngine)
+				{
+					GEngine->AddOnScreenDebugMessage(-1, 4.0f, FColor::Red, TEXT("money 失败：未找到玩家背包"));
+				}
+				return;
+			}
+
+			Bag->AddGold(Amount);
+			const FString Msg = FString::Printf(TEXT("金币 %+d | 当前金币: %d"), Amount, Bag->Gold);
+			UE_LOG(LogLootWorld, Display, TEXT("%s"), *Msg);
+			if (GEngine)
+			{
+				GEngine->AddOnScreenDebugMessage(-1, 4.0f, FColor(255, 215, 80), Msg);
+			}
+		}),
+		ECVF_Default));
 }
 
 void ULootWorldSubsystem::UnregisterConsoleCommands()

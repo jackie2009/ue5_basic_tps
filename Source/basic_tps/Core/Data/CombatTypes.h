@@ -60,7 +60,7 @@ namespace AttributeEnum
 	constexpr int8 RageMax = 41;                 // 怒气上限 +
 	constexpr int8 MagicFind = 42;               // 魔法物品找寻 %
 	constexpr int8 PoisonOnHit = 43;             // 命中施毒几率 %（主要给怪物）
-	constexpr int8 ArmorPenetration = 44;        // 破甲 %：这一下对方护甲、格挡减伤只按 (1 − 破甲%) 生效（钝器底材 60、斧 35）
+	constexpr int8 ArmorPenetration = 44;        // 破甲 %：只削减对方护甲，使其按 (1 − 破甲%) 生效（不再影响格挡/盾防）
 	constexpr int8 Constitution = 45;            // 体质：1 点 = 体力条正常区（普通区）容量 +1
 	constexpr int8 MAX = 48;
 }
@@ -196,8 +196,10 @@ struct FCombatCalcDetail
 	bool bIsExtraDamage = false;					// 附加伤害（连锁、灼烧）不产怒气、不回血、不再触发状态
 	int32 ExtraDamageElement = -1;					// 附加伤害的元素下标（DamageElementEnum，-1 表示无/物理）
 	bool bBackstab = false;							// 英雄从怪物背后命中（伤害已乘背击倍率）
-	float ArmorPenetration = 0.0f;					// 这一下总破甲（0～1）= 1 − (1 − 角色破甲)(1 − 技能破甲)；护甲、格挡减伤只按 (1 − 总破甲) 生效
-	float BlockReduction = 0.0f;					// 格挡本来要减掉的比例（英雄被动格挡 1.0，举盾怪 0.75），实际再乘 (1 − 破甲)
+	float ArmorPenetration = 0.0f;					// 这一下总破甲（0～1）= 1 − (1 − 角色破甲)(1 − 技能破甲)；只削减护甲，不影响格挡/盾防
+	float BlockReduction = 0.0f;					// 格挡减伤比例（英雄被动格挡 1.0，举盾怪 0.75），与破甲独立
+	bool bBreakGuard = false;						// 破盾：命中举盾怪直接破防并忽略格挡；同时忽略英雄被动格挡
+	bool bHeavyStagger = false;						// 高削韧打断：忽略普通韧性累计上限（PoiseHits），强行打断非霸体/非不可打断目标
 
 	bool bProc[ProcCount] = {};
 	float ProcDuration[ProcCount] = {};

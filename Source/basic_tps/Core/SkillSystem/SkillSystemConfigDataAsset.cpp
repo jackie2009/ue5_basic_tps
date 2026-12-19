@@ -105,6 +105,7 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 		FSkillSlotCatalog& Slot = SlotCatalogs.AddDefaulted_GetRef();
 		Slot.KeyCapLabel = FText::FromString(TEXT("Q"));
 		Slot.SlotTitle = FText::FromString(TEXT("突袭"));
+		Slot.bFieldCooldownRecovery = true;
 
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
@@ -134,6 +135,7 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 		FSkillSlotCatalog& Slot = SlotCatalogs.AddDefaulted_GetRef();
 		Slot.KeyCapLabel = FText::FromString(TEXT("E"));
 		Slot.SlotTitle = FText::FromString(TEXT("律令"));
+		Slot.bFieldCooldownRecovery = true;
 
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();

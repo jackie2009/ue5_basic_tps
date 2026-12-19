@@ -387,8 +387,8 @@ public:
 	virtual void Tick(float DeltaTime) override;
 
 	// ---------------- 被动格挡（暗黑2式，2026-12-11 定）：没有格挡按键 ----------------
-	// 受到能格挡的攻击时按“格挡几率”（属性 8，只来自盾牌）判定，挡住这一下免伤（有破甲时剩 破甲% 的伤害）。
-	// 判定在 UCombatCalculator::DamagePipeline 开头；不可格挡的技能、附加伤害 / 持续伤害不判定。
+	// 受到能格挡的攻击时按“格挡几率”（属性 8，只来自盾牌）判定，挡住这一下免伤（破甲不再穿透格挡）。
+	// 判定在 UCombatCalculator::DamagePipeline 开头；不可格挡 / 破盾技能、附加伤害 / 持续伤害不判定。
 
 	/** 格挡时左臂插入的小幅格挡动作（动画蓝图 LeftArm 插槽，只动左臂，任何状态下都能叠上去、不打断动作） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Block", meta = (DisplayName = "格挡动作（左臂）"))

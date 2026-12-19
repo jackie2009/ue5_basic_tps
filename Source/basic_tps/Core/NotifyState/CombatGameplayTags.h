@@ -15,5 +15,7 @@ namespace FCombatTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_NoMoveCancel);
 	// 无敌：带这个标签时不吃任何伤害（跳斩滞空等，由动画通知加减）
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Invulnerable);
+	// 霸体：带这个标签时受击正常扣血但不触发受击硬直/动作打断（可由 UANS_CombatActionLock 加减）
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_SuperArmor);
  
 }

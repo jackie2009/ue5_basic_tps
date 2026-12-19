@@ -80,6 +80,7 @@ public:
     /** Boss 不会被冻结（怪物表 nameColor 为 #A335EE 时自动设置） */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
     bool bIsBoss = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
     bool bIsElite = false;
       
     UPROPERTY(EditAnywhere,BlueprintReadWrite, Category = "Combat")

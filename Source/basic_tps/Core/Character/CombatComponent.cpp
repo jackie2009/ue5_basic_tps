@@ -5,7 +5,9 @@
 
 #include "BuffComponent.h"
 #include "CombatCharacter.h"
+#include "MonsterCharacter.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
+#include "basic_tps/Core/NotifyState/CombatGameplayTags.h"
 #include "basic_tps/Core/Presentation/DamagePopUpSystem.h"
 #include "basic_tps/Core/Effect/BuffLogicBase.h"
 #include "basic_tps/Core/Effect/FVfxSpawnConfig.h"
@@ -88,8 +90,17 @@ void UCombatComponent::HandleHurt( FCombatResult& Result)
 	if (Result.FinalDamage > 0 || bFullyAbsorbed)
 	{
 		Result.FinalDamage = FMath::Min(Result.FinalDamage, CurrentHP);
-		// 附加伤害与 Buff 周期伤害不打断，全部吸收时也沿用原来的受击规则。
-		const bool bHitReact = !Result.Calc.bIsExtraDamage && NoHitReactDepth == 0;
+		// 附加伤害、Buff 周期伤害与霸体状态不触发受击硬直/打断，全部吸收时也沿用原来的受击规则。
+		const bool bHasSuperArmor = character->CharacterDataComp && character->CharacterDataComp->ActionTags.HasTag(FCombatTags::State_SuperArmor);
+		const bool bHitReact = !Result.Calc.bIsExtraDamage && NoHitReactDepth == 0 && !bHasSuperArmor;
+		if (bHitReact)
+		{
+			if (AMonsterCharacter* MonsterVictim = Cast<AMonsterCharacter>(character))
+			{
+				if (Result.Calc.bBreakGuard) MonsterVictim->RequestBreakGuard();
+				if (Result.Calc.bHeavyStagger) MonsterVictim->RequestHeavyStagger();
+			}
+		}
 		if (bFullyAbsorbed)
 		{
 			FCombatResult FeedbackResult = Result;

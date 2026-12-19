@@ -343,6 +343,12 @@ public:
 	/** 英雄这一下是否被挡住（CombatCalculator 判定格挡时调用；挡住会记下来，受击反馈改播格挡动作） */
 	bool TryGuardAgainst(const AActor* Attacker);
 
+	/** 标记本帧受击为破盾命中（技能 bBreakGuard） */
+	void RequestBreakGuard() { GuardBreakRequestedFrame = GFrameCounter; }
+
+	/** 标记本帧受击为高削韧打断（技能 bHeavyStagger） */
+	void RequestHeavyStagger() { HeavyStaggerRequestedFrame = GFrameCounter; }
+
 	// ---- 受击韧性（防止被无限连） ----
 
 	/** 背后受击动作（空则用正面的） */
@@ -519,6 +525,8 @@ private:
 
 	// 格挡 / 韧性 / 反击
 	uint64 GuardedFrame = 0;
+	uint64 GuardBreakRequestedFrame = 0;
+	uint64 HeavyStaggerRequestedFrame = 0;
 	TArray<double> GuardHitTimes;
 	int32 GuardsSinceCounter = 0;
 	double GuardDisabledUntil = -1.0;

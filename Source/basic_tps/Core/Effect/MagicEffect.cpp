@@ -224,17 +224,20 @@ AMagicEffect* AMagicEffect::SpawnMagicEffect(const UObject* WorldContextObject,T
 	// 仅蓝图指定的首发弹体参与齐射，沿用同一次施放和消耗。
 	const auto* Defaults = EffectClass->GetDefaultObject<AMagicEffect>();
 	const auto* Logic = InContext.SkillLogic.Get();
-	const bool bSplit = Defaults->bVolleySource && (!InContext.SourceEffect.IsValid() || !InContext.SourceEffect->bVolleySource) && IsValid(Logic) && Logic->Bonus(TEXT("VolleyCount")) > 0.f;
+	const int32 ExtraVolley = (Defaults->bVolleySource && (!InContext.SourceEffect.IsValid() || !InContext.SourceEffect->bVolleySource) && IsValid(Logic))
+		? FMath::Max(0, FMath::RoundToInt(Logic->Bonus(TEXT("VolleyCount"))))
+		: 0;
+	const int32 ShotCount = 1 + ExtraVolley;
 	AMagicEffect* NewEffect = nullptr;
 	const FTransform Initial = SpawnTransform;
-	for (int32 Index = 0; Index < (bSplit ? 2 : 1); ++Index)
+	for (int32 Index = 0; Index < ShotCount; ++Index)
 	{
 		FTransform Shot = Initial;
-		if (bSplit)
+		if (ShotCount > 1)
 		{
-			const float Yaw = Index == 0 ? -6.f : 6.f;
-			Shot.SetRotation(FRotator(0.f, Yaw, 0.f).Quaternion() * Initial.GetRotation());
-			Shot.AddToTranslation(Initial.GetUnitAxis(EAxis::Y) * (Index == 0 ? -16.f : 16.f));
+			const float Offset = static_cast<float>(Index) - static_cast<float>(ShotCount - 1) * 0.5f;
+			Shot.SetRotation(FRotator(0.f, Offset * 12.f, 0.f).Quaternion() * Initial.GetRotation());
+			Shot.AddToTranslation(Initial.GetUnitAxis(EAxis::Y) * (Offset * 32.f));
 		}
 		if (auto* Effect = World->SpawnActorDeferred<AMagicEffect>(ClassToSpawn, Shot))
 		{
@@ -254,24 +257,25 @@ void AMagicEffect::InitializeEffect(FEffectContext InContext, USceneComponent* I
 	MyContext.SourceEffect = this;
 	if (IsValid(MyContext.SkillLogic))
 	{
-		float Scale = 1.f;
+		float FieldScale = 1.f;
+		float ImpactScale = 1.f;
 		if (ProjectileHitLimit > 0)
 		{
 			ProjectileHitLimit += FMath::RoundToInt(MyContext.SkillLogic->Bonus(TEXT("ExtraHits")));
 		}
 		if (FieldRadius > 0.f)
 		{
-			Scale += MyContext.SkillLogic->Bonus(TEXT("FieldRadiusPercent")) / 100.f;
-			FieldRadius *= Scale;
+			FieldScale += MyContext.SkillLogic->Bonus(TEXT("FieldRadiusPercent")) / 100.f;
+			FieldRadius *= FieldScale;
 			if (EffectConfig.LifeSpan > 0.f) EffectConfig.LifeSpan += MyContext.SkillLogic->Bonus(TEXT("FieldSeconds"));
 			if (MyContext.Instigator && MyContext.Instigator->SkillComp) MyContext.Instigator->SkillComp->TrackField(this);
 		}
 		if (ImpactRadius > 0.f)
 		{
-			Scale += MyContext.SkillLogic->Bonus(TEXT("ImpactRadiusPercent")) / 100.f;
-			ImpactRadius *= Scale;
+			ImpactScale += MyContext.SkillLogic->Bonus(TEXT("ImpactRadiusPercent")) / 100.f;
+			ImpactRadius *= ImpactScale;
 		}
-		SpawnTransform.SetScale3D(SpawnTransform.GetScale3D() * Scale);
+		SpawnTransform.SetScale3D(SpawnTransform.GetScale3D() * (FieldScale * ImpactScale));
 	}
 	// 先做组件初始化处理 在做 依赖组件的逻辑
 	 FinishSpawning(SpawnTransform);
@@ -284,7 +288,8 @@ void AMagicEffect::InitializeEffect(FEffectContext InContext, USceneComponent* I
 		SpawnSpace == EVfxSpawnSpace::AttachToVictim))
 	{
 		auto CombatComp=Cast<UCombatComponent>(InAttachComp->GetOwner()->GetComponentByClass(UCombatComponent::StaticClass()));
-		AttachToComponent(CombatComp->GetEffectAttachSource( Config->SocketName), ImpactRadius > 0.f ? FAttachmentTransformRules::SnapToTargetNotIncludingScale : FAttachmentTransformRules::SnapToTargetIncludingScale,
+		const bool bKeepScaledRadius = (FieldRadius > 0.f || ImpactRadius > 0.f);
+		AttachToComponent(CombatComp->GetEffectAttachSource( Config->SocketName), bKeepScaledRadius ? FAttachmentTransformRules::SnapToTargetNotIncludingScale : FAttachmentTransformRules::SnapToTargetIncludingScale,
 		                 Config->SocketName);
 		SetOwner(InAttachComp->GetOwner());
  

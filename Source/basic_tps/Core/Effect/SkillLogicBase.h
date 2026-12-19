@@ -47,6 +47,7 @@ public:
 	void ApplyCastParameters();
 	float HitScale(ACombatCharacter* Victim, bool bCenter, bool bDirect = true);
 	bool bFirstImpact = true;
+	bool bOpeningRageGranted = false;
 	UPROPERTY(BlueprintReadOnly)
 	FCombatResult    CombatResult;
 	UPROPERTY(BlueprintReadOnly)
@@ -130,10 +131,18 @@ public:
 
 	/**
 	 * 技能自带破甲 %（0～100）。和角色属性 44“破甲%”不是相加，而是两次 (1 − x) 相乘：
-	 * 对方护甲、格挡减伤只按 (1 − 角色破甲) × (1 − 技能破甲) 生效。例：角色 60%、技能 40% → 只剩 24%。
+	 * 对方护甲只按 (1 − 角色破甲) × (1 − 技能破甲) 生效（不再影响格挡/盾防）。例：角色 60%、技能 40% → 只剩 24%。
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Damage", meta = (DisplayName = "技能破甲%", ClampMin = "0", ClampMax = "100"))
 	int32 ArmorPenetrationPercent = 0;
+
+	/** 破盾：命中举盾怪物直接击破盾防（无视格挡、触发破防动作并短暂禁用格挡）；同时无视英雄被动格挡 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damage", meta = (DisplayName = "破盾"))
+	bool bBreakGuard = false;
+
+	/** 高削韧打断：忽略目标普通韧性累计上限（PoiseHits），强行打断非霸体/非不可打断目标的出招 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damage", meta = (DisplayName = "高削韧打断"))
+	bool bHeavyStagger = false;
 
 	/** 不可被英雄的盾牌被动格挡（Boss 冲击波这类要靠跳跃 / 走位躲开的大招） */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damage", meta = (DisplayName = "不可格挡"))

@@ -147,7 +147,8 @@ void USkillComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 			{
 				int32 SlotIndex = INDEX_NONE;
 				Progress->GetConfig()->FindSkillEntry(Pair.Key, &SlotIndex);
-				if (SlotIndex != 1 && SlotIndex != 2) continue;
+				const auto& Catalogs = Progress->GetConfig()->SlotCatalogs;
+				if (!Catalogs.IsValidIndex(SlotIndex) || !Catalogs[SlotIndex].bFieldCooldownRecovery) continue;
 				auto& Charge = Pair.Value;
 				const float Full = Now - Charge.MaxCharges * Charge.RechargeDuration;
 				if (Charge.LastRechargeStartTime > Full)

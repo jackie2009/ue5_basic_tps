@@ -1018,7 +1018,11 @@ FString USkillProgressionSubsystem::ResolveSkillDescription(int32 SkillID, const
 		const int32 Pen = FMath::Clamp(Logic->ArmorPenetrationPercent, 0, 100);
 		if (Pen > 0 && !Desc.Contains(TEXT("破甲")))
 		{
-			Desc += FString::Printf(TEXT("破甲 %d%%：对方护甲和格挡只剩 %d%% 效果（和武器破甲叠乘）。"), Pen, 100 - Pen);
+			Desc += FString::Printf(TEXT("破甲 %d%%：对方护甲只剩 %d%% 效果（和武器破甲叠乘）。"), Pen, 100 - Pen);
+		}
+		if (Logic->bBreakGuard && !Desc.Contains(TEXT("破盾")))
+		{
+			Desc += TEXT("破盾：击破举盾格挡。");
 		}
 	}
 	return Desc;

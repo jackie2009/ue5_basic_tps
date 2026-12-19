@@ -132,8 +132,9 @@ float USkillLogicBase::HitScale(ACombatCharacter* Victim, bool bCenter, bool bDi
 		if (Monster->CharacterDataComp->bIsBoss || Monster->CharacterDataComp->bIsElite)
 		{
 			const float Gain = Bonus(TEXT("OpeningRage"));
-			if (bDirect && Gain > 0.f)
+			if (bDirect && !bOpeningRageGranted && Gain > 0.f)
 			{
+				bOpeningRageGranted = true;
 				if (auto* Hero = Cast<AHeroCharacter>(Owner)) Hero->AddRage(Gain);
 			}
 		}
