@@ -462,6 +462,23 @@ public:
 	virtual void SelfOnHurt(float Damage, FVector HitLocation, bool bHitReact = true) override;
 
 private:
+	UPROPERTY(EditDefaultsOnly, Category = "Combat|HitReact", meta = (DisplayName = "重受击动作"))
+	TObjectPtr<UAnimMontage> HeavyHitMontage = nullptr;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Combat|HitReact", meta = (DisplayName = "重受击单次损血阈值（最大生命%）", ClampMin = "0", ClampMax = "100"))
+	float HeavyHitHealthPercent = 15.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Combat|HitReact", meta = (DisplayName = "重受击间隔（秒）", ClampMin = "0.32"))
+	float HeavyHitInterval = 2.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Combat|HitReact", meta = (DisplayName = "轻受击间隔（秒）", ClampMin = "0.32"))
+	float LightHitInterval = 0.55f;
+
+	double NextLightHitTime = 0.0;
+	double NextHeavyHitTime = 0.0;
+	double LightHitEndTime = 0.0;
+	void PlayHurtReaction(float Damage);
+
 	// 普攻根运动只对本次蒙太奇实例生效。
 	UFUNCTION()
 	void HandleMontageStartedForMomentum(UAnimMontage* Montage);

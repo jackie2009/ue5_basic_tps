@@ -447,6 +447,15 @@ float AHeroCharacter::GetStaminaZoneWidthRatio(EStaminaZone Zone) const
 
 bool AHeroCharacter::CanHeroAttack() const
 {
+	// 普攻没有 CD，可在连段期间再次输入，但不能跳过重受击的动作锁。
+	if (HeavyHitMontage && CharacterDataComp && CharacterDataComp->ActionTags.HasTag(FCombatTags::State_LockSkill))
+	{
+		const UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+		if (AnimInst && AnimInst->GetActiveInstanceForMontage(HeavyHitMontage))
+		{
+			return false;
+		}
+	}
 	return IsAlive() && GetCurrentStaminaZone() != EStaminaZone::Exhausted;
 }
 
@@ -962,6 +971,12 @@ void AHeroCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	TickPotion(DeltaTime);
+	if (LightHitEndTime > 0.0 && (GetWorld()->GetTimeSeconds() >= LightHitEndTime || !IsAlive()
+		|| CharacterDataComp->ActionTags.HasTag(FCombatTags::State_SuperArmor)))
+	{
+		CharacterDataComp->ActionTags.RemoveTag(FCombatTags::State_LightHit);
+		LightHitEndTime = 0.0;
+	}
 
 	// 监测运行时或编辑器 Details 面板直接修改 StaminaZoneCapacities 数组
 	bool bZoneConfigChanged = (StaminaZoneCapacities.Num() != HeroStaminaDefaults::ZoneCount);
@@ -1220,7 +1235,7 @@ bool AHeroCharacter::RollPassiveBlock(const ACombatCharacter* Attacker)
 	{
 		if (UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
 		{
-			AnimInst->Montage_Play(BlockArmMontage);
+			AnimInst->Montage_Play(BlockArmMontage, 1.f, EMontagePlayReturnType::MontageLength, 0.f, false);
 		}
 	}
 	if (BlockSound)
@@ -1295,6 +1310,15 @@ void AHeroCharacter::TickSprint(float DeltaTime)
 	}
 }
 
+// 格挡使用独立的左臂插槽。只看最新蒙太奇会漏掉同时播放的出招和硬直。
+static bool HasMainAction(const UAnimInstance& AnimInst, const UAnimMontage* ArmOverlay)
+{
+	return AnimInst.MontageInstances.ContainsByPredicate([ArmOverlay](const FAnimMontageInstance* Instance)
+	{
+		return Instance && Instance->IsActive() && Instance->Montage != ArmOverlay;
+	});
+}
+
 bool AHeroCharacter::TryDrinkPotion()
 {
 	UWorld* World = GetWorld();
@@ -1320,12 +1344,9 @@ bool AHeroCharacter::TryDrinkPotion()
 		return false;
 	}
 	// 出招等动作中不能喝（要先找空档）；左臂格挡动作不算
-	if (const UAnimMontage* CurMontage = AnimInst->GetCurrentActiveMontage())
+	if (HasMainAction(*AnimInst, BlockArmMontage))
 	{
-		if (CurMontage != BlockArmMontage)
-		{
-			return false;
-		}
+		return false;
 	}
 	if (AnimInst->Montage_Play(DrinkMontage) <= 0.0f)
 	{
@@ -1404,4 +1425,42 @@ void AHeroCharacter::SelfOnHurt(float Damage, FVector HitLocation, bool bHitReac
 		bDrinking = false;
 	}
 	Super::SelfOnHurt(Damage, HitLocation, bHitReact);
+	// HandleHurt 在扣血前调用这里。全吸收或致死都不插入受击动作。
+	if (bHitReact && Damage > 0.f && CharacterDataComp && Damage < CharacterDataComp->GetCurrentHP())
+	{
+		PlayHurtReaction(Damage);
+	}
+}
+
+void AHeroCharacter::PlayHurtReaction(float Damage)
+{
+	UAnimInstance* AnimInst = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (!AnimInst || !GetCharacterMovement()->IsMovingOnGround())
+	{
+		return;
+	}
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	// 重受击可覆盖轻受击。主动技能执行中只允许局部反应，不能用上一次残留的技能记录判断待机。
+	if (HeavyHitMontage && Now >= NextHeavyHitTime && Damage * 100.f >= HeavyHitHealthPercent * CharacterDataComp->GetMaxHP())
+	{
+		const USkillLogicBase* Logic = SkillComp ? SkillComp->ActiveSkillLogic.Get() : nullptr;
+		const bool bNormalAttack = Logic && IsNormalAttackSkill(Logic->InitEffectContext.SkillBaseVo);
+		if ((!HasMainAction(*AnimInst, BlockArmMontage) || (bNormalAttack && !bDrinking)) && AnimInst->Montage_Play(HeavyHitMontage) > 0.f)
+		{
+			CharacterDataComp->ActionTags.RemoveTag(FCombatTags::State_LightHit);
+			LightHitEndTime = 0.0;
+			NextHeavyHitTime = Now + HeavyHitInterval;
+			NextLightHitTime = Now + LightHitInterval;
+			return;
+		}
+	}
+
+	if (Now >= NextLightHitTime)
+	{
+		// ABP_Basic 再用 0.07 秒淡出。轻受击不播放蒙太奇，保留挥刀判定与连段。
+		CharacterDataComp->ActionTags.AddTag(FCombatTags::State_LightHit);
+		LightHitEndTime = Now + 0.13;
+		NextLightHitTime = Now + LightHitInterval;
+	}
 }

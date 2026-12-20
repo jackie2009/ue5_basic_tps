@@ -167,7 +167,8 @@ void USkillComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActor
 	const USkeletalMeshComponent* HeroMesh = Hero ? Hero->GetMesh() : nullptr;
 	const UAnimInstance* AnimInst = HeroMesh ? HeroMesh->GetAnimInstance() : nullptr;
 	const FAnimMontageInstance* MontageInst = (AnimInst && Montage) ? AnimInst->GetActiveInstanceForMontage(Montage) : nullptr;
-	if (!IsValid(Hero) || !Hero->IsAlive() || !AnimInst || AnimInst->GetCurrentActiveMontage() != Montage || !MontageInst)
+	// 左臂格挡可能是最新播放的蒙太奇，挥刀是否中断只看挥刀本身。
+	if (!IsValid(Hero) || !Hero->IsAlive() || !MontageInst)
 	{
 		CancelPendingWeaponAttackPassive();
 		return;

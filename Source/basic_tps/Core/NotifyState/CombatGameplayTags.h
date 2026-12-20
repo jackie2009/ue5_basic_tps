@@ -17,5 +17,7 @@ namespace FCombatTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Invulnerable);
 	// 霸体：带这个标签时受击正常扣血但不触发受击硬直/动作打断（可由 UANS_CombatActionLock 加减）
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_SuperArmor);
+	// 仅供动画蓝图混合局部受击姿势，不占用动作锁。
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_LightHit);
  
 }
