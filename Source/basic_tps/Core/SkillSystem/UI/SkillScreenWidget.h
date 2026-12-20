@@ -19,7 +19,7 @@ class UWidget;
  * - 顶栏：可用技能点 / 「技能」标题 / 关闭按钮
  * - 分页栏：右键 重击 | Q 突袭 | E 律令 | R 终极
  * - 左侧主区：技能 3级 / 技能 6级 标签列 + 当前分页的各技能竖列（WBP_SkillNodeCard）
- * - 右侧详情栏：技能名 Lv.X、消耗/冷却、描述、每级加成、升级/学习与装备按钮（符文详情放在左侧符文图标的鼠标提示里）
+ * - 右侧详情栏：技能名 Lv.X、消耗/冷却、描述、每级加成、角色等级要求、升级/学习与装备按钮（符文详情放在左侧符文图标的鼠标提示里）
  */
 UCLASS(Abstract)
 class BASIC_TPS_API USkillScreenWidget : public UUserWidget
@@ -65,6 +65,9 @@ public:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> DetailLevelBonusText;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> DetailUnlockLevelText;
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> DetailActionButton;

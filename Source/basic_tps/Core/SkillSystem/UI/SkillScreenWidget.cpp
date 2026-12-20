@@ -16,6 +16,7 @@ namespace SkillScreenStyle
 	const FLinearColor SubText(0.68f, 0.72f, 0.73f, 1.0f);
 	const FLinearColor Muted(0.48f, 0.54f, 0.56f, 1.0f);
 	const FLinearColor WarningRed(0.95f, 0.34f, 0.30f, 1.0f);
+	const FLinearColor LevelMetGreen(0.25f, 0.86f, 0.38f, 1.0f);
 }
 
 void USkillScreenWidget::Setup(USkillProgressionSubsystem* InSubsystem)
@@ -238,6 +239,7 @@ void USkillScreenWidget::RefreshDetailPanel()
 	{
 		if (DetailSkillNameText) DetailSkillNameText->SetText(FText::GetEmpty());
 		if (DetailDescText) DetailDescText->SetText(FText::GetEmpty());
+		if (DetailUnlockLevelText) DetailUnlockLevelText->SetText(FText::GetEmpty());
 		if (DetailActionButton) DetailActionButton->SetIsEnabled(false);
 		if (EquipSkillButton) EquipSkillButton->SetVisibility(ESlateVisibility::Collapsed);
 		return;
@@ -266,10 +268,6 @@ void USkillScreenWidget::RefreshDetailPanel()
 		{
 			Parts.Add(FString::Printf(TEXT("体力 %d"), State.StaminaCost));
 		}
-		if (State.Level <= 0 && !State.bMeetsUnlockLevel)
-		{
-			Parts.Add(FString::Printf(TEXT("人物 %d 级开放"), State.UnlockLevel));
-		}
 		DetailMetaText->SetText(FText::FromString(FString::Join(Parts, TEXT("    ·    "))));
 		DetailMetaText->SetVisibility(Parts.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
@@ -292,6 +290,15 @@ void USkillScreenWidget::RefreshDetailPanel()
 		DetailLevelBonusText->SetVisibility(State.LevelBonusSummary.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
 
+	if (DetailUnlockLevelText)
+	{
+		DetailUnlockLevelText->SetText(FText::Format(
+			NSLOCTEXT("SkillScreen", "UnlockLevel", "需要角色 {0} 级    ·    当前 {1} 级"),
+			State.UnlockLevel, Subsystem->GetCharacterLevel()));
+		DetailUnlockLevelText->SetColorAndOpacity(FSlateColor(
+			State.bMeetsUnlockLevel ? SkillScreenStyle::LevelMetGreen : SkillScreenStyle::WarningRed));
+	}
+
 	if (DetailActionButton && DetailActionButtonText)
 	{
 		const int32 AvailablePts = Subsystem->GetAvailableSkillPoints();
@@ -303,7 +310,7 @@ void USkillScreenWidget::RefreshDetailPanel()
 		}
 		else if (State.Level <= 0 && !State.bMeetsUnlockLevel)
 		{
-			ButtonLabel = FString::Printf(TEXT("人物 %d 级开放"), State.UnlockLevel);
+			ButtonLabel = TEXT("角色等级不足");
 		}
 		else if (AvailablePts <= 0)
 		{

@@ -116,7 +116,7 @@ TArray<FCharacterLevelRow> UCharacterLevelSubsystem::BuildDefaultLevelRows()
 		{  6,  4000, 15, 0, TEXT("1-2 通关附近") },
 		{  7,  5000, 10, 2, TEXT("1-3 前段") },
 		{  8,  6000, 15, 0, TEXT("1-3 中段") },
-		{  9,  6500, 15, 3, TEXT("第一章收官：10 个技能全部解锁") },
+		{  9,  6500, 15, 3, TEXT("第一章收官") },
 		{ 10,  7500, 25, 3, TEXT("整十里程碑") },
 		{ 11,  8500, 15, 0, TEXT("") },
 		{ 12,  9500,  0, 2, TEXT("体能级（本级不加血）") },

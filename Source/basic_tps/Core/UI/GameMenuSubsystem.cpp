@@ -228,7 +228,6 @@ void UGameMenuSubsystem::OpenPage(EGameMenuPage Page)
 	default:
 		return;
 	}
-	LastPage = Page;
 }
 
 void UGameMenuSubsystem::CloseMenu()
@@ -241,10 +240,10 @@ void UGameMenuSubsystem::ToggleMenu()
 {
 	if (IsMenuOpen())
 	{
-		CloseMenu();
+		SwitchPage(1);
 		return;
 	}
-	OpenPage(LastPage);
+	OpenPage(EGameMenuPage::Equipment);
 }
 
 void UGameMenuSubsystem::SwitchPage(int32 Step)
@@ -273,38 +272,39 @@ bool UGameMenuSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 	}
 	if (bIsRepeat)
 	{
-		return false;
+		// 按住 Tab 不重复切页，也不让 Slate 把焦点移到别的按钮。
+		return Key == MenuKey() && IsMenuOpen();
 	}
-	// 营地商人交易界面开着：Tab 只负责关它
-	if (UItemSystemUISubsystem* Inv = GetInventory(); Inv && Inv->IsShopOpen())
-	{
-		if (Key == MenuKey())
-		{
-			Inv->CloseShop();
-			return true;
-		}
-		return false;
-	}
-	if (Key == EKeys::Escape && !IsMenuOpen() && IsGameViewportFocused())
-	{
-		ShowDemoMenu(false);
-		return DemoMenu != nullptr;
-	}
+	const UItemSystemUISubsystem* Inv = GetInventory();
+	const bool bShopOpen = Inv && Inv->IsShopOpen();
 	if (Key == MenuKey())
 	{
-		if (IsMenuOpen())
-		{
-			CloseMenu();
-			return true;
-		}
-		if (IsGameViewportFocused() && GetPlayerController())
+		if (IsMenuOpen() || bShopOpen || (IsGameViewportFocused() && GetPlayerController()))
 		{
 			ToggleMenu();
 			return true;
 		}
 		return false;
 	}
-	if (IsMenuOpen() && (Key == PrevPageKey() || Key == NextPageKey()))
+	if (bShopOpen)
+	{
+		return false;
+	}
+	if (Key == EKeys::Escape)
+	{
+		if (IsMenuOpen())
+		{
+			CloseMenu();
+			return true;
+		}
+		if (IsGameViewportFocused())
+		{
+			ShowDemoMenu(false);
+			return DemoMenu != nullptr;
+		}
+		return false;
+	}
+	if ((Key == PrevPageKey() || Key == NextPageKey()) && IsMenuOpen())
 	{
 		SwitchPage(Key == PrevPageKey() ? -1 : 1);
 		return true;
@@ -325,7 +325,6 @@ void UGameMenuSubsystem::SyncTabBar()
 		return;
 	}
 
-	LastPage = Page;  // I / K 直接打开的页也记下来，下次 Tab 打开这一页
 	APlayerController* PC = GetPlayerController();
 	if (!PC)
 	{

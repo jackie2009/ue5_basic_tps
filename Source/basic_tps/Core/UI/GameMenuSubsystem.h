@@ -22,7 +22,7 @@ enum class EGameMenuPage : uint8
 
 /**
  * 主菜单入口（第三人称：左手不离开 WASD）。
- * Tab 打开 / 关闭菜单（打开上次看的那一页），菜单打开时 Q / E 切换上一页 / 下一页，
+ * Tab 首次打开背包，再按循环切页，Esc 关闭。菜单打开时 Q / E 切换上一页 / 下一页，
  * 顶部页签也可以鼠标点。各页还是原来的界面（装备 = 背包装备界面，技能 = 技能面板），I / K / Esc 照常可用。
  */
 UCLASS()
@@ -35,6 +35,7 @@ public:
 	virtual void Deinitialize() override;
 	virtual void PlayerControllerChanged(APlayerController* NewPlayerController) override;
 
+	/** 菜单关闭时从背包开始，否则切换到下一页。 */
 	UFUNCTION(BlueprintCallable, Category = "GameMenu")
 	void ToggleMenu();
 
@@ -83,6 +84,4 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UGameMenuTabBarWidget> TabBar;
-
-	EGameMenuPage LastPage = EGameMenuPage::Equipment;
 };

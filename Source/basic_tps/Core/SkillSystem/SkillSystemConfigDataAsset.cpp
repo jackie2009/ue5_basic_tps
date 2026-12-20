@@ -112,14 +112,14 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 			E.SkillID = 100010;
 			E.DisplayNameOverride = FText::FromString(TEXT("跳斩"));
 			E.Tier = 1;
-			E.UnlockLevel = 1;
+			E.UnlockLevel = 8;
 		}
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
 			E.SkillID = 200010;
 			E.DisplayNameOverride = FText::FromString(TEXT("盾牌投掷"));
 			E.Tier = 2;
-			E.UnlockLevel = 6;
+			E.UnlockLevel = 13;
 		}
 	}
 
@@ -135,14 +135,14 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 			E.SkillID = 100012;
 			E.DisplayNameOverride = FText::FromString(TEXT("惩戒律令"));
 			E.Tier = 1;
-			E.UnlockLevel = 2;
+			E.UnlockLevel = 18;
 		}
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
 			E.SkillID = 100014;
 			E.DisplayNameOverride = FText::FromString(TEXT("裁决律令"));
 			E.Tier = 2;
-			E.UnlockLevel = 7;
+			E.UnlockLevel = 23;
 		}
 	}
 
@@ -157,14 +157,14 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 			E.SkillID = 100013;
 			E.DisplayNameOverride = FText::FromString(TEXT("神圣护盾"));
 			E.Tier = 1;
-			E.UnlockLevel = 5;
+			E.UnlockLevel = 28;
 		}
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
 			E.SkillID = 100015;
 			E.DisplayNameOverride = FText::FromString(TEXT("风暴战旗"));
 			E.Tier = 2;
-			E.UnlockLevel = 8;
+			E.UnlockLevel = 33;
 		}
 	}
 }

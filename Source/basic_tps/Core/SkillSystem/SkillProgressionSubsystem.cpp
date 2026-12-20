@@ -79,17 +79,35 @@ namespace SkillConsoleCommands
 				bOk ? FColor(140, 235, 140) : FColor::Red);
 		}));
 
+	static void AddSkillPoints(const TArray<FString>& Args, UWorld* InWorld)
+	{
+		USkillProgressionSubsystem* Sub = ResolveSubsystem(InWorld);
+		if (!Sub)
+		{
+			NotifyScreenAndLog(TEXT("请在进入游戏后使用 Skill.AddPoints"), FColor::Red);
+			return;
+		}
+		int32 Points = 1;
+		if (Args.Num() > 1 || (Args.Num() == 1 && !LexTryParseString(Points, *Args[0])))
+		{
+			NotifyScreenAndLog(TEXT("用法: Skill.AddPoints [整数，默认 1]"), FColor::Red);
+			return;
+		}
+		const int32 Before = Sub->GetAvailableSkillPoints();
+		Sub->AddDebugSkillPoints(Points);
+		const int32 Available = Sub->GetAvailableSkillPoints();
+		NotifyScreenAndLog(FString::Printf(TEXT("技能点 %+d | 当前可用: %d"), Available - Before, Available), FColor(140, 235, 140));
+	}
+
 	static FAutoConsoleCommandWithWorldAndArgs CmdAddSkillPoints(
+		TEXT("Skill.AddPoints"),
+		TEXT("增加调试技能点。用法: Skill.AddPoints [数量=1]"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&AddSkillPoints));
+
+	static FAutoConsoleCommandWithWorldAndArgs CmdAddSkillPoint(
 		TEXT("Skill.AddPoint"),
 		TEXT("增加调试技能点。用法: Skill.AddPoint [数量=1]"),
-		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* InWorld)
-		{
-			USkillProgressionSubsystem* Sub = ResolveSubsystem(InWorld);
-			if (!Sub) return;
-			const int32 Points = (Args.Num() > 0 && Args[0].IsNumeric()) ? FCString::Atoi(*Args[0]) : 1;
-			Sub->AddDebugSkillPoints(Points);
-			NotifyScreenAndLog(FString::Printf(TEXT("技能点 %+d | 当前可用: %d"), Points, Sub->GetAvailableSkillPoints()), FColor(140, 235, 140));
-		}));
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&AddSkillPoints));
 
 	static FAutoConsoleCommandWithWorldAndArgs CmdSetSkillLevel(
 		TEXT("Skill.Learn"),
@@ -485,7 +503,11 @@ bool USkillProgressionSubsystem::LearnOrUpgradeSkill(int32 SkillID)
 void USkillProgressionSubsystem::AddDebugSkillPoints(int32 Points)
 {
 	EnsureInitialized();
-	DebugBonusSkillPoints = FMath::Max(0, DebugBonusSkillPoints + Points);
+	// 技能等级会存档，调试点不会。再次加点时先补齐已学技能的缺口。
+	const int32 Total = GetTotalSkillPoints();
+	const int32 Deficit = Points > 0 ? FMath::Max(0, GetSpentSkillPoints() - Total) : 0;
+	const int64 Delta = static_cast<int64>(Points) + Deficit;
+	DebugBonusSkillPoints += static_cast<int32>(FMath::Clamp<int64>(Delta, -DebugBonusSkillPoints, MAX_int32 - Total));
 	OnSkillProgressionChanged.Broadcast();
 }
 
