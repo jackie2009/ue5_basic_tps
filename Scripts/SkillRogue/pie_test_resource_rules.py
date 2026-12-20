@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 PIE 自动测试：12-15 资源分工 + 蓄怒战纹。在营地 Lvl_Camp01 执行，不要先开 PIE。结果写 Saved/ResourceRulesPIE.txt。
-测：技能不耗体力（跳斩 / 投掷），跳斩低体力也能放；普攻耗体力；怒气上限 3；脱战 6 秒后衰减；
+测：技能不耗体力（跳斩 / 投掷），跳斩低体力也能放；普攻耗体力；怒气上限 3；脱战保留怒气；
     蓄怒跳斩 / 飞盾命中 +1（飞盾配多段弹射也只 +1）。
 跑之前建议关掉编辑器后台降帧（bThrottleCPUWhenNotForeground），否则帧数太低动画通知会漏。
 """
@@ -91,13 +91,13 @@ def run():
     hero.set_current_rage(2.8); hero.add_rage(1.0)
     w("怒气 2.8 + 1 =", round(hero.get_current_rage(), 2), "（应为 3）")
 
-    # 4. 脱战衰减：3 点放着不动，6 秒后每秒 -0.5
+    # 4. 脱战保留：3 点静置 10 秒应保持不变
     hero.set_current_rage(3.0)
     samples = []
     for _ in range(10):
         yield 1.0
         samples.append(round(hero.get_current_rage(), 2))
-    w("脱战怒气每秒（前 6 秒左右不变，之后每秒 -0.5）", samples)
+    w("脱战怒气每秒（应始终为 3 点）", samples)
 
     # 5. 蓄怒战纹：命中 +1，每次施放一次
     for rune in ("LeapRage", "ThrowRage"):

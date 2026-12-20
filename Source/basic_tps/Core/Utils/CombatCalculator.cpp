@@ -376,13 +376,6 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
         Result.Victim->BuffComp->PostDamageProcess(Result);
     }
 
-    // 英雄打中敌人 / 被敌人打中都算战斗中（怒气脱战衰减用）
-    if (Attacker != Defencer)
-    {
-        if (AHeroCharacter* HeroAtk = Cast<AHeroCharacter>(Attacker)) HeroAtk->NotifyCombatActivity();
-        if (AHeroCharacter* HeroDef = Cast<AHeroCharacter>(Defencer)) HeroDef->NotifyCombatActivity();
-    }
-
     // 只分发直接命中。附加伤害由 ApplyExtraDamage 结算，不会递归触发；“命中目标”同一次出招只判定一次。
     if (bVictimAliveBeforeHit && Attacker != Defencer && !Result.bIsMiss && !Result.Calc.bIsExtraDamage && Result.FinalDamage > 0)
     {
