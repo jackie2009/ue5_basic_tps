@@ -95,7 +95,7 @@ namespace SkillEffectTypeEnum
 	constexpr int8 Fire = 2;          // 火焰
 	constexpr int8 Ice = 3;           // 冰霜
 	constexpr int8 Lightning = 4;     // 闪电
-	constexpr int8 PhysicalBlunt = 5; // 物理，固定为钝器（盾击等）
+	constexpr int8 PhysicalBlunt = 5; // 物理，固定为钝器
 	constexpr int8 PhysicalSharp = 6; // 物理，固定为锐器
 	constexpr int8 Buff = -1;
 	constexpr int8 DeBuff = -2;

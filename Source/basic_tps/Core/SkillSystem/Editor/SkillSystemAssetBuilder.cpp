@@ -853,7 +853,7 @@ bool USkillSystemAssetBuilder::BuildCharacterLevelAndSkillV5Assets()
 			{ 100004, 1 }, // 重击
 			{ 100011, 4 }, // 旋风斩
 			{ 100010, 1 }, // 跳斩
-			{ 200010, 6 }, // 盾牌投掷
+			{ 200010, 13 }, // 投掷飞斧
 			{ 100012, 2 }, // 惩戒律令
 			{ 100014, 7 }, // 裁决律令
 			{ 100013, 5 }, // 神圣护盾
@@ -863,7 +863,7 @@ bool USkillSystemAssetBuilder::BuildCharacterLevelAndSkillV5Assets()
 			{ 100004, TEXT("/Game/UI/Menu/Art/T_HeavyBlow.T_HeavyBlow") },
 			{ 100011, TEXT("/Game/UI/Menu/Art/T_Cyclone.T_Cyclone") },
 			{ 100010, TEXT("/Game/UI/Menu/Art/T_Leap.T_Leap") },
-			{ 200010, TEXT("/Game/UI/Menu/Art/T_Disc.T_Disc") },
+			{ 200010, TEXT("/Game/UI/Skill/Art/T_Skill_ThrowingAxe.T_Skill_ThrowingAxe") },
 			{ 100012, TEXT("/Game/UI/Menu/Art/T_Edict.T_Edict") },
 			{ 100014, TEXT("/Game/UI/Menu/Art/T_Judgement.T_Judgement") },
 			{ 100013, TEXT("/Game/UI/Menu/Art/T_Ward.T_Ward") },
@@ -2635,7 +2635,7 @@ bool USkillSystemAssetBuilder::BuildD2SkillTreeAssets()
 		{ TEXT("/Game/TableDataExtra/Skills/BP_SKLG_HeavyStrike.BP_SKLG_HeavyStrike"), { { TEXT("DamagePercent"), 15.f }, { TEXT("BaseHarm"), 2.f } } },
 		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_Whirlwind.BP_SKLG_Whirlwind"), { { TEXT("DamagePercent"), 5.f } } },
 		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_LeapStrike.BP_SKLG_LeapStrike"), { { TEXT("DamagePercent"), 12.f } } },
-		{ TEXT("/Game/TableDataExtra/Skills/BP_SKLG_ShieldThrow.BP_SKLG_ShieldThrow"), { { TEXT("DamagePercent"), 10.f }, { TEXT("BaseHarm"), 4.f } } },
+		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_ThrowingAxe.BP_SKLG_ThrowingAxe"), { { TEXT("DamagePercent"), 10.f }, { TEXT("BaseHarm"), 4.f } } },
 		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_Smite.BP_SKLG_Smite"), { { TEXT("DamagePercent"), 10.f } } },
 		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_JudgementMark.BP_SKLG_JudgementMark"), { { TEXT("DamagePercent"), 10.f } } },
 		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_HolyShield.BP_SKLG_HolyShield"), { { TEXT("BaseShieldAmount"), 8.f } } },

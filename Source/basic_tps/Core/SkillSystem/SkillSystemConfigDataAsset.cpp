@@ -14,7 +14,7 @@ namespace
 		switch (ItemSlot)
 		{
 		case EEquipSlot::MainHand: return Entry.Trigger == EEquipmentTrigger::WeaponAttack || Entry.Trigger == EEquipmentTrigger::Hit;
-		case EEquipSlot::SubHand: return Entry.Trigger == EEquipmentTrigger::ShieldAttack;
+		case EEquipSlot::SubHand: return Entry.Trigger == EEquipmentTrigger::Block;
 		case EEquipSlot::Body: return Entry.Trigger == EEquipmentTrigger::TakeHit;
 		case EEquipSlot::Feet: return Entry.Trigger == EEquipmentTrigger::Jump;
 		default: return false;
@@ -117,7 +117,7 @@ void USkillSystemConfigDataAsset::PopulateDefaults()
 		{
 			FSkillUnlockEntry& E = Slot.Skills.AddDefaulted_GetRef();
 			E.SkillID = 200010;
-			E.DisplayNameOverride = FText::FromString(TEXT("盾牌投掷"));
+			E.DisplayNameOverride = FText::FromString(TEXT("投掷飞斧"));
 			E.Tier = 2;
 			E.UnlockLevel = 13;
 		}

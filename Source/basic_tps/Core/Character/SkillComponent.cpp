@@ -323,11 +323,7 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Res
         {
             UEquipmentComponent::TriggerPassives(HeroAttacker, EEquipmentTrigger::Jump, nullptr, nullptr, true);
         }
-        if (SkillLogicData->AttackSource == ESkillAttackSource::Shield)
-        {
-            UEquipmentComponent::TriggerPassives(HeroAttacker, EEquipmentTrigger::ShieldAttack, InitSkillVfxContext.TargetActor);
-        }
-        else if (SkillLogicData->AttackSource == ESkillAttackSource::Weapon || HeroAttacker->IsNormalAttackSkill(SkillVo))
+        if (SkillLogicData->AttackSource == ESkillAttackSource::Weapon || HeroAttacker->IsNormalAttackSkill(SkillVo))
         {
             if (!TryScheduleWeaponAttackPassive(HeroAttacker, InitSkillVfxContext.TargetActor))
             {

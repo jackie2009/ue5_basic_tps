@@ -13,7 +13,7 @@ enum class EEquipmentTrigger : uint8
 	WeaponAttack UMETA(DisplayName = "武器攻击"),
 	TakeHit UMETA(DisplayName = "被命中"),
 	Jump UMETA(DisplayName = "跳跃"),
-	ShieldAttack UMETA(DisplayName = "盾牌攻击")
+	Block UMETA(DisplayName = "格挡成功")
 };
 
 /** 装备只保存稳定的 ID。触发规则和独立技能蓝图在技能配置表中维护。 */

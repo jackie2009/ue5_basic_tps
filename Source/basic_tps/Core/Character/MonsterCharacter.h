@@ -415,7 +415,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Monster|Backstab")
 	bool IsAttackFromBehind(const AActor* Attacker) const;
 
-	/** 打断当前出招：停掉除受击动作外的蒙太奇，取消正在等待的出手（战纹“破绽重击”“重盾击晕”用） */
+	/** 打断当前出招：停掉除受击动作外的蒙太奇，取消正在等待的出手。 */
 	UFUNCTION(BlueprintCallable, Category = "Monster|Combat")
 	void InterruptAttack();
 

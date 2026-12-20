@@ -109,7 +109,7 @@ void UEquipmentComponent::TriggerPassives(AHeroCharacter* Hero, EEquipmentTrigge
 	UEquipmentComponent* Gear = Hero->GetController()->FindComponentByClass<UEquipmentComponent>();
 	if (!Gear) return;
 	if (Event == EEquipmentTrigger::WeaponAttack && !Gear->Slots[static_cast<int32>(EEquipSlot::MainHand)].IsValid()) return;
-	if (Event == EEquipmentTrigger::ShieldAttack && !Gear->Slots[static_cast<int32>(EEquipSlot::SubHand)].IsValid()) return;
+	if (Event == EEquipmentTrigger::Block && !Gear->Slots[static_cast<int32>(EEquipSlot::SubHand)].IsValid()) return;
 	if (Event == EEquipmentTrigger::Hit && HitSource)
 	{
 		// 同一次出招只判定一次“命中目标”

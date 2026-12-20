@@ -25,10 +25,10 @@ namespace ItemDatabaseInternal
 		switch (Trigger)
 		{
 		case EEquipmentTrigger::Hit:          return TEXT("击中敌人时");
-		case EEquipmentTrigger::WeaponAttack: return TEXT("用武器攻击时");
+		case EEquipmentTrigger::WeaponAttack: return TEXT("近战挥砍时");
 		case EEquipmentTrigger::TakeHit:      return TEXT("被击中时");
 		case EEquipmentTrigger::Jump:         return TEXT("跳跃时");
-		case EEquipmentTrigger::ShieldAttack: return TEXT("用盾牌攻击时");
+		case EEquipmentTrigger::Block:        return TEXT("格挡成功时");
 		}
 		return TEXT("");
 	}

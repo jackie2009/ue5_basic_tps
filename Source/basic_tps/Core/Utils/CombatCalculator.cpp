@@ -285,6 +285,7 @@ FCombatResult UCombatCalculator::DamagePipeline(ACombatCharacter* Attacker, ACom
             Result.bIsMiss = true;
             Result.Calc.DamageBeforeCommit = 1;
             UDamagePopUpSubsystem::SpawnFromCombatResult(HeroVictim, Result);
+            UEquipmentComponent::TriggerPassives(HeroVictim, EEquipmentTrigger::Block, Attacker);
             UEquipmentComponent::TriggerPassives(HeroVictim, EEquipmentTrigger::TakeHit, Attacker);
             return Result;
         }

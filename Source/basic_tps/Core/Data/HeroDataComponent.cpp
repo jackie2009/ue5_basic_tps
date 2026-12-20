@@ -101,7 +101,7 @@ void UHeroDataComponent::CalBaseAttributes()
 	}
 
 	// 元素总开关：武器带哪种附加元素伤害，全身（装备 + 表格）的这种元素才生效；武器没有的元素不起作用。
-	// 所以不用武器打的技能（取消“计算装备元素伤害”的盾击等）、空手，都不带元素。Buff 加的元素属性不受影响。
+	// 取消“计算装备元素伤害”的技能和空手都不带装备元素。Buff 加的元素属性不受影响。
 	{
 		const FItemInstance Weapon = (Equipment && Equip.ActiveWeaponSlot != EEquipSlot::None) ? Equipment->GetItem(Equip.ActiveWeaponSlot) : FItemInstance();
 		auto WeaponHas = [&Weapon](int32 AttrID)
