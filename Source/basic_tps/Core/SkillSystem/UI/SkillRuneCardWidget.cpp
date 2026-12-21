@@ -47,13 +47,13 @@ void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState, bool
 	{
 		const FLinearColor Bg = bInPreviewSelected
 			? SkillRuneCardStyle::SelectedBg
-			: (!InState.bIsUnlocked
+			: (!InState.bIsLearned
 				? SkillRuneCardStyle::LockedBg
 				: SkillRuneCardStyle::NormalBg);
 		CardBorder->SetBrushColor(Bg);
 	}
 
-	// 允许点击未解锁符文预览说明（确认按钮会按解锁状态置灰）
+	// 允许点击未学习符文预览说明
 	if (SelectButton)
 	{
 		SelectButton->SetIsEnabled(true);
@@ -71,12 +71,12 @@ void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState, bool
 		{
 			RuneArt->SetActiveWidgetIndex(InState.bIsPlaceholder ? 0 : 1);
 		}
-		RuneArt->SetRenderOpacity(InState.bIsUnlocked || bInPreviewSelected ? 1.f : 0.62f);
+		RuneArt->SetRenderOpacity(InState.bIsLearned || bInPreviewSelected ? 1.f : 0.62f);
 	}
 	else if (RuneGlyphText)
 	{
 		FString Glyph = InState.bIsPlaceholder ? TEXT("○") : TEXT("◆");
-		FLinearColor GlyphColor = !InState.bIsUnlocked
+		FLinearColor GlyphColor = !InState.bIsLearned
 			? SkillRuneCardStyle::MutedText
 			: (bInPreviewSelected ? SkillRuneCardStyle::GoldText : SkillRuneCardStyle::ParchmentText);
 		RuneGlyphText->SetText(FText::FromString(Glyph));
@@ -88,7 +88,7 @@ void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState, bool
 		RuneNameText->SetText(InState.bIsPlaceholder ? FText::FromString(TEXT("待设计")) : InState.DisplayName);
 		const FLinearColor NameColor = bInPreviewSelected
 			? SkillRuneCardStyle::GoldText
-			: (!InState.bIsUnlocked
+			: (!InState.bIsLearned
 				? SkillRuneCardStyle::MutedText
 				: SkillRuneCardStyle::ParchmentText);
 		RuneNameText->SetColorAndOpacity(FSlateColor(NameColor));
@@ -98,18 +98,22 @@ void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState, bool
 	{
 		FString StatusStr;
 		FLinearColor StatusColor = SkillRuneCardStyle::MutedText;
-		if (!InState.bIsUnlocked)
+		if (InState.bIsPlaceholder)
 		{
-			StatusStr = FString::Printf(TEXT("Lv.%d 解锁"), InState.UnlockLevel);
+			StatusStr = TEXT("待设计");
 		}
-		else if (InState.bIsSelected)
+		else if (InState.bIsActive)
 		{
-			StatusStr = TEXT("当前选用");
+			StatusStr = TEXT("激活中");
 			StatusColor = SkillRuneCardStyle::GoldText;
+		}
+		else if (InState.bIsLearned)
+		{
+			StatusStr = TEXT("已学习");
 		}
 		else
 		{
-			StatusStr = InState.bIsPlaceholder ? TEXT("待设计") : FString::Printf(TEXT("技能 %d 级"), InState.UnlockLevel);
+			StatusStr = FString::Printf(TEXT("技能 %d 级可学"), InState.UnlockLevel);
 		}
 		StatusText->SetText(FText::FromString(StatusStr));
 		StatusText->SetColorAndOpacity(FSlateColor(StatusColor));

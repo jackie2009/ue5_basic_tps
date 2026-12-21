@@ -42,6 +42,7 @@ void USkillScreenWidget::NativeConstruct()
 
 	SelectedSlotIndex = 0;
 	SelectedSkillID = 0;
+	SelectedRuneID = NAME_None;
 
 	if (DetailActionButton)
 	{
@@ -97,16 +98,30 @@ void USkillScreenWidget::HandleTabClicked(int32 SlotIndex)
 	}
 	SelectedSlotIndex = SlotIndex;
 	SelectedSkillID = 0;
+	SelectedRuneID = NAME_None;
 	RefreshAll();
 }
 
 void USkillScreenWidget::HandleSkillSelected(int32 SkillID)
 {
-	if (SelectedSkillID == SkillID)
+	if (SelectedSkillID == SkillID && SelectedRuneID.IsNone())
 	{
 		return;
 	}
 	SelectedSkillID = SkillID;
+	SelectedRuneID = NAME_None;
+	RefreshSkillColumns();
+	RefreshDetailPanel();
+}
+
+void USkillScreenWidget::HandleRuneClicked(int32 SkillID, FName RuneID)
+{
+	if (SelectedSkillID == SkillID && SelectedRuneID == RuneID)
+	{
+		return;
+	}
+	SelectedSkillID = SkillID;
+	SelectedRuneID = RuneID;
 	RefreshSkillColumns();
 	RefreshDetailPanel();
 }
@@ -117,7 +132,18 @@ void USkillScreenWidget::HandleActionClicked()
 	{
 		return;
 	}
-	Subsystem->LearnOrUpgradeSkill(SelectedSkillID);
+	if (SelectedRuneID.IsNone())
+	{
+		Subsystem->LearnOrUpgradeSkill(SelectedSkillID);
+	}
+	else if (Subsystem->IsSkillRuneLearned(SelectedRuneID))
+	{
+		Subsystem->ActivateSkillRune(SelectedRuneID);
+	}
+	else
+	{
+		Subsystem->LearnSkillRune(SelectedRuneID);
+	}
 }
 
 void USkillScreenWidget::HandleEquipClicked()
@@ -195,13 +221,22 @@ void USkillScreenWidget::RefreshSkillColumns()
 	const TArray<FSkillNodeViewState> States = Subsystem->BuildSlotSkillStates(SelectedSlotIndex);
 
 	bool bSelectionValid = false;
+	bool bRuneSelectionValid = false;
 	for (const FSkillNodeViewState& State : States)
 	{
 		if (State.SkillID == SelectedSkillID)
 		{
 			bSelectionValid = true;
+			bRuneSelectionValid = State.Runes.ContainsByPredicate([this](const FSkillRuneViewState& Rune)
+			{
+				return !Rune.bIsPlaceholder && Rune.RuneID == SelectedRuneID;
+			});
 			break;
 		}
+	}
+	if (!bRuneSelectionValid)
+	{
+		SelectedRuneID = NAME_None;
 	}
 	if (!bSelectionValid)
 	{
@@ -218,8 +253,10 @@ void USkillScreenWidget::RefreshSkillColumns()
 	{
 		USkillNodeCardWidget* Column = CreateWidget<USkillNodeCardWidget>(this, SkillNodeCardClass);
 		if (!Column) continue;
-		Column->SetSkillState(State, State.SkillID == SelectedSkillID);
+		const bool bSelected = State.SkillID == SelectedSkillID;
+		Column->SetSkillState(State, bSelected, bSelected ? SelectedRuneID : NAME_None);
 		Column->OnCardSelected.AddUniqueDynamic(this, &USkillScreenWidget::HandleSkillSelected);
+		Column->OnRuneClicked.AddUniqueDynamic(this, &USkillScreenWidget::HandleRuneClicked);
 		if (UHorizontalBoxSlot* BoxSlot = SkillStripBox->AddChildToHorizontalBox(Column))
 		{
 			BoxSlot->SetPadding(FMargin(18.0f, 0.0f));
@@ -245,6 +282,16 @@ void USkillScreenWidget::RefreshDetailPanel()
 		return;
 	}
 
+	if (!SelectedRuneID.IsNone())
+	{
+		if (const FSkillRuneViewState* Rune = State.Runes.FindByPredicate(
+			[this](const FSkillRuneViewState& R) { return !R.bIsPlaceholder && R.RuneID == SelectedRuneID; }))
+		{
+			RefreshRuneDetail(State, *Rune);
+			return;
+		}
+	}
+
 	if (DetailSkillNameText)
 	{
 		const FString Title = State.Level > 0
@@ -267,6 +314,10 @@ void USkillScreenWidget::RefreshDetailPanel()
 		if (State.StaminaCost > 0)
 		{
 			Parts.Add(FString::Printf(TEXT("体力 %d"), State.StaminaCost));
+		}
+		if (const FSkillRuneViewState* ActiveRune = State.Runes.FindByPredicate([](const FSkillRuneViewState& R) { return R.bIsActive; }))
+		{
+			Parts.Add(FString::Printf(TEXT("符文 %s"), *ActiveRune->DisplayName.ToString()));
 		}
 		DetailMetaText->SetText(FText::FromString(FString::Join(Parts, TEXT("    ·    "))));
 		DetailMetaText->SetVisibility(Parts.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
@@ -338,5 +389,75 @@ void USkillScreenWidget::RefreshDetailPanel()
 		{
 			EquipSkillButtonText->SetText(FText::FromString(TEXT("装备到槽位")));
 		}
+	}
+}
+
+void USkillScreenWidget::RefreshRuneDetail(const FSkillNodeViewState& State, const FSkillRuneViewState& Rune)
+{
+	if (DetailSkillNameText)
+	{
+		DetailSkillNameText->SetText(FText::FromString(FString::Printf(TEXT("%s  ·  %s"),
+			*State.DisplayName.ToString(), *Rune.DisplayName.ToString())));
+	}
+	if (DetailMetaText)
+	{
+		const TCHAR* Status = Rune.bIsActive ? TEXT("符文 · 激活中")
+			: (Rune.bIsLearned ? TEXT("符文 · 已学习，可免费切换") : TEXT("符文 · 未学习"));
+		DetailMetaText->SetText(FText::FromString(Status));
+		DetailMetaText->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+	if (DetailShieldWarningText)
+	{
+		DetailShieldWarningText->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	if (DetailDescText)
+	{
+		DetailDescText->SetText(Rune.Description);
+	}
+	if (DetailLevelBonusText)
+	{
+		DetailLevelBonusText->SetText(FText::FromString(TEXT("每个技能同时只能激活一个符文")));
+		DetailLevelBonusText->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+	if (DetailUnlockLevelText)
+	{
+		DetailUnlockLevelText->SetText(FText::Format(
+			NSLOCTEXT("SkillScreen", "RuneUnlockLevel", "需要技能 {0} 级    ·    当前 {1} 级"),
+			Rune.UnlockLevel, State.Level));
+		DetailUnlockLevelText->SetColorAndOpacity(FSlateColor(
+			Rune.bMeetsSkillLevel ? SkillScreenStyle::LevelMetGreen : SkillScreenStyle::WarningRed));
+	}
+	if (DetailActionButton && DetailActionButtonText)
+	{
+		FString ButtonLabel;
+		bool bEnabled = false;
+		if (Rune.bIsActive)
+		{
+			ButtonLabel = TEXT("当前激活");
+		}
+		else if (Rune.bIsLearned)
+		{
+			ButtonLabel = TEXT("激活符文    ·    免费");
+			bEnabled = true;
+		}
+		else if (!Rune.bMeetsSkillLevel)
+		{
+			ButtonLabel = TEXT("技能等级不足");
+		}
+		else if (!Rune.bCanLearn)
+		{
+			ButtonLabel = TEXT("暂无可用技能点");
+		}
+		else
+		{
+			ButtonLabel = TEXT("学习符文    ·    1 点");
+			bEnabled = true;
+		}
+		DetailActionButtonText->SetText(FText::FromString(ButtonLabel));
+		DetailActionButton->SetIsEnabled(bEnabled);
+	}
+	if (EquipSkillButton)
+	{
+		EquipSkillButton->SetVisibility(ESlateVisibility::Collapsed);
 	}
 }

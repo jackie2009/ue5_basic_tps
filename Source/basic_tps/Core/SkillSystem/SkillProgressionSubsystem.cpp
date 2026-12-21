@@ -276,17 +276,22 @@ void USkillProgressionSubsystem::ResetProgression()
 	DebugBonusSkillPoints = 0;
 	EquippedSkillSlots.Reset();
 	SkillLevels.Reset();
+	LearnedSkillRunes.Reset();
+	ActiveSkillRunes.Reset();
 	DebugWarRunes.Reset();
 	ReconcileSlotsWithCurrentLevel(true);
 	SyncToCurrentLocalHero();
 	OnSkillProgressionChanged.Broadcast();
 }
 
-void USkillProgressionSubsystem::RestoreLoadout(const TArray<int32>& SavedSlots, const TMap<int32, int32>& SavedLevels)
+void USkillProgressionSubsystem::RestoreLoadout(const TArray<int32>& SavedSlots, const TMap<int32, int32>& SavedLevels,
+	const TArray<FName>& SavedLearnedRunes, const TMap<int32, FName>& SavedActiveRunes)
 {
 	bProgressionInitialized = true;
 	EquippedSkillSlots = SavedSlots;
 	SkillLevels = SavedLevels;
+	LearnedSkillRunes = TSet<FName>(SavedLearnedRunes);
+	ActiveSkillRunes = SavedActiveRunes;
 	const int32 MaxLv = GetMaxSkillLevel();
 	for (auto It = SkillLevels.CreateIterator(); It; ++It)
 	{
@@ -299,9 +304,30 @@ void USkillProgressionSubsystem::RestoreLoadout(const TArray<int32>& SavedSlots,
 			It.Value() = FMath::Clamp(It.Value(), 1, MaxLv);
 		}
 	}
+	PruneSkillRunes();
 	ReconcileSlotsWithCurrentLevel(true);
 	SyncToCurrentLocalHero();
 	OnSkillProgressionChanged.Broadcast();
+}
+
+void USkillProgressionSubsystem::PruneSkillRunes()
+{
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	const int32 ReqLv = GetRuneUnlockSkillLevel();
+	auto IsUsable = [this, Config, ReqLv](FName RuneID)
+	{
+		const FWarRuneEntry* Rune = Config ? Config->FindSkillRune(RuneID) : nullptr;
+		return Rune && Rune->IsSkillRune() && GetSkillLevel(Rune->SkillID) >= ReqLv;
+	};
+	for (auto It = LearnedSkillRunes.CreateIterator(); It; ++It)
+	{
+		if (!IsUsable(*It)) It.RemoveCurrent();
+	}
+	for (auto It = ActiveSkillRunes.CreateIterator(); It; ++It)
+	{
+		const FWarRuneEntry* Rune = Config ? Config->FindSkillRune(It.Value()) : nullptr;
+		if (!Rune || Rune->SkillID != It.Key() || !LearnedSkillRunes.Contains(It.Value())) It.RemoveCurrent();
+	}
 }
 
 void USkillProgressionSubsystem::ReconcileSlotsWithCurrentLevel(bool bAutoFillEmptySlots)
@@ -434,6 +460,10 @@ int32 USkillProgressionSubsystem::GetSpentSkillPoints() const
 		if (!Entry) continue;
 		Spent += Pair.Value;
 	}
+	for (const FName RuneID : LearnedSkillRunes)
+	{
+		if (Config->FindSkillRune(RuneID)) ++Spent;
+	}
 	return Spent;
 }
 
@@ -535,22 +565,68 @@ bool USkillProgressionSubsystem::DebugSetSkillLevel(int32 SkillID, int32 TargetL
 			OnSkillSlotEquippedChanged.Broadcast(OwningSlot, SkillID);
 		}
 	}
+	PruneSkillRunes();
 	ReconcileSlotsWithCurrentLevel(true);
 	SyncToCurrentLocalHero();
 	OnSkillProgressionChanged.Broadcast();
 	return true;
 }
 
-bool USkillProgressionSubsystem::IsSkillRuneUnlocked(FName RuneID) const
+int32 USkillProgressionSubsystem::GetRuneUnlockSkillLevel() const
 {
-	if (RuneID.IsNone())
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	return Config ? FMath::Max(1, Config->RuneUnlockSkillLevel) : 5;
+}
+
+bool USkillProgressionSubsystem::IsSkillRuneLearned(FName RuneID) const
+{
+	return !RuneID.IsNone() && LearnedSkillRunes.Contains(RuneID);
+}
+
+bool USkillProgressionSubsystem::CanLearnSkillRune(FName RuneID) const
+{
+	const USkillSystemConfigDataAsset* Config = GetConfig();
+	const FWarRuneEntry* Rune = (Config && !RuneID.IsNone()) ? Config->FindSkillRune(RuneID) : nullptr;
+	return Rune && Rune->IsSkillRune()
+		&& !IsSkillRuneLearned(RuneID)
+		&& GetSkillLevel(Rune->SkillID) >= GetRuneUnlockSkillLevel()
+		&& GetAvailableSkillPoints() > 0;
+}
+
+bool USkillProgressionSubsystem::LearnSkillRune(FName RuneID)
+{
+	EnsureInitialized();
+	if (!CanLearnSkillRune(RuneID))
 	{
 		return false;
 	}
+	LearnedSkillRunes.Add(RuneID);
+	ActiveSkillRunes.Add(GetConfig()->FindSkillRune(RuneID)->SkillID, RuneID);
+	OnSkillProgressionChanged.Broadcast();
+	return true;
+}
+
+bool USkillProgressionSubsystem::ActivateSkillRune(FName RuneID)
+{
+	EnsureInitialized();
 	const USkillSystemConfigDataAsset* Config = GetConfig();
-	const FWarRuneEntry* Rune = Config ? Config->FindSkillRune(RuneID) : nullptr;
-	return Rune && Rune->IsSkillRune()
-		&& GetSkillLevel(Rune->SkillID) >= FMath::Max(1, Rune->UnlockLevel);
+	const FWarRuneEntry* Rune = (Config && IsSkillRuneLearned(RuneID)) ? Config->FindSkillRune(RuneID) : nullptr;
+	if (!Rune || !Rune->IsSkillRune())
+	{
+		return false;
+	}
+	if (GetActiveSkillRune(Rune->SkillID) != RuneID)
+	{
+		ActiveSkillRunes.Add(Rune->SkillID, RuneID);
+		OnSkillProgressionChanged.Broadcast();
+	}
+	return true;
+}
+
+FName USkillProgressionSubsystem::GetActiveSkillRune(int32 SkillID) const
+{
+	const FName* Found = ActiveSkillRunes.Find(SkillID);
+	return (Found && IsSkillRuneLearned(*Found)) ? *Found : NAME_None;
 }
 
 void USkillProgressionSubsystem::CollectUnlocksForLevelRange(int32 OldLevel, int32 NewLevel, TArray<FString>& OutSkillNames, TArray<FString>& OutRuneNames) const
@@ -589,35 +665,22 @@ void USkillProgressionSubsystem::MarkUnlocksSeen()
 	}
 }
 
-FString USkillProgressionSubsystem::GetActiveSkillRunesDisplayName(int32 SkillID) const
+FString USkillProgressionSubsystem::GetActiveSkillRuneDisplayName(int32 SkillID) const
 {
 	const USkillSystemConfigDataAsset* Config = GetConfig();
-	if (!Config || SkillID <= 0)
+	const FName RuneID = GetActiveSkillRune(SkillID);
+	const FWarRuneEntry* Rune = (Config && !RuneID.IsNone()) ? Config->FindSkillRune(RuneID) : nullptr;
+	if (!Rune)
 	{
 		return FString();
 	}
-	const int32 SkillLv = GetSkillLevel(SkillID);
-	if (SkillLv <= 0)
-	{
-		return FString();
-	}
-	TArray<const FWarRuneEntry*> Runes;
-	Config->GetSkillRunesForSkill(SkillID, Runes);
-	TArray<FString> ActiveNames;
-	for (const FWarRuneEntry* Rune : Runes)
-	{
-		if (Rune && SkillLv >= FMath::Max(1, Rune->UnlockLevel))
-		{
-			ActiveNames.Add(Rune->DisplayName.IsEmpty() ? Rune->RuneID.ToString() : Rune->DisplayName.ToString());
-		}
-	}
-	return FString::Join(ActiveNames, TEXT("·"));
+	return Rune->DisplayName.IsEmpty() ? Rune->RuneID.ToString() : Rune->DisplayName.ToString();
 }
 
 FString USkillProgressionSubsystem::GetEquippedSlotRuneDisplayName(int32 SlotIndex) const
 {
 	const int32 SkillID = GetEquippedSkill(SlotIndex);
-	return SkillID > 0 ? GetActiveSkillRunesDisplayName(SkillID) : FString();
+	return SkillID > 0 ? GetActiveSkillRuneDisplayName(SkillID) : FString();
 }
 
 bool USkillProgressionSubsystem::HasJewelryWarRune(FName RuneID) const
@@ -670,18 +733,11 @@ void USkillProgressionSubsystem::CollectActiveRunes(int32 SkillID, int32 SlotInd
 	const bool bPassive = Logic && Logic->bEquipmentCast;
 	if (!bPassive && SkillID > 0)
 	{
-		const int32 SkillLv = GetSkillLevel(SkillID);
-		if (SkillLv > 0)
+		const FName ActiveRuneID = GetActiveSkillRune(SkillID);
+		const FWarRuneEntry* ActiveRune = ActiveRuneID.IsNone() ? nullptr : Config->FindSkillRune(ActiveRuneID);
+		if (ActiveRune && ActiveRune->SkillID == SkillID && GetSkillLevel(SkillID) >= GetRuneUnlockSkillLevel())
 		{
-			TArray<const FWarRuneEntry*> SkillRunes;
-			Config->GetSkillRunesForSkill(SkillID, SkillRunes);
-			for (const FWarRuneEntry* Rune : SkillRunes)
-			{
-				if (Rune && SkillLv >= FMath::Max(1, Rune->UnlockLevel))
-				{
-					OutRunes.Emplace(Rune, 1);
-				}
-			}
+			OutRunes.Emplace(ActiveRune, 1);
 		}
 		if (!Logic)
 		{
@@ -755,25 +811,28 @@ TArray<FSkillRuneViewState> USkillProgressionSubsystem::BuildSkillRuneStates(int
 		return Result;
 	}
 
-	const int32 SkillLv = GetSkillLevel(SkillID);
+	const int32 ReqLv = GetRuneUnlockSkillLevel();
+	const bool bMeetsLv = GetSkillLevel(SkillID) >= ReqLv;
+	const FName ActiveRuneID = GetActiveSkillRune(SkillID);
 	TArray<const FWarRuneEntry*> SkillRunes;
 	Config->GetSkillRunesForSkill(SkillID, SkillRunes);
 
-	// 固定 2 个符文槽位（技能 3 级 / 6 级），不足则填充占位槽
-	const int32 Milestones[2] = { 3, 6 };
-	for (int32 SlotIdx = 0; SlotIdx < 2; ++SlotIdx)
+	// 卡片至少有 2 个符文位，不足时填充占位
+	const int32 NumEntries = FMath::Max(2, SkillRunes.Num());
+	for (int32 RuneIdx = 0; RuneIdx < NumEntries; ++RuneIdx)
 	{
-		const int32 ReqLv = Milestones[SlotIdx];
-		const FWarRuneEntry* Rune = SkillRunes.IsValidIndex(SlotIdx) ? SkillRunes[SlotIdx] : nullptr;
+		const FWarRuneEntry* Rune = SkillRunes.IsValidIndex(RuneIdx) ? SkillRunes[RuneIdx] : nullptr;
 		FSkillRuneViewState Opt;
+		Opt.UnlockLevel = ReqLv;
+		Opt.bMeetsSkillLevel = bMeetsLv;
 		if (Rune)
 		{
 			Opt.RuneID = Rune->RuneID;
 			Opt.DisplayName = Rune->DisplayName.IsEmpty() ? FText::FromName(Rune->RuneID) : Rune->DisplayName;
 			Opt.Description = Rune->DescLv1;
-			Opt.UnlockLevel = FMath::Max(1, Rune->UnlockLevel);
-			Opt.bIsUnlocked = SkillLv >= Opt.UnlockLevel;
-			Opt.bIsSelected = Opt.bIsUnlocked;
+			Opt.bIsLearned = IsSkillRuneLearned(Rune->RuneID);
+			Opt.bIsActive = Opt.bIsLearned && Rune->RuneID == ActiveRuneID;
+			Opt.bCanLearn = CanLearnSkillRune(Rune->RuneID);
 			Opt.bIsPlaceholder = false;
 			const FString IconPath = FString::Printf(TEXT("/Game/UI/Skill/Art/T_Skill_Rune_%s.T_Skill_Rune_%s"),
 				*Rune->RuneID.ToString(), *Rune->RuneID.ToString());
@@ -781,9 +840,6 @@ TArray<FSkillRuneViewState> USkillProgressionSubsystem::BuildSkillRuneStates(int
 		}
 		else
 		{
-			Opt.UnlockLevel = ReqLv;
-			Opt.bIsUnlocked = false;
-			Opt.bIsSelected = false;
 			Opt.bIsPlaceholder = true;
 		}
 		Result.Add(MoveTemp(Opt));

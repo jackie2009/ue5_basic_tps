@@ -101,10 +101,6 @@ struct BASIC_TPS_API FWarRuneEntry
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "通用：槽位（-1 全部）"))
 	int32 SlotIndex = -1;
 
-	/** 技能符文的激活技能等级（3 或 6）；首饰战纹不使用 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "激活所需技能等级", ClampMin = "1"))
-	int32 UnlockLevel = 3;
-
 	/** 留空时调整技能蓝图自身的参数。指定时参数只写入本次独立创建的效果蓝图。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rune", meta = (DisplayName = "施放效果蓝图（可选）"))
 	TSubclassOf<USkillModifier> ModifierClass;
@@ -150,7 +146,7 @@ struct BASIC_TPS_API FSkillSlotCatalog
 	TArray<FSkillUnlockEntry> Skills;
 };
 
-/** 供 UI 展示的单个技能符文快照（暗黑2 式：技能达到 3 / 6 级自动激活并同时生效） */
+/** 供 UI 展示的单个技能符文快照（技能达到学习等级后花 1 点学习，已学符文免费切换，同一技能只激活一个） */
 USTRUCT(BlueprintType)
 struct BASIC_TPS_API FSkillRuneViewState
 {
@@ -168,17 +164,24 @@ struct BASIC_TPS_API FSkillRuneViewState
 	UPROPERTY(BlueprintReadOnly, Category = "Rune")
 	TSoftObjectPtr<UTexture2D> Icon;
 
-	/** 激活所需技能等级（3 或 6） */
+	/** 学习所需技能等级 */
 	UPROPERTY(BlueprintReadOnly, Category = "Rune")
-	int32 UnlockLevel = 3;
+	int32 UnlockLevel = 5;
 
-	/** 技能等级是否已达到激活门槛 */
+	/** 技能等级是否已达到学习门槛 */
 	UPROPERTY(BlueprintReadOnly, Category = "Rune")
-	bool bIsUnlocked = false;
+	bool bMeetsSkillLevel = false;
 
-	/** 当前是否生效（等同 bIsUnlocked） */
+	/** 现在花 1 点即可学习 */
 	UPROPERTY(BlueprintReadOnly, Category = "Rune")
-	bool bIsSelected = false;
+	bool bCanLearn = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Rune")
+	bool bIsLearned = false;
+
+	/** 该技能当前激活的符文（同一技能最多一个） */
+	UPROPERTY(BlueprintReadOnly, Category = "Rune")
+	bool bIsActive = false;
 
 	/** true = 预留空槽（符文待设计） */
 	UPROPERTY(BlueprintReadOnly, Category = "Rune")
@@ -238,7 +241,7 @@ struct BASIC_TPS_API FSkillNodeViewState
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	bool bMissingRequiredShield = false;
 
-	/** 供 UI 展示的技能符文（固定按技能 3 / 6 级顺序） */
+	/** 供 UI 展示的技能符文（按配置顺序，不足 2 个时补占位） */
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	TArray<FSkillRuneViewState> Runes;
 

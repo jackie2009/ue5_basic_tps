@@ -45,6 +45,14 @@ public:
 	UPROPERTY()
 	TMap<int32, int32> SkillLevels;
 
+	/** 已花技能点学习的技能符文 */
+	UPROPERTY()
+	TArray<FName> LearnedSkillRunes;
+
+	/** 技能 ID → 当前激活的符文 */
+	UPROPERTY()
+	TMap<int32, FName> ActiveSkillRunes;
+
 	/** 是否存过道具（还没生成过背包时为 false，读档时照常发起手装备） */
 	UPROPERTY()
 	bool bHasItems = false;

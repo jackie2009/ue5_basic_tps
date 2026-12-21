@@ -26,15 +26,19 @@ public:
 	const FEquipmentPassive* GetPassiveForSlot(EEquipSlot ItemSlot, const FItemInstance& Item) const;
 	void RollEquipmentPassives(EEquipSlot ItemSlot, FItemInstance& Item, FRandomStream& Rng) const;
 
-	/** 每个技能最高可加到的等级（默认 10；3 / 6 级各自动激活 1 个符文） */
+	/** 每个技能最高可加到的等级 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SkillSlots", meta = (DisplayName = "技能最高等级", ClampMin = "1", ClampMax = "20"))
 	int32 MaxSkillLevel = 10;
+
+	/** 技能达到该等级后，才能花 1 点技能点学习它的符文 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SkillRune", meta = (DisplayName = "符文学习所需技能等级", ClampMin = "1"))
+	int32 RuneUnlockSkillLevel = 5;
 
 	/** 技能槽位数组（下标 0, 1, 2, 3... 即槽位编号，按键标签纯为 UI 展示文案） */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SkillSlots", meta = (DisplayName = "技能槽位"))
 	TArray<FSkillSlotCatalog> SlotCatalogs;
 
-	/** 技能符文池（每个技能最多 2 条，分别在技能 Lv.3 与 Lv.6 自动激活并同时生效） */
+	/** 技能符文池（按 SkillID 归属；各花 1 点学习，同一技能同时只激活一个，面板按此顺序展示） */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "SkillRune", meta = (DisplayName = "技能符文", TitleProperty = "DisplayName"))
 	TArray<FWarRuneEntry> SkillRunes;
 
@@ -51,7 +55,7 @@ public:
 	/** 仅在首饰通用战纹中查找 */
 	const FWarRuneEntry* FindGeneralWarRune(FName RuneID) const;
 
-	/** 获取某个技能的全部技能符文（按 UnlockLevel 升序排列） */
+	/** 获取某个技能的全部技能符文（按配置顺序） */
 	void GetSkillRunesForSkill(int32 SkillID, TArray<const FWarRuneEntry*>& OutRunes) const;
 
 	/** 填充默认的 4 槽位 8 个战士技能与解锁等级（对应 11 号文档 §2.2） */

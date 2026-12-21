@@ -14,7 +14,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSkillRuneSelected, FName, RuneID)
 
 /**
  * 暗黑3 式横向符文选择条里的单个紧凑符文卡（无符文 / 技能符文）。
- * 点击任何符文（含未解锁）均可在下方通栏预览完整效果与首饰强化数值，最后由「确认」按钮提交。
+ * 点击任何符文（含未学习）均可在下方通栏预览完整效果与首饰强化数值，最后由「确认」按钮提交。
  * 对应正式蓝图：/Game/UI/Skill/WBP_SkillRuneCard
  */
 UCLASS(Abstract)

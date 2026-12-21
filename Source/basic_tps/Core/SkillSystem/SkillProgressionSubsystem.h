@@ -17,11 +17,11 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSkillProgressionChanged);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnSkillSlotEquippedChanged, int32, SlotIndex, int32, NewSkillID);
 
 /**
- * 暗黑2 式技能点与自动符文子系统：
+ * 技能点与技能符文子系统：
  * - 角色经验与等级归独立子系统 UCharacterLevelSubsystem；本子系统按等级计算总技能点（每升 1 级 +1 点）；
  * - 开局技能槽为空，达到人物开放等级并花 1 点学习技能；
  * - 技能升级（1..MaxSkillLevel）每级花 1 点，提供适度的「每级加成」（USkillLogicBase::LevelBonus）；
- * - 技能达到 3 级 / 6 级自动激活对应符文（最多 2 个），全部激活符文同时生效，不再多选一；
+ * - 技能达到 RuneUnlockSkillLevel 后，每个符文花 1 点学习；已学符文免费切换，同一技能同时只激活一个；
  * - 首饰战纹由穿戴的戒指和项链提供：按机制标签强化主动与装备被动（同名取最高档）。
  */
 UCLASS()
@@ -95,10 +95,6 @@ public:
 	/** 调试用：直接把指定技能设为目标等级（0..MaxSkillLevel），不扣技能点限制 */
 	bool DebugSetSkillLevel(int32 SkillID, int32 TargetLevel);
 
-	/** 某个技能符文是否已随技能等级自动激活 */
-	UFUNCTION(BlueprintPure, Category = "SkillSystem|Unlock")
-	bool IsSkillRuneUnlocked(FName RuneID) const;
-
 	/** 查询在 (OldLevel, NewLevel] 区间内新达到学习等级条件的技能名 */
 	void CollectUnlocksForLevelRange(int32 OldLevel, int32 NewLevel, TArray<FString>& OutSkillNames, TArray<FString>& OutRuneNames) const;
 
@@ -109,11 +105,34 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Unlock")
 	void MarkUnlocksSeen();
 
-	// ==================== 技能符文（自动生效）与首饰战纹 ====================
+	// ==================== 技能符文（学习 + 单选激活）与首饰战纹 ====================
 
-	/** 获取某个技能当前已激活的全部符文显示名（用「·」连接，空 = 无） */
+	/** 学习技能符文所需的技能等级 */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
-	FString GetActiveSkillRunesDisplayName(int32 SkillID) const;
+	int32 GetRuneUnlockSkillLevel() const;
+
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
+	bool IsSkillRuneLearned(FName RuneID) const;
+
+	/** 技能达到符文等级、符文未学且有可用技能点 */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
+	bool CanLearnSkillRune(FName RuneID) const;
+
+	/** 花 1 点技能点学习技能符文，并把它设为该技能的激活符文 */
+	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Rune")
+	bool LearnSkillRune(FName RuneID);
+
+	/** 免费切换到已学的符文（同一技能同时只激活一个） */
+	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Rune")
+	bool ActivateSkillRune(FName RuneID);
+
+	/** 某技能当前激活的符文（None = 无） */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
+	FName GetActiveSkillRune(int32 SkillID) const;
+
+	/** 某技能当前激活符文的显示名（空 = 无） */
+	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
+	FString GetActiveSkillRuneDisplayName(int32 SkillID) const;
 
 	/** 获取某槽位当前装备技能的已激活符文名（空字符串 = 无） */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|Rune")
@@ -129,7 +148,7 @@ public:
 	void ApplyCastBuffs(AHeroCharacter* Hero, const USkillLogicBase* Logic) const;
 	void ApplyCastRunes(USkillLogicBase& Logic, int32 SkillID = 0) const;
 
-	/** 构造某个技能的 2 个固定符文槽视图（技能 Lv.3 / Lv.6，未设计则标记 bIsPlaceholder） */
+	/** 构造某个技能的符文视图（按配置顺序，不足 2 个时补 bIsPlaceholder 占位） */
 	UFUNCTION(BlueprintPure, Category = "SkillSystem|UI")
 	TArray<FSkillRuneViewState> BuildSkillRuneStates(int32 SkillID) const;
 
@@ -154,8 +173,12 @@ public:
 	/** 每个技能的已加等级（技能 ID → 等级） */
 	const TMap<int32, int32>& GetSkillLevels() const { return SkillLevels; }
 
-	/** 读档用：恢复技能栏和技能等级；已学习的技能自动补空槽 */
-	void RestoreLoadout(const TArray<int32>& SavedSlots, const TMap<int32, int32>& SavedLevels);
+	const TSet<FName>& GetLearnedSkillRunes() const { return LearnedSkillRunes; }
+	const TMap<int32, FName>& GetActiveSkillRunes() const { return ActiveSkillRunes; }
+
+	/** 读档用：恢复技能栏、技能等级与符文；已学习的技能自动补空槽 */
+	void RestoreLoadout(const TArray<int32>& SavedSlots, const TMap<int32, int32>& SavedLevels,
+		const TArray<FName>& SavedLearnedRunes, const TMap<int32, FName>& SavedActiveRunes);
 
 	/** 将已学会的技能装备到所属槽位（战斗中切换为不同技能时触发新技能自身冷却） */
 	UFUNCTION(BlueprintCallable, Category = "SkillSystem|Skills")
@@ -226,6 +249,8 @@ public:
 private:
 	void EnsureInitialized();
 	void ReconcileSlotsWithCurrentLevel(bool bAutoFillEmptySlots);
+	/** 丢弃配置里不存在、或所属技能等级不足的已学 / 激活符文 */
+	void PruneSkillRunes();
 	void SyncToCurrentLocalHero() const;
 	UCharacterLevelSubsystem* GetCharacterLevelSubsystem() const;
 	APlayerController* GetPlayerController() const;
@@ -262,6 +287,12 @@ private:
 
 	/** 已学习技能的等级（SkillID -> 1..MaxSkillLevel；不存在或 0 = 未学习） */
 	TMap<int32, int32> SkillLevels;
+
+	/** 已花技能点学习的技能符文 */
+	TSet<FName> LearnedSkillRunes;
+
+	/** 技能 ID -> 当前激活的符文（必须已学习） */
+	TMap<int32, FName> ActiveSkillRunes;
 
 	/** 调试用首饰战纹覆盖（RuneID -> 1 或 2 强制档位 / 0 强制关闭） */
 	TMap<FName, int32> DebugWarRunes;

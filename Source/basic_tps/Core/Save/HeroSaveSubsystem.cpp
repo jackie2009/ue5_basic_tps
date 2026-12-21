@@ -143,7 +143,7 @@ void UHeroSaveSubsystem::ApplySave(ULocalPlayer* LocalPlayer, const UHeroSaveGam
 	}
 	if (USkillProgressionSubsystem* SkillSub = LocalPlayer->GetSubsystem<USkillProgressionSubsystem>())
 	{
-		SkillSub->RestoreLoadout(Save->EquippedSkillSlots, Save->SkillLevels);
+		SkillSub->RestoreLoadout(Save->EquippedSkillSlots, Save->SkillLevels, Save->LearnedSkillRunes, Save->ActiveSkillRunes);
 	}
 	if (Save->bHasItems)
 	{
@@ -200,6 +200,8 @@ bool UHeroSaveSubsystem::SaveNow()
 	{
 		Save->EquippedSkillSlots = SkillSub->GetEquippedSkillSlots();
 		Save->SkillLevels = SkillSub->GetSkillLevels();
+		Save->LearnedSkillRunes = SkillSub->GetLearnedSkillRunes().Array();
+		Save->ActiveSkillRunes = SkillSub->GetActiveSkillRunes();
 	}
 	if (const UItemSystemUISubsystem* ItemSub = LP->GetSubsystem<UItemSystemUISubsystem>())
 	{

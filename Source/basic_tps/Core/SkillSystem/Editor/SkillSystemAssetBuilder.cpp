@@ -2374,16 +2374,16 @@ bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Lv.3 bonus HP is 25"), LevelSub->GetLevelBonusHP(), 25);
 	TestEqual(TEXT("Lv.3 bonus Constitution is 2"), LevelSub->GetLevelBonusConstitution(), 2);
 
-	// 2. 验证暗黑2 式技能点、前置人物等级与 3/6 级自动激活双符文
+	// 2. 验证技能点、前置人物等级与技能 5 级后花点学习、单选激活的符文
 	USkillSystemConfigDataAsset* Config = NewObject<USkillSystemConfigDataAsset>(GetTransientPackage());
 	Config->PopulateDefaults();
 	Config->MaxSkillLevel = 10;
+	Config->RuneUnlockSkillLevel = 5;
 	{
 		FWarRuneEntry& R1 = Config->SkillRunes.AddDefaulted_GetRef();
 		R1.RuneID = TEXT("TestHeavyWave");
 		R1.DisplayName = FText::FromString(TEXT("测试余波"));
 		R1.SkillID = 100004;
-		R1.UnlockLevel = 3;
 		R1.BonusLv1.Add(TEXT("AftershockPercent"), 50.0f);
 	}
 	{
@@ -2391,7 +2391,6 @@ bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 		R2.RuneID = TEXT("TestHeavyOpen");
 		R2.DisplayName = FText::FromString(TEXT("测试破招"));
 		R2.SkillID = 100004;
-		R2.UnlockLevel = 6;
 		R2.BonusLv1.Add(TEXT("BonusPercent"), 45.0f);
 	}
 	{
@@ -2422,27 +2421,34 @@ bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("First skill costs one point"), Sub->GetAvailableSkillPoints(), 0);
 	TestEqual(TEXT("First skill fills empty slot"), Sub->GetEquippedSkill(0), 100004);
 
-	// 加点升到 Lv.3：激活第一个符文；再升到 Lv.6：两个符文同时生效
-	Sub->AddDebugSkillPoints(5);
-	TestTrue(TEXT("Upgrade HeavyStrike to Lv.2"), Sub->LearnOrUpgradeSkill(100004));
-	TestFalse(TEXT("Rune1 inactive at Lv.2"), Sub->IsSkillRuneUnlocked(TEXT("TestHeavyWave")));
-	TestTrue(TEXT("Upgrade HeavyStrike to Lv.3"), Sub->LearnOrUpgradeSkill(100004));
-	TestTrue(TEXT("Rune1 active at Lv.3"), Sub->IsSkillRuneUnlocked(TEXT("TestHeavyWave")));
-	TestFalse(TEXT("Rune2 inactive at Lv.3"), Sub->IsSkillRuneUnlocked(TEXT("TestHeavyOpen")));
+	// 技能 4 级不能学符文；5 级花 1 点学习并自动激活
+	Sub->AddDebugSkillPoints(6);
+	for (int32 Lv = 2; Lv <= 4; ++Lv)
+	{
+		Sub->LearnOrUpgradeSkill(100004);
+	}
+	TestEqual(TEXT("HeavyStrike is Lv.4"), Sub->GetSkillLevel(100004), 4);
+	TestFalse(TEXT("Cannot learn rune at skill Lv.4"), Sub->LearnSkillRune(TEXT("TestHeavyWave")));
+	TestTrue(TEXT("Upgrade HeavyStrike to Lv.5"), Sub->LearnOrUpgradeSkill(100004));
+	const int32 PointsBeforeRune = Sub->GetAvailableSkillPoints();
+	TestTrue(TEXT("Learn rune1 at skill Lv.5"), Sub->LearnSkillRune(TEXT("TestHeavyWave")));
+	TestEqual(TEXT("Rune costs one point"), Sub->GetAvailableSkillPoints(), PointsBeforeRune - 1);
+	TestEqual(TEXT("Learned rune becomes active"), Sub->GetActiveSkillRune(100004), FName(TEXT("TestHeavyWave")));
+	TestFalse(TEXT("Cannot learn the same rune twice"), Sub->LearnSkillRune(TEXT("TestHeavyWave")));
+	TestFalse(TEXT("Cannot activate an unlearned rune"), Sub->ActivateSkillRune(TEXT("TestHeavyOpen")));
+
+	// 学第二个符文后只有一个生效，已学符文免费切换
+	TestTrue(TEXT("Learn rune2"), Sub->LearnSkillRune(TEXT("TestHeavyOpen")));
+	const int32 PointsAfterRunes = Sub->GetAvailableSkillPoints();
 	{
 		TArray<TPair<const FWarRuneEntry*, int32>> Active;
 		Sub->CollectActiveRunes(100004, 0, Active);
-		TestEqual(TEXT("1 active rune at skill Lv.3"), Active.Num(), 1);
+		TestEqual(TEXT("Only one skill rune active"), Active.Num(), 1);
+		TestTrue(TEXT("Rune2 is the active one"), Active.Num() == 1 && Active[0].Key->RuneID == TEXT("TestHeavyOpen"));
 	}
-	Sub->LearnOrUpgradeSkill(100004);
-	Sub->LearnOrUpgradeSkill(100004);
-	Sub->LearnOrUpgradeSkill(100004);
-	TestEqual(TEXT("HeavyStrike is now Lv.6"), Sub->GetSkillLevel(100004), 6);
-	{
-		TArray<TPair<const FWarRuneEntry*, int32>> Active;
-		Sub->CollectActiveRunes(100004, 0, Active);
-		TestEqual(TEXT("2 active skill runes simultaneously at Lv.6"), Active.Num(), 2);
-	}
+	TestTrue(TEXT("Switch back to rune1"), Sub->ActivateSkillRune(TEXT("TestHeavyWave")));
+	TestEqual(TEXT("Switching is free"), Sub->GetAvailableSkillPoints(), PointsAfterRunes);
+	TestEqual(TEXT("Rune1 active after switch"), Sub->GetActiveSkillRune(100004), FName(TEXT("TestHeavyWave")));
 
 	// 首饰战纹独立叠加
 	TestFalse(TEXT("Jewelry cannot empower a skill rune"), Sub->DebugSetWarRune(TEXT("TestHeavyWave"), 1));
@@ -2450,13 +2456,14 @@ bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 	{
 		TArray<TPair<const FWarRuneEntry*, int32>> Active;
 		Sub->CollectActiveRunes(100004, 0, Active);
-		TestEqual(TEXT("3 active runes (2 skill + 1 jewelry)"), Active.Num(), 3);
+		TestEqual(TEXT("2 active runes (1 skill + 1 jewelry)"), Active.Num(), 2);
 	}
 
 	// 重置清理
 	Sub->ResetProgression();
 	TestFalse(TEXT("Reset clears debug war rune"), Sub->HasJewelryWarRune(TEXT("TestOpening")));
 	TestTrue(TEXT("Reset clears learned skills"), Sub->GetSkillLevels().IsEmpty());
+	TestTrue(TEXT("Reset clears learned runes"), Sub->GetLearnedSkillRunes().IsEmpty());
 	TestEqual(TEXT("Reset clears debug skill points"), Sub->GetAvailableSkillPoints(), 0);
 	return true;
 }

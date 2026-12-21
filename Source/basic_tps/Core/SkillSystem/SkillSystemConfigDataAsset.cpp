@@ -202,11 +202,6 @@ void USkillSystemConfigDataAsset::GetSkillRunesForSkill(int32 SkillID, TArray<co
 			OutRunes.Add(&Rune);
 		}
 	}
-	OutRunes.Sort([](const FWarRuneEntry& A, const FWarRuneEntry& B)
-	{
-		if (A.UnlockLevel != B.UnlockLevel) return A.UnlockLevel < B.UnlockLevel;
-		return A.RuneID.LexicalLess(B.RuneID);
-	});
 }
 
 const FSkillSlotCatalog* USkillSystemConfigDataAsset::FindSlotCatalog(int32 SlotIndex) const
