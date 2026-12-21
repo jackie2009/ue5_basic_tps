@@ -202,8 +202,18 @@ void USkillScreenWidget::RefreshTabs()
 	{
 		USkillSlotTabWidget* Tab = CreateWidget<USkillSlotTabWidget>(this, SkillSlotTabClass);
 		if (!Tab) continue;
-		Tab->RefreshTab(SlotIdx, Subsystem->GetSlotKeyCapLabel(SlotIdx), Subsystem->GetSlotTitle(SlotIdx), SlotIdx == SelectedSlotIndex);
-		Tab->OnTabClicked.AddUniqueDynamic(this, &USkillScreenWidget::HandleTabClicked);
+		// 临时屏蔽 E、R 页签；开放时移除此处条件即可恢复原有行为。
+		const bool bUnavailable = SlotIdx == 2 || SlotIdx == 3;
+		Tab->RefreshTab(SlotIdx, Subsystem->GetSlotKeyCapLabel(SlotIdx),
+			bUnavailable ? FText::FromString(TEXT("(未开放)")) : Subsystem->GetSlotTitle(SlotIdx), SlotIdx == SelectedSlotIndex);
+		if (Tab->SelectButton)
+		{
+			Tab->SelectButton->SetIsEnabled(!bUnavailable);
+		}
+		if (!bUnavailable)
+		{
+			Tab->OnTabClicked.AddUniqueDynamic(this, &USkillScreenWidget::HandleTabClicked);
+		}
 		if (UHorizontalBoxSlot* BoxSlot = SlotTabsBox->AddChildToHorizontalBox(Tab))
 		{
 			BoxSlot->SetPadding(FMargin(18.0f, 0.0f));
