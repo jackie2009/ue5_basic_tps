@@ -7,7 +7,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Scalability.h"
 #include "SessionStats.h"
-#include "basic_tps/Core/SkillSystem/SkillSystemSettings.h"
+#include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 
 void UDemoMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
@@ -36,9 +36,8 @@ void UDemoMenuWidget::NativeConstruct()
 	Super::NativeConstruct();
 	if (ReturnToCampButton)
 	{
-		const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
-		const bool bInCamp = Settings && !Settings->CampLevel.IsNull()
-			&& UGameplayStatics::GetCurrentLevelName(this, true) == Settings->CampLevel.GetAssetName();
+		const UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::GetFromWorld(this);
+		const bool bInCamp = Tables && Tables->IsCampWorld(this);
 		ReturnToCampButton->SetIsEnabled(!bInCamp);
 	}
 }

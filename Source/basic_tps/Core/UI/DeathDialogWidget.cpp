@@ -7,7 +7,7 @@
 
 #include "basic_tps/Core/ItemSystem/UI/Subsystem/ItemSystemUISubsystem.h"
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
-#include "basic_tps/Core/SkillSystem/SkillSystemSettings.h"
+#include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 
 void UDeathDialogWidget::NativeConstruct()
 {
@@ -89,14 +89,14 @@ void UDeathDialogWidget::ReturnToCamp()
 	TSoftObjectPtr<UWorld> CampMap = TargetCampLevel;
 	if (CampMap.IsNull())
 	{
-		if (const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>())
+		if (const UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::GetFromWorld(this))
 		{
-			CampMap = Settings->CampLevel;
+			CampMap = Tables->GetDefaultCampLevel();
 		}
 	}
 	if (CampMap.IsNull())
 	{
-		UE_LOG(LogTemp, Error, TEXT("[DeathDialog] TargetCampLevel 未配置且 SkillSystemSettings.CampLevel 为空"));
+		UE_LOG(LogTemp, Error, TEXT("[DeathDialog] TargetCampLevel 未配置且 MapBaseVo 未配置默认营地"));
 		return;
 	}
 

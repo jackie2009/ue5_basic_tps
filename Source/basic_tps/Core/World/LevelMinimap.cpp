@@ -1,7 +1,11 @@
 #include "LevelMinimap.h"
 
+#include "basic_tps/Core/TableData/MapBaseVo.h"
+#include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 #include "Components/BoxComponent.h"
 #include "Engine/Texture2D.h"
+#include "Kismet/GameplayStatics.h"
+#include "RHITypes.h"
 
 #if WITH_EDITOR
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -27,6 +31,104 @@ ALevelMinimap::ALevelMinimap()
 #if WITH_EDITORONLY_DATA
 	bIsSpatiallyLoaded = false;
 #endif
+}
+
+void ALevelMinimap::PostInitializeComponents()
+{
+	Super::PostInitializeComponents();
+	const FString LevelName = UGameplayStatics::GetCurrentLevelName(this, true);
+	const UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::GetFromWorld(this);
+	const FMapBaseVo* MapVo = Tables ? Tables->FindMapByLevelName(LevelName) : nullptr;
+	if (!MapVo)
+	{
+		MapTitle = FText::FromString(LevelName);
+		return;
+	}
+
+	MapTitle = FText::FromString(MapVo->MapName.IsEmpty() ? LevelName : MapVo->MapName);
+	if (MapVo->MapType == EMapType::Camp)
+	{
+		RevealRadius = 0.f;
+		return;
+	}
+	if (MapVo->MinimapRevealRadius >= 0.f)
+	{
+		RevealRadius = MapVo->MinimapRevealRadius;
+	}
+}
+
+UTexture2D* ALevelMinimap::RevealAt(const FVector2D& CenterUV, const FVector2D& WorldSize)
+{
+	if (RevealRadius <= 0.f) return nullptr;
+
+	constexpr int32 Side = 512;
+	if (FogTexture && ((CenterUV - LastRevealUV) * WorldSize).SizeSquared() < FMath::Square(12.0))
+	{
+		return FogTexture;
+	}
+	LastRevealUV = CenterUV;
+	if (!FogTexture)
+	{
+		FogPixels.Init(FColor(5, 5, 5), Side * Side);
+	}
+
+	// 按世界距离计算渐隐，在长方形覆盖盒内也保持圆形。透明度只减不增。
+	const FVector2D Texel = WorldSize / Side;
+	const FVector2D Center = CenterUV * Side;
+	const FVector2D RadiusUV = FVector2D(RevealRadius) / Texel;
+	const int32 Left = FMath::Max(0, FMath::FloorToInt(Center.X - RadiusUV.X));
+	const int32 Top = FMath::Max(0, FMath::FloorToInt(Center.Y - RadiusUV.Y));
+	const int32 Right = FMath::Min(Side, FMath::CeilToInt(Center.X + RadiusUV.X));
+	const int32 Bottom = FMath::Min(Side, FMath::CeilToInt(Center.Y + RadiusUV.Y));
+	bool bChanged = false;
+	for (int32 Y = Top; Y < Bottom; ++Y)
+	{
+		for (int32 X = Left; X < Right; ++X)
+		{
+			uint8& Alpha = FogPixels[Y * Side + X].A;
+			if (!Alpha) continue;
+			const double Distance = ((FVector2D(X + 0.5, Y + 0.5) - Center) * Texel).Size();
+			const double Fade = FMath::SmoothStep(0.72 * RevealRadius, static_cast<double>(RevealRadius), Distance);
+			const uint8 NewAlpha = static_cast<uint8>(FMath::RoundToInt(255.0 * Fade));
+			if (NewAlpha < Alpha)
+			{
+				Alpha = NewAlpha;
+				bChanged = true;
+			}
+		}
+	}
+
+	if (!FogTexture)
+	{
+		const TConstArrayView64<uint8> Data(reinterpret_cast<const uint8*>(FogPixels.GetData()), FogPixels.Num() * sizeof(FColor));
+		FogTexture = UTexture2D::CreateTransient(Side, Side, PF_B8G8R8A8, NAME_None, Data);
+		FogTexture->AddressX = TA_Clamp;
+		FogTexture->AddressY = TA_Clamp;
+		FogTexture->Filter = TF_Bilinear;
+		FogTexture->SRGB = true;
+		FogTexture->UpdateResource();
+	}
+	else if (bChanged)
+	{
+		// 只提交探索圆的包围矩形，渲染线程使用独立快照。
+		struct FFogUpload
+		{
+			FUpdateTextureRegion2D Region;
+			TArray<FColor> Pixels;
+		};
+		const int32 Width = Right - Left;
+		const int32 Height = Bottom - Top;
+		const auto Upload = MakeShared<FFogUpload, ESPMode::ThreadSafe>();
+		Upload->Region = FUpdateTextureRegion2D(Left, Top, 0, 0, Width, Height);
+		Upload->Pixels.Reserve(Width * Height);
+		for (int32 Y = Top; Y < Bottom; ++Y)
+		{
+			Upload->Pixels.Append(FogPixels.GetData() + Y * Side + Left, Width);
+		}
+		FogTexture->UpdateTextureRegions(0, 1, &Upload->Region, Width * sizeof(FColor), sizeof(FColor),
+			reinterpret_cast<uint8*>(Upload->Pixels.GetData()), [Upload](uint8*, const FUpdateTextureRegion2D*) {});
+	}
+	return FogTexture;
 }
 
 #if WITH_EDITOR

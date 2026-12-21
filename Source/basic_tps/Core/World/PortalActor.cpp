@@ -6,6 +6,8 @@
 #include "Components/WidgetComponent.h"
 #include "basic_tps/Core/Loot/LootPickupActor.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
+#include "basic_tps/Core/TableData/MapBaseVo.h"
+#include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 #include "basic_tps/Core/World/StageFlow.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -47,8 +49,16 @@ APortalActor::APortalActor()
 FText APortalActor::GetShownName() const
 {
 	if (!DisplayName.IsEmpty()) return DisplayName;
-	const FString Name = TargetLevel.IsNull() ? TEXT("（未设置目标）") : TargetLevel.GetAssetName();
-	return FText::FromString(Name);
+	if (TargetLevel.IsNull()) return FText::FromString(TEXT("（未设置目标）"));
+	const FString AssetName = TargetLevel.GetAssetName();
+	if (const UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::GetFromWorld(this))
+	{
+		if (const FMapBaseVo* MapVo = Tables->FindMapByLevelName(AssetName); MapVo && !MapVo->MapName.IsEmpty())
+		{
+			return FText::FromString(MapVo->MapName);
+		}
+	}
+	return FText::FromString(AssetName);
 }
 
 void APortalActor::BeginPlay()

@@ -16,6 +16,7 @@
 #include "basic_tps/Core/ItemSystem/UI/Subsystem/ItemSystemUISubsystem.h"
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 #include "basic_tps/Core/SkillSystem/SkillSystemSettings.h"
+#include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 
 namespace GameMenuStyle
 {
@@ -92,7 +93,8 @@ void UGameMenuSubsystem::PlayerControllerChanged(APlayerController* NewPlayerCon
 {
 	Super::PlayerControllerChanged(NewPlayerController);
 	OpenLevelMap.Reset();
-	if (NewPlayerController && UGameplayStatics::GetCurrentLevelName(NewPlayerController) == TEXT("Lvl_DemoMenu"))
+	const UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::GetFromWorld(NewPlayerController);
+	if (NewPlayerController && Tables && Tables->IsMenuWorld(NewPlayerController))
 	{
 		NewPlayerController->GetWorld()->OnWorldBeginPlay.AddUObject(this, &UGameMenuSubsystem::ShowIntro);
 	}
@@ -143,7 +145,16 @@ void UGameMenuSubsystem::ContinueGame()
 	PC->SetInputMode(FInputModeGameOnly());
 	if (bShowingIntro)
 	{
-		UGameplayStatics::OpenLevelBySoftObjectPtr(PC, GetDefault<USkillSystemSettings>()->CampLevel);
+		const UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::GetFromWorld(PC);
+		const TSoftObjectPtr<UWorld> CampMap = Tables ? Tables->GetDefaultCampLevel() : TSoftObjectPtr<UWorld>();
+		if (!CampMap.IsNull())
+		{
+			UGameplayStatics::OpenLevelBySoftObjectPtr(PC, CampMap);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[GameMenu] MapBaseVo 未配置默认营地，无法进入营地"));
+		}
 	}
 	else
 	{
@@ -155,10 +166,11 @@ void UGameMenuSubsystem::ReturnToCamp()
 {
 	APlayerController* PC = GetPlayerController();
 	if (!PC || !DemoMenu || bShowingIntro) return;
-	const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
-	if (!Settings || Settings->CampLevel.IsNull())
+	const UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::GetFromWorld(PC);
+	const TSoftObjectPtr<UWorld> CampMap = Tables ? Tables->GetDefaultCampLevel() : TSoftObjectPtr<UWorld>();
+	if (CampMap.IsNull())
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[GameMenu] SkillSystemSettings.CampLevel 未配置，无法返回营地"));
+		UE_LOG(LogTemp, Warning, TEXT("[GameMenu] MapBaseVo 未配置默认营地，无法返回营地"));
 		return;
 	}
 	DemoMenu->RemoveFromParent();
@@ -168,7 +180,7 @@ void UGameMenuSubsystem::ReturnToCamp()
 	PC->SetShowMouseCursor(bPreviousCursor);
 	PC->SetInputMode(FInputModeGameOnly());
 	UGameplayStatics::SetGamePaused(PC, false);
-	UGameplayStatics::OpenLevelBySoftObjectPtr(PC, Settings->CampLevel);
+	UGameplayStatics::OpenLevelBySoftObjectPtr(PC, CampMap);
 }
 
 APlayerController* UGameMenuSubsystem::GetPlayerController() const

@@ -1288,10 +1288,9 @@ bool USkillProgressionSubsystem::IsGameViewportFocused() const
 
 bool USkillProgressionSubsystem::IsInCampLevel() const
 {
-	const USkillSystemSettings* Settings = GetDefault<USkillSystemSettings>();
 	const APlayerController* PC = GetPlayerController();
-	return Settings && !Settings->CampLevel.IsNull() && PC
-		&& UGameplayStatics::GetCurrentLevelName(PC, true) == Settings->CampLevel.GetAssetName();
+	const UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::GetFromWorld(PC);
+	return Tables && PC && Tables->IsCampWorld(PC);
 }
 
 bool USkillProgressionSubsystem::IsSkillScreenOpen() const

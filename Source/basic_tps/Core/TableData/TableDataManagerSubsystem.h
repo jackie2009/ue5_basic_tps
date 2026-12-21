@@ -7,12 +7,14 @@
 
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "TableDataManagerSubsystem.generated.h"
+class UWorld;
 struct FWeaponTypeBaseVo;
 struct FMonsterBaseVo;
 struct FBuffBaseVo;
 struct FRoleLevelBaseVo;
 struct FSkillBaseVo;
 struct FRoleBaseVo;
+struct FMapBaseVo;
 /**
  * 
  */
@@ -31,15 +33,30 @@ public:
 		// 这里可以加一个 ensure 或 check，确保在 Subsystem 初始化后调用
 		return Instance;
 	}
+
+	/** 通过 WorldContext 获取实例（优先走 GameInstance，回退静态指针） */
+	static UTableDataManagerSubsystem* GetFromWorld(const UObject* WorldContext);
 	
 	// 数据字典缓存
 	 
 	 TMap<int32, FRoleBaseVo*> RoleBaseMap;
 	 TMap<int32, FRoleLevelBaseVo*> RoleLevelBaseMap;
 	 TMap<int32, FMonsterBaseVo*> MonsterBaseMap;
+	 TMap<int32, FMapBaseVo*> MapBaseMap;
+	 TMap<FName, FMapBaseVo*> MapByLevelNameMap;
 	 
 	 TMap<int32, FWeaponTypeBaseVo*> WeaponTypeBaseMap;
 	 TMap<int32, TArray<FSkillBaseVo*>> SkillBaseMap;
+
+	/** 关卡配置表查询工具 */
+	const FMapBaseVo* FindMapByID(int32 MapID) const;
+	const FMapBaseVo* FindMapByLevelName(const FString& LevelAssetName) const;
+	const FMapBaseVo* FindMapForWorld(const UObject* WorldContext) const;
+	const FMapBaseVo* FindDefaultCampMap() const;
+	TSoftObjectPtr<UWorld> GetDefaultCampLevel() const;
+	bool IsCampWorld(const UObject* WorldContext) const;
+	bool IsCampLevel(const TSoftObjectPtr<UWorld>& LevelPtr) const;
+	bool IsMenuWorld(const UObject* WorldContext) const;
  
 	// 泛型 ID 列表查数据工具
 	template<typename T>

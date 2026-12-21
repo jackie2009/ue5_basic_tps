@@ -3,7 +3,6 @@
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
 #include "InputCoreTypes.h"
-#include "Engine/World.h"
 #include "SkillSystemSettings.generated.h"
 
 class USkillSystemConfigDataAsset;
@@ -34,8 +33,4 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "UI")
 	int32 ZOrder = 55;
-
-	/** 死亡或菜单返回的营地关卡 */
-	UPROPERTY(Config, EditAnywhere, Category = "Progression", meta = (DisplayName = "营地关卡"))
-	TSoftObjectPtr<UWorld> CampLevel = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/Camp/Lvl_Camp01.Lvl_Camp01")));
 };

@@ -23,7 +23,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "DeathDialog", meta = (ClampMin = "0.0"))
 	float FadeInDuration = 0.55f;
 
-	/** 返回的营地关卡；留空时自动读取 SkillSystemSettings::CampLevel */
+	/** 返回的营地关卡；留空时自动读取 MapBaseVo 默认营地 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "DeathDialog")
 	TSoftObjectPtr<UWorld> TargetCampLevel;
 

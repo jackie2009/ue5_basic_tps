@@ -3,7 +3,8 @@
 #include "basic_tps/Core/World/PortalActor.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
-#include "basic_tps/Core/SkillSystem/SkillSystemSettings.h"
+#include "basic_tps/Core/TableData/MapBaseVo.h"
+#include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
@@ -11,51 +12,31 @@
 #include "Materials/MaterialInterface.h"
 #include "TimerManager.h"
 
-static TSoftObjectPtr<UWorld> MapPtr(const TCHAR* Path)
+namespace
 {
-	return TSoftObjectPtr<UWorld>(FSoftObjectPath(Path));
+	struct FStagePortalSpec
+	{
+		TSoftObjectPtr<UWorld> NextLevel;
+		FText PortalName;
+		TSoftObjectPtr<UMaterialInterface> PortalMaterial;
+		FLinearColor LabelColor = FLinearColor(1.0f, 0.85f, 0.55f, 1.0f);
+		bool bCarryHeroVitals = true;
+	};
 }
 
 UStageFlowSettings::UStageFlowSettings()
 {
 	PortalClass = TSoftClassPtr<APortalActor>(FSoftObjectPath(TEXT("/Game/World/Portal/BP_Portal.BP_Portal_C")));
-
-	auto Add = [this](const TCHAR* Level, const TCHAR* Next, const TCHAR* Name, const TCHAR* MI, FLinearColor Color, bool bExp)
-	{
-		FStageFlowEntry& E = Stages.AddDefaulted_GetRef();
-		E.Level = MapPtr(Level);
-		E.NextLevel = MapPtr(Next);
-		E.PortalName = FText::FromString(Name);
-		E.PortalMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(MI));
-		E.LabelColor = Color;
-		E.bBossGivesSkillExp = bExp;
-	};
-	Add(TEXT("/Game/Maps/Map01/Lvl_Map01_01.Lvl_Map01_01"), TEXT("/Game/Maps/Map01/Lvl_Map01_02.Lvl_Map01_02"),
-		TEXT("骷髅山谷 · 二"), TEXT("/Game/World/Portal/MI_Portal_Purple.MI_Portal_Purple"), FLinearColor(0.75f, 0.55f, 1.0f), true);
-	Add(TEXT("/Game/Maps/Map01/Lvl_Map01_02.Lvl_Map01_02"), TEXT("/Game/Maps/Map01/Lvl_Map01_03.Lvl_Map01_03"),
-		TEXT("骷髅山谷 · 三"), TEXT("/Game/World/Portal/MI_Portal_Red.MI_Portal_Red"), FLinearColor(1.0f, 0.5f, 0.4f), true);
-	Add(TEXT("/Game/Maps/Map01/Lvl_Map01_03.Lvl_Map01_03"), TEXT("/Game/Maps/Camp/Lvl_Camp01.Lvl_Camp01"),
-		TEXT("返回营地"), TEXT("/Game/World/Portal/MI_Portal_Gold.MI_Portal_Gold"), FLinearColor(1.0f, 0.85f, 0.55f), false);
-}
-
-const FStageFlowEntry* UStageFlowSettings::FindForWorld(const UObject* WorldContext)
-{
-	if (!WorldContext) return nullptr;
-	const FString Current = UGameplayStatics::GetCurrentLevelName(WorldContext, true);
-	for (const FStageFlowEntry& E : GetDefault<UStageFlowSettings>()->Stages)
-	{
-		if (!E.Level.IsNull() && E.Level.GetAssetName() == Current) return &E;
-	}
-	return nullptr;
 }
 
 bool UStageFlowSettings::BossGivesSkillExp(const UObject* WorldContext)
 {
-	const FStageFlowEntry* E = FindForWorld(WorldContext);
-	return !E || E->bBossGivesSkillExp;
+	const UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::GetFromWorld(WorldContext);
+	const FMapBaseVo* MapVo = Tables ? Tables->FindMapForWorld(WorldContext) : nullptr;
+	return !MapVo || MapVo->bBossGivesSkillExp;
 }
 
-static void SpawnStagePortal(UWorld* World, FStageFlowEntry Entry, FVector Location)
+static void SpawnStagePortal(UWorld* World, FStagePortalSpec Spec, FVector Location)
 {
 	const UStageFlowSettings* S = GetDefault<UStageFlowSettings>();
 	UClass* Cls = S->PortalClass.LoadSynchronous();
@@ -74,15 +55,12 @@ static void SpawnStagePortal(UWorld* World, FStageFlowEntry Entry, FVector Locat
 	APortalActor* Portal = World->SpawnActorDeferred<APortalActor>(Cls, Xf, nullptr, nullptr,
 		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!Portal) return;
-	Portal->TargetLevel = Entry.NextLevel;
-	Portal->DisplayName = Entry.PortalName;
-	Portal->LabelColor = Entry.LabelColor;
+	Portal->TargetLevel = Spec.NextLevel;
+	Portal->DisplayName = Spec.PortalName;
+	Portal->LabelColor = Spec.LabelColor;
 	Portal->ArmDelay = 1.5f;
-	// 去下一个战斗关卡：生命 / 体力 / 怒气原样带过去；回营地不带
-	const USkillSystemSettings* SkillSettings = GetDefault<USkillSystemSettings>();
-	Portal->bCarryHeroVitals = !(SkillSettings && !SkillSettings->CampLevel.IsNull()
-		&& Entry.NextLevel.GetAssetName() == SkillSettings->CampLevel.GetAssetName());
-	if (UMaterialInterface* MI = Entry.PortalMaterial.LoadSynchronous())
+	Portal->bCarryHeroVitals = Spec.bCarryHeroVitals;
+	if (UMaterialInterface* MI = Spec.PortalMaterial.LoadSynchronous())
 	{
 		Portal->SetSurfaceMaterial(MI);
 	}
@@ -93,8 +71,10 @@ void UStageFlowSettings::HandleBossKilled(AActor* Boss)
 {
 	if (!Boss) return;
 	UWorld* World = Boss->GetWorld();
-	const FStageFlowEntry* Found = FindForWorld(Boss);
-	if (!World || !Found || Found->NextLevel.IsNull()) return;
+	const UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::GetFromWorld(Boss);
+	const FMapBaseVo* CurMap = Tables ? Tables->FindMapForWorld(Boss) : nullptr;
+	const FMapBaseVo* NextMap = (CurMap && CurMap->NextMapID > 0) ? Tables->FindMapByID(CurMap->NextMapID) : nullptr;
+	if (!World || !NextMap || NextMap->Level.IsNull()) return;
 
 	// 记下脚下位置（Boss 之后会布娃娃 / 被销毁）
 	FVector Loc = Boss->GetActorLocation();
@@ -109,13 +89,20 @@ void UStageFlowSettings::HandleBossKilled(AActor* Boss)
 		Loc = Hit.ImpactPoint;
 	}
 
-	const FStageFlowEntry Entry = *Found;
+	FStagePortalSpec Spec;
+	Spec.NextLevel = NextMap->Level;
+	Spec.PortalName = FText::FromString(CurMap->NextPortalName.IsEmpty() ? NextMap->MapName : CurMap->NextPortalName);
+	Spec.PortalMaterial = CurMap->NextPortalMaterial;
+	Spec.LabelColor = CurMap->NextPortalLabelColor;
+	// 去下一个战斗关卡：生命 / 体力 / 怒气原样带过去；回营地不带
+	Spec.bCarryHeroVitals = (NextMap->MapType != EMapType::Camp);
+
 	const float Delay = GetDefault<UStageFlowSettings>()->PortalSpawnDelay;
 	TWeakObjectPtr<UWorld> WeakWorld(World);
 	FTimerHandle Handle;
-	World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateLambda([WeakWorld, Entry, Loc]()
+	World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateLambda([WeakWorld, Spec, Loc]()
 	{
-		SpawnStagePortal(WeakWorld.Get(), Entry, Loc);
+		SpawnStagePortal(WeakWorld.Get(), Spec, Loc);
 	}), FMath::Max(Delay, 0.01f), false);
 }
 

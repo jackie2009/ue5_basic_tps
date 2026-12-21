@@ -260,6 +260,9 @@ private:
 	TObjectPtr<UImage> MinimapImage;
 
 	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> MinimapFog;
+
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UImage> MinimapArrow;
 
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -267,6 +270,12 @@ private:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UImage> LevelMapImage;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> LevelMapFog;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> LevelMapTitle;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UImage> LevelMapArrow;
