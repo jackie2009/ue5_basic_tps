@@ -7,6 +7,7 @@
 class APlayerController;
 class FGameMenuInputProcessor;
 class UDemoMenuWidget;
+class UWidget;
 class UGameMenuTabBarWidget;
 class UItemSystemUISubsystem;
 class USkillProgressionSubsystem;
@@ -71,6 +72,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UDemoMenuWidget> DemoMenu;
 
+	TWeakObjectPtr<UWidget> OpenLevelMap;
 	bool bShowingIntro = false;
 	bool bPreviousCursor = false;
 

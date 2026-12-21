@@ -3,8 +3,12 @@
 #include "CombatHUDRagePipWidget.h"
 #include "CombatHUDSkillSlotWidget.h"
 #include "SessionStats.h"
+#include "Components/BoxComponent.h"
+#include "Engine/Texture2D.h"
+#include "basic_tps/Core/World/LevelMinimap.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
@@ -67,6 +71,8 @@ void UCombatHUDWidget::NativePreConstruct()
 void UCombatHUDWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+	LevelMinimap = Cast<ALevelMinimap>(UGameplayStatics::GetActorOfClass(this, ALevelMinimap::StaticClass()));
+	UpdateMinimap(ResolveHeroCharacter());
 
 	InitializeBoundWidgets();
 
@@ -122,6 +128,57 @@ void UCombatHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	UpdateLevelUpBanner(InDeltaTime);
 	UpdatePotionSlot(Hero);
 	UpdateSkillSlotCooldowns(Hero, InDeltaTime);
+	UpdateMinimap(Hero);
+}
+
+void UCombatHUDWidget::UpdateMinimap(const AHeroCharacter* Hero)
+{
+	if (!MinimapPanel) return;
+
+	const ALevelMinimap* Map = LevelMinimap.Get();
+	if (!Map || !Map->MapTexture || !Hero || !MinimapImage || !MinimapArrow)
+	{
+		MinimapPanel->SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+
+	const FVector Extent = Map->Coverage->GetScaledBoxExtent().GetAbs();
+	const FVector Local = Map->GetActorTransform().InverseTransformPositionNoScale(Hero->GetActorLocation());
+	if (Extent.X < 1 || Extent.Y < 1 || FMath::Abs(Local.X) > Extent.X || FMath::Abs(Local.Y) > Extent.Y)
+	{
+		MinimapPanel->SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+
+	// 烘焙图上方为本地 +X，右侧为 +Y。按世界长度截取正方形，边缘由纹理 Clamp 补足。
+	const FVector2D Size(2 * Extent.Y, 2 * Extent.X);
+	const float Heading = static_cast<float>(Hero->GetActorRotation().Yaw - Map->GetActorRotation().Yaw);
+	if (LevelMapOverlay && LevelMapOverlay->IsVisible() && LevelMapImage && LevelMapArrow)
+	{
+		MinimapPanel->SetVisibility(ESlateVisibility::Collapsed);
+		// 正方形画布按最长边等比容纳整关。短轴超出纹理部分沿用图边底色。
+		const double Span = FMath::Max(Size.X, Size.Y) * 1.06;
+		const FVector2D HalfMap = FVector2D(Span * 0.5) / Size;
+		FSlateBrush FullBrush = LevelMapImage->GetBrush();
+		FullBrush.SetResourceObject(Map->MapTexture);
+		FullBrush.SetUVRegion(FBox2d(FVector2D(0.5) - HalfMap, FVector2D(0.5) + HalfMap));
+		LevelMapImage->SetBrush(FullBrush);
+		if (UCanvasPanelSlot* Marker = Cast<UCanvasPanelSlot>(LevelMapArrow->Slot))
+		{
+			const FVector2D Pos = FVector2D(0.5) + FVector2D(Local.Y, -Local.X) / Span;
+			Marker->SetAnchors(FAnchors(static_cast<float>(Pos.X), static_cast<float>(Pos.Y)));
+		}
+		LevelMapArrow->SetRenderTransformAngle(Heading);
+		return;
+	}
+	const FVector2D Center = FVector2D(0.5) + FVector2D(Local.Y, -Local.X) / Size;
+	const FVector2D HalfView = FVector2D(Map->ViewWidth * 0.5) / Size;
+	FSlateBrush Brush = MinimapImage->GetBrush();
+	Brush.SetResourceObject(Map->MapTexture);
+	Brush.SetUVRegion(FBox2d(Center - HalfView, Center + HalfView));
+	MinimapImage->SetBrush(Brush);
+	MinimapArrow->SetRenderTransformAngle(Heading);
+	MinimapPanel->SetVisibility(ESlateVisibility::HitTestInvisible);
 }
 
 void UCombatHUDWidget::InitializeBoundWidgets()

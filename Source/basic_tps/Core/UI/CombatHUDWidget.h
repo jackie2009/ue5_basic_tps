@@ -7,6 +7,7 @@
 
 class ACombatCharacter;
 class AHeroCharacter;
+class ALevelMinimap;
 class UBorder;
 class UCanvasPanel;
 class UCombatHUDRagePipWidget;
@@ -252,6 +253,27 @@ protected:
 	TObjectPtr<UTextBlock> PotionHotkeyText = nullptr;
 
 private:
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCanvasPanel> MinimapPanel;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> MinimapImage;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> MinimapArrow;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCanvasPanel> LevelMapOverlay;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> LevelMapImage;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> LevelMapArrow;
+
+	TWeakObjectPtr<ALevelMinimap> LevelMinimap;
+	void UpdateMinimap(const AHeroCharacter* Hero);
+
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> SessionTimeText;
 

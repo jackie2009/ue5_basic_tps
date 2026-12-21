@@ -1,6 +1,8 @@
 #include "GameMenuSubsystem.h"
 
 #include "DemoMenuWidget.h"
+#include "CombatHUDWidget.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "GameMenuTabBarWidget.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
@@ -89,6 +91,7 @@ void UGameMenuSubsystem::Deinitialize()
 void UGameMenuSubsystem::PlayerControllerChanged(APlayerController* NewPlayerController)
 {
 	Super::PlayerControllerChanged(NewPlayerController);
+	OpenLevelMap.Reset();
 	if (NewPlayerController && UGameplayStatics::GetCurrentLevelName(NewPlayerController) == TEXT("Lvl_DemoMenu"))
 	{
 		NewPlayerController->GetWorld()->OnWorldBeginPlay.AddUObject(this, &UGameMenuSubsystem::ShowIntro);
@@ -269,6 +272,43 @@ bool UGameMenuSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 			return true;
 		}
 		return Key == GetDefault<UItemSystemUISettings>()->ToggleKey || Key == GetDefault<USkillSystemSettings>()->ToggleKey;
+	}
+	if (UWidget* Panel = OpenLevelMap.Get())
+	{
+		if (!IsGameViewportFocused()) return false;
+		if (!bIsRepeat && (Key == EKeys::M || Key == EKeys::Escape))
+		{
+			Panel->SetVisibility(ESlateVisibility::Collapsed);
+			OpenLevelMap.Reset();
+			UGameplayStatics::SetGamePaused(GetPlayerController(), false);
+		}
+		// 暂停时拦截其他界面快捷键，防止关闭地图时背后又开了一层菜单。
+		return Key == EKeys::M || Key == EKeys::Escape || Key == MenuKey() ||
+			Key == GetDefault<UItemSystemUISettings>()->ToggleKey || Key == GetDefault<USkillSystemSettings>()->ToggleKey;
+	}
+	if (Key == EKeys::M && IsGameViewportFocused() && !IsMenuOpen())
+	{
+		APlayerController* PC = GetPlayerController();
+		const UItemSystemUISubsystem* Inventory = GetInventory();
+		if (!PC || PC->bShowMouseCursor || (Inventory && Inventory->IsShopOpen()) || UGameplayStatics::IsGamePaused(PC)) return false;
+		if (bIsRepeat) return true;
+
+		TArray<UUserWidget*> HUDs;
+		UWidgetBlueprintLibrary::GetAllWidgetsOfClass(PC, HUDs, UCombatHUDWidget::StaticClass(), true);
+		for (UUserWidget* HUD : HUDs)
+		{
+			if (!HUD->IsVisible() || HUD->GetOwningPlayer() != PC) continue;
+			UWidget* Mini = HUD->GetWidgetFromName(TEXT("MinimapPanel"));
+			UWidget* Full = HUD->GetWidgetFromName(TEXT("LevelMapOverlay"));
+			if (Mini && Mini->IsVisible() && Full && UGameplayStatics::SetGamePaused(PC, true))
+			{
+				PC->FlushPressedKeys();
+				Full->SetVisibility(ESlateVisibility::HitTestInvisible);
+				OpenLevelMap = Full;
+				return true;
+			}
+		}
+		return false;
 	}
 	if (bIsRepeat)
 	{
