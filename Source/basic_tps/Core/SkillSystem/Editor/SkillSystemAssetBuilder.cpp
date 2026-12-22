@@ -2642,7 +2642,7 @@ bool USkillSystemAssetBuilder::BuildD2SkillTreeAssets()
 		{ TEXT("/Game/TableDataExtra/Skills/BP_SKLG_HeavyStrike.BP_SKLG_HeavyStrike"), { { TEXT("DamagePercent"), 15.f }, { TEXT("BaseHarm"), 2.f } } },
 		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_Whirlwind.BP_SKLG_Whirlwind"), { { TEXT("DamagePercent"), 5.f } } },
 		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_LeapStrike.BP_SKLG_LeapStrike"), { { TEXT("DamagePercent"), 12.f } } },
-		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_ThrowingAxe.BP_SKLG_ThrowingAxe"), { { TEXT("DamagePercent"), 10.f }, { TEXT("BaseHarm"), 4.f } } },
+		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_ThrowingAxe.BP_SKLG_ThrowingAxe"), { { TEXT("DamagePercent"), 6.f } } },
 		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_Smite.BP_SKLG_Smite"), { { TEXT("DamagePercent"), 10.f } } },
 		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_JudgementMark.BP_SKLG_JudgementMark"), { { TEXT("DamagePercent"), 10.f } } },
 		{ TEXT("/Game/TableDataExtra/Skills/Warrior/BP_SKLG_HolyShield.BP_SKLG_HolyShield"), { { TEXT("BaseShieldAmount"), 8.f } } },

@@ -260,6 +260,12 @@ private:
 	TObjectPtr<UImage> MinimapImage;
 
 	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> MinimapEntrance;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> MinimapExit;
+
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UImage> MinimapFog;
 
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -272,6 +278,12 @@ private:
 	TObjectPtr<UImage> LevelMapImage;
 
 	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> LevelMapEntrance;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> LevelMapExit;
+
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UImage> LevelMapFog;
 
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -281,6 +293,11 @@ private:
 	TObjectPtr<UImage> LevelMapArrow;
 
 	TWeakObjectPtr<ALevelMinimap> LevelMinimap;
+	TArray<TWeakObjectPtr<AActor>> MapPoints;
+	FDelegateHandle MapSpawnHandle;
+	FDelegateHandle MapLevelHandle;
+	void TrackMapPoint(AActor* Actor);
+	void UpdateMapPoints(UImage* Entrance, UImage* Exit, const FBox2d& Region, const FVector2D& Size);
 	void UpdateMinimap(const AHeroCharacter* Hero);
 
 	UPROPERTY(meta = (BindWidgetOptional))

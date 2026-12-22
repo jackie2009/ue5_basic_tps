@@ -16,6 +16,7 @@
 #include "NavigationSystem.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
+#include "basic_tps/Core/Character/BuffComponent.h"
 #include "basic_tps/Core/Character/SkillComponent.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/Data/MonsterDataComponent.h"
@@ -195,8 +196,10 @@ void AMonsterCharacter::CancelPendingAttack()
 
 void AMonsterCharacter::UpdateFacingAndPendingAttack(float DeltaTime)
 {
-	if (!IsAlive())
+	// 硬控期间保持受控时的朝向。受击蒙太奇可能未播放或提前结束，招式追踪也不能覆盖它。
+	if (!IsAlive() || (BuffComp && BuffComp->GetEffectiveActionSpeed() <= 0.f))
 	{
+		TurnSpeed = 0.0f;
 		CancelPendingAttack();
 		return;
 	}
@@ -593,7 +596,7 @@ void AMonsterCharacter::TriggerDeathRagdoll()
 
 bool AMonsterCharacter::IsBusy() const
 {
-	return IsFacingLocked();
+	return (BuffComp && BuffComp->GetEffectiveActionSpeed() <= 0.f) || IsFacingLocked();
 }
 
 float AMonsterCharacter::GetMontagePosition(const UAnimMontage* Montage) const

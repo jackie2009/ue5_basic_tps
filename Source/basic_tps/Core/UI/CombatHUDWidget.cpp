@@ -5,7 +5,11 @@
 #include "SessionStats.h"
 #include "Components/BoxComponent.h"
 #include "Engine/Texture2D.h"
+#include "Engine/Level.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
 #include "basic_tps/Core/World/LevelMinimap.h"
+#include "basic_tps/Core/World/PortalActor.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -72,6 +76,20 @@ void UCombatHUDWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 	LevelMinimap = Cast<ALevelMinimap>(UGameplayStatics::GetActorOfClass(this, ALevelMinimap::StaticClass()));
+	if (LevelMinimap.IsValid())
+	{
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It) TrackMapPoint(*It);
+		// 覆盖关底动态传送门和世界分区后续加载的通道，不在 Tick 中扫描场景。
+		MapSpawnHandle = GetWorld()->AddOnActorSpawnedHandler(
+			FOnActorSpawned::FDelegate::CreateUObject(this, &UCombatHUDWidget::TrackMapPoint));
+		MapLevelHandle = FWorldDelegates::LevelAddedToWorld.AddWeakLambda(this, [this](ULevel* Added, UWorld* World)
+		{
+			if (Added && World == GetWorld())
+			{
+				for (AActor* Actor : Added->Actors) TrackMapPoint(Actor);
+			}
+		});
+	}
 	if (LevelMapTitle && LevelMinimap.IsValid())
 	{
 		LevelMapTitle->SetText(LevelMinimap->GetMapTitle());
@@ -107,6 +125,12 @@ void UCombatHUDWidget::NativeConstruct()
 
 void UCombatHUDWidget::NativeDestruct()
 {
+	if (UWorld* World = GetWorld())
+	{
+		World->RemoveOnActorSpawnedHandler(MapSpawnHandle);
+	}
+	FWorldDelegates::LevelAddedToWorld.Remove(MapLevelHandle);
+	MapPoints.Reset();
 	if (ULocalPlayer* LP = GetOwningLocalPlayer())
 	{
 		if (UCharacterLevelSubsystem* LevelSub = LP->GetSubsystem<UCharacterLevelSubsystem>())
@@ -133,6 +157,72 @@ void UCombatHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	UpdatePotionSlot(Hero);
 	UpdateSkillSlotCooldowns(Hero, InDeltaTime);
 	UpdateMinimap(Hero);
+}
+
+namespace
+{
+	const FName EntranceTag(TEXT("MinimapEntrance"));
+	const FName ExitTag(TEXT("MinimapExit"));
+}
+
+void UCombatHUDWidget::TrackMapPoint(AActor* Actor)
+{
+	if (IsValid(Actor) && (Actor->IsA<APortalActor>() || Actor->ActorHasTag(EntranceTag) || Actor->ActorHasTag(ExitTag)))
+	{
+		MapPoints.AddUnique(Actor);
+	}
+}
+
+void UCombatHUDWidget::UpdateMapPoints(UImage* Entrance, UImage* Exit, const FBox2d& Region, const FVector2D& Size)
+{
+	if (!Entrance || !Exit) return;
+	const FTransform Frame = LevelMinimap->GetActorTransform();
+	bool bUsedEntrance = false;
+	bool bUsedExit = false;
+	UCanvasPanel* Layer = Cast<UCanvasPanel>(Entrance->GetParent());
+	if (!Layer || Layer != Exit->GetParent()) return;
+	int32 ExtraIndex = 2;
+	MapPoints.RemoveAllSwap([](const TWeakObjectPtr<AActor>& Point) { return !Point.IsValid(); });
+	for (const TWeakObjectPtr<AActor>& Point : MapPoints)
+	{
+		const AActor* Actor = Point.Get();
+		if (Actor->IsHidden()) continue;
+		const APortalActor* Portal = Cast<APortalActor>(Actor);
+		if (Portal && Portal->TargetLevel.IsNull()) continue;
+		const FVector Local = Frame.InverseTransformPositionNoScale(Actor->GetActorLocation());
+		const FVector2D UV = FVector2D(0.5) + FVector2D(Local.Y, -Local.X) / Size;
+		if (UV.X < 0 || UV.X > 1 || UV.Y < 0 || UV.Y > 1 || !Region.IsInsideOrOn(UV)) continue;
+
+		// 只有本关来路用灰白色。营地的冒险入口和关底传送门都指向其他区域。
+		const bool bEntrance = Actor->ActorHasTag(EntranceTag);
+		UImage* Template = bEntrance ? Entrance : Exit;
+		// 从 UMG 模板复用图标和尺寸，多个同类门只在首次显示时扩充。
+		bool& bUsed = bEntrance ? bUsedEntrance : bUsedExit;
+		UImage* Icon = Template;
+		if (bUsed)
+		{
+			Icon = Cast<UImage>(Layer->GetChildAt(ExtraIndex++));
+			if (!Icon)
+			{
+				Icon = DuplicateObject<UImage>(Template, this);
+				Icon->Slot = nullptr;
+				Layer->AddChildToCanvas(Icon);
+			}
+			Icon->SetBrush(Template->GetBrush());
+		}
+		bUsed = true;
+		FAnchorData Layout = CastChecked<UCanvasPanelSlot>(Template->Slot)->GetLayout();
+		const FVector2D Pos = (UV - Region.Min) / Region.GetSize();
+		Layout.Anchors = FAnchors(static_cast<float>(Pos.X), static_cast<float>(Pos.Y));
+		CastChecked<UCanvasPanelSlot>(Icon->Slot)->SetLayout(Layout);
+		Icon->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+	if (!bUsedEntrance) Entrance->SetVisibility(ESlateVisibility::Collapsed);
+	if (!bUsedExit) Exit->SetVisibility(ESlateVisibility::Collapsed);
+	for (int32 Index = ExtraIndex; Index < Layer->GetChildrenCount(); ++Index)
+	{
+		Layer->GetChildAt(Index)->SetVisibility(ESlateVisibility::Collapsed);
+	}
 }
 
 void UCombatHUDWidget::UpdateMinimap(const AHeroCharacter* Hero)
@@ -182,7 +272,9 @@ void UCombatHUDWidget::UpdateMinimap(const AHeroCharacter* Hero)
 		// 正方形画布按最长边等比容纳整关。短轴超出纹理部分沿用图边底色。
 		const double Span = FMath::Max(Size.X, Size.Y) * 1.06;
 		const FVector2D HalfMap = FVector2D(Span * 0.5) / Size;
-		ShowMap(LevelMapImage, LevelMapFog, FBox2d(FVector2D(0.5) - HalfMap, FVector2D(0.5) + HalfMap));
+		const FBox2d Region(FVector2D(0.5) - HalfMap, FVector2D(0.5) + HalfMap);
+		ShowMap(LevelMapImage, LevelMapFog, Region);
+		UpdateMapPoints(LevelMapEntrance, LevelMapExit, Region, Size);
 		if (UCanvasPanelSlot* Marker = Cast<UCanvasPanelSlot>(LevelMapArrow->Slot))
 		{
 			const FVector2D Pos = FVector2D(0.5) + FVector2D(Local.Y, -Local.X) / Span;
@@ -192,7 +284,9 @@ void UCombatHUDWidget::UpdateMinimap(const AHeroCharacter* Hero)
 		return;
 	}
 	const FVector2D HalfView = FVector2D(Map->ViewWidth * 0.5) / Size;
-	ShowMap(MinimapImage, MinimapFog, FBox2d(Center - HalfView, Center + HalfView));
+	const FBox2d Region(Center - HalfView, Center + HalfView);
+	ShowMap(MinimapImage, MinimapFog, Region);
+	UpdateMapPoints(MinimapEntrance, MinimapExit, Region, Size);
 	MinimapArrow->SetRenderTransformAngle(Heading);
 	MinimapPanel->SetVisibility(ESlateVisibility::HitTestInvisible);
 }

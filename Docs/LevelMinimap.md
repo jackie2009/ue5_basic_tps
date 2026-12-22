@@ -4,6 +4,14 @@
 
 按 **M** 打开大地图，游戏暂停。大地图按比例显示整个覆盖范围，并标出角色位置和朝向。按 **M** 或 **Esc** 关闭并继续游戏。背包、技能、商店或暂停菜单打开时不响应开图快捷键。
 
+## 入口和出口标记
+
+两类标记都使用箭头进入拱门的图案。在通道 Actor 的 **Actor Tags** 中添加 `MinimapEntrance`（灰白色，本关来路）或 `MinimapExit`（黄色，通往下一区域）。只选一个标签。位置取 Actor 原点，移动门后图标会随之更新，无需重新烘焙。
+
+已配置目标的 `PortalActor` 默认显示黄色，包括营地通往山谷的门和关底动态生成的传送门。第一关出生点身后的返程门和后两关抵达时的石缝带有 `MinimapEntrance` 标签，显示灰白色。
+
+两种地图都按底图、出入口、迷雾、角色箭头的顺序叠放。调整图标请编辑 `WBP_CombatCharater` 的 `MinimapMarkers` 和 `LevelMapMarkers`。两类标记共用 `/Game/UI/HUD/T_MapEntrance`，灰白色由 UI 材质 `/Game/UI/HUD/M_MapArrival` 去色得到。
+
 ## 地图名称与战争迷雾
 
 关卡名称、营地类型与战争迷雾探索半径统一配置在关卡表 `/Game/TableData/MapBaseVo`（源文件 `DataTableSrouce/MapBaseVo.csv`，结构 `FMapBaseVo`），由 `UTableDataManagerSubsystem` 启动时加载。
