@@ -97,6 +97,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Damage", meta = (DisplayName = "范围命中半径加成%"))
 	int32 AreaRadiusPercent = 0;
 
+	/** 通用范围命中通知的最大目标数（0 表示不限，>0 时按距离圆心从近到远截断）。 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Damage", meta = (DisplayName = "范围命中最大目标数", ClampMin = "0"))
+	int32 AreaMaxTargets = 0;
+
 	UFUNCTION(BlueprintImplementableEvent ,meta=(ToolTip="技能被创建出来时 这时还没碰撞到目标"))
 	void ExecuteOnStart();
 	

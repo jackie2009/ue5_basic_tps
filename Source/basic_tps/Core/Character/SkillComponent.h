@@ -61,6 +61,10 @@ public:
 	/** 立即让指定技能进入一次自身冷却（战斗中切换同槽技能时调用，防止切技能刷 CD） */
 	UFUNCTION(BlueprintCallable, Category = "Combat")
 	void StartSkillCooldown(int32 SkillID);
+
+	/** 立即重置指定技能冷却（恢复全部充能） */
+	UFUNCTION(BlueprintCallable, Category = "Combat")
+	void ResetSkillCooldown(int32 SkillID);
  
 
 

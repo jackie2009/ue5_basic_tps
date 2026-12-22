@@ -3,17 +3,15 @@
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
-#include "Components/WidgetSwitcher.h"
+#include "Components/Image.h"
+#include "Engine/Texture2D.h"
 
 namespace SkillRuneCardStyle
 {
-	const FLinearColor GoldText(0.95f, 0.78f, 0.44f, 1.0f);
-	const FLinearColor ParchmentText(0.91f, 0.92f, 0.87f, 1.0f);
-	const FLinearColor MutedText(0.46f, 0.54f, 0.56f, 1.0f);
-
-	const FLinearColor SelectedBg(0.115f, 0.225f, 0.245f, 0.98f);
-	const FLinearColor NormalBg(0.055f, 0.095f, 0.110f, 0.82f);
-	const FLinearColor LockedBg(0.042f, 0.060f, 0.070f, 0.62f);
+	const FLinearColor Gold(1.f, 0.80f, 0.40f);
+	const FLinearColor Silver(0.74f, 0.84f, 0.88f);
+	const FLinearColor Muted(0.46f, 0.57f, 0.62f);
+	const FLinearColor Line(0.46f, 0.58f, 0.64f, 0.90f);
 }
 
 void USkillRuneCardWidget::NativeConstruct()
@@ -39,89 +37,61 @@ void USkillRuneCardWidget::HandleSelectClicked()
 	OnRuneSelected.Broadcast(CachedRuneID);
 }
 
-void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState, bool bInPreviewSelected)
+void USkillRuneCardWidget::SetRuneState(const FSkillRuneViewState& InState, bool bInPreviewSelected, int32 Index, int32 Count, int32 ActiveIndex)
 {
+	using namespace SkillRuneCardStyle;
 	CachedRuneID = InState.RuneID;
+	const bool bActive = InState.bIsActive;
+	const bool bAvailable = InState.bIsLearned || InState.bCanLearn;
 
-	if (CardBorder)
+	// 每格左右各有半段横线。按半格编号，主干位于 Count，符文中心位于 2 * Index + 1。
+	const int32 ActiveCenter = 2 * ActiveIndex + 1;
+	const auto ArmColor = [Count, ActiveIndex, ActiveCenter](int32 Segment)
 	{
-		const FLinearColor Bg = bInPreviewSelected
-			? SkillRuneCardStyle::SelectedBg
-			: (!InState.bIsLearned
-				? SkillRuneCardStyle::LockedBg
-				: SkillRuneCardStyle::NormalBg);
-		CardBorder->SetBrushColor(Bg);
-	}
+		const bool bOnPath = ActiveIndex != INDEX_NONE && Segment >= FMath::Min(Count, ActiveCenter)
+			&& Segment < FMath::Max(Count, ActiveCenter);
+		return bOnPath ? Gold : Line;
+	};
+	LeftArm->SetVisibility(Index > 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+	RightArm->SetVisibility(Index + 1 < Count ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+	LeftArm->SetBrushColor(ArmColor(2 * Index));
+	RightArm->SetBrushColor(ArmColor(2 * Index + 1));
+	Stem->SetBrushColor(bActive ? Gold : Line);
 
-	// 允许点击未学习符文预览说明
-	if (SelectButton)
-	{
-		SelectButton->SetIsEnabled(true);
-	}
+	const FLinearColor Tint = bActive ? Gold : (bInPreviewSelected ? FLinearColor::White : (bAvailable ? Silver : Muted));
+	CardBorder->SetBrushColor(Tint);
+	RuneHalo->SetVisibility(bActive ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+	RuneMark->SetVisibility(bInPreviewSelected ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+	RuneMark->SetColorAndOpacity(bActive ? Gold : Silver);
 
-	if (RuneArt)
-	{
-		const FName ArtName(*FString::Printf(TEXT("Rune_%s"), *InState.RuneID.ToString()));
-		UWidget* Symbol = GetWidgetFromName(ArtName);
-		if (Symbol && Symbol->GetParent() == RuneArt.Get())
-		{
-			RuneArt->SetActiveWidget(Symbol);
-		}
-		else
-		{
-			RuneArt->SetActiveWidgetIndex(InState.bIsPlaceholder ? 0 : 1);
-		}
-		RuneArt->SetRenderOpacity(InState.bIsLearned || bInPreviewSelected ? 1.f : 0.62f);
-	}
-	else if (RuneGlyphText)
-	{
-		FString Glyph = InState.bIsPlaceholder ? TEXT("○") : TEXT("◆");
-		FLinearColor GlyphColor = !InState.bIsLearned
-			? SkillRuneCardStyle::MutedText
-			: (bInPreviewSelected ? SkillRuneCardStyle::GoldText : SkillRuneCardStyle::ParchmentText);
-		RuneGlyphText->SetText(FText::FromString(Glyph));
-		RuneGlyphText->SetColorAndOpacity(FSlateColor(GlyphColor));
-	}
+	const FText Label = InState.DisplayName.IsEmpty() ? FText::FromName(InState.RuneID) : InState.DisplayName;
+	RuneNameText->SetText(Label);
+	RuneNameText->SetColorAndOpacity(FSlateColor(Tint));
 
-	if (RuneNameText)
+	UTexture2D* Icon = InState.Icon.IsNull() ? nullptr : InState.Icon.LoadSynchronous();
+	RuneImage->SetVisibility(Icon ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+	RuneGlyphText->SetVisibility(Icon ? ESlateVisibility::Hidden : ESlateVisibility::HitTestInvisible);
+	if (Icon)
 	{
-		RuneNameText->SetText(InState.bIsPlaceholder ? FText::FromString(TEXT("待设计")) : InState.DisplayName);
-		const FLinearColor NameColor = bInPreviewSelected
-			? SkillRuneCardStyle::GoldText
-			: (!InState.bIsLearned
-				? SkillRuneCardStyle::MutedText
-				: SkillRuneCardStyle::ParchmentText);
-		RuneNameText->SetColorAndOpacity(FSlateColor(NameColor));
+		RuneImage->SetBrushFromTexture(Icon, false);
+		RuneImage->SetColorAndOpacity(bActive || bInPreviewSelected ? FLinearColor::White : (bAvailable ? Silver : Muted));
+	}
+	else
+	{
+		RuneGlyphText->SetText(FText::FromString(Label.ToString().Left(1)));
+		RuneGlyphText->SetColorAndOpacity(FSlateColor(Tint));
 	}
 
-	if (StatusText)
+	FString Status;
+	if (bActive) Status = TEXT("激活中");
+	else if (InState.bIsLearned) Status = TEXT("已学习 · 点击切换");
+	else if (InState.bCanLearn) Status = TEXT("可学习 · 1 点");
+	else if (InState.bMeetsSkillLevel) Status = TEXT("可学习 · 缺少技能点");
+	else Status = FString::Printf(TEXT("技能 %d 级可学"), InState.UnlockLevel);
+	FString Tip = FString::Printf(TEXT("%s（%s）"), *Label.ToString(), *Status);
+	if (!InState.Description.IsEmpty())
 	{
-		FString StatusStr;
-		FLinearColor StatusColor = SkillRuneCardStyle::MutedText;
-		if (InState.bIsPlaceholder)
-		{
-			StatusStr = TEXT("待设计");
-		}
-		else if (InState.bIsActive)
-		{
-			StatusStr = TEXT("激活中");
-			StatusColor = SkillRuneCardStyle::GoldText;
-		}
-		else if (InState.bIsLearned)
-		{
-			StatusStr = TEXT("已学习");
-		}
-		else
-		{
-			StatusStr = FString::Printf(TEXT("技能 %d 级可学"), InState.UnlockLevel);
-		}
-		StatusText->SetText(FText::FromString(StatusStr));
-		StatusText->SetColorAndOpacity(FSlateColor(StatusColor));
+		Tip += TEXT("\n") + InState.Description.ToString();
 	}
-
-	// 横向紧凑符文卡不塞长说明文字，详细描述展示在下方通栏说明区
-	if (RuneDescText)
-	{
-		RuneDescText->SetVisibility(ESlateVisibility::Collapsed);
-	}
+	SelectButton->SetToolTipText(FText::FromString(Tip));
 }

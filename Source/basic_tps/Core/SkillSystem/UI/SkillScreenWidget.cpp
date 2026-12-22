@@ -267,11 +267,7 @@ void USkillScreenWidget::RefreshSkillColumns()
 		Column->SetSkillState(State, bSelected, bSelected ? SelectedRuneID : NAME_None);
 		Column->OnCardSelected.AddUniqueDynamic(this, &USkillScreenWidget::HandleSkillSelected);
 		Column->OnRuneClicked.AddUniqueDynamic(this, &USkillScreenWidget::HandleRuneClicked);
-		if (UHorizontalBoxSlot* BoxSlot = SkillStripBox->AddChildToHorizontalBox(Column))
-		{
-			BoxSlot->SetPadding(FMargin(18.0f, 0.0f));
-			BoxSlot->SetVerticalAlignment(VAlign_Top);
-		}
+		SkillStripBox->AddChildToHorizontalBox(Column);
 	}
 }
 

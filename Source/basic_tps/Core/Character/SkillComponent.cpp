@@ -352,6 +352,27 @@ void USkillComponent::StartSkillCooldown(int32 SkillID)
 	State.LastRechargeStartTime = GetWorld()->GetTimeSeconds();
 }
 
+void USkillComponent::ResetSkillCooldown(int32 SkillID)
+{
+	if (SkillID <= 0)
+	{
+		return;
+	}
+	if (FSkillChargeState* State = SkillChargeStateMap.Find(SkillID))
+	{
+		const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+		const float FullTime = Now - static_cast<float>(FMath::Max(1, State->MaxCharges)) * State->RechargeDuration;
+		if (FullTime > 0.0f)
+		{
+			State->LastRechargeStartTime = FullTime;
+		}
+		else
+		{
+			SkillChargeStateMap.Remove(SkillID);
+		}
+	}
+}
+
 bool USkillComponent::IsSkillReady(int32 SkillID) const
 {
 	// 如果没有记录，默认技能是好的

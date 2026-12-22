@@ -1,5 +1,6 @@
 #include "SkillAreaHit.h"
 
+#include "Algo/Sort.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "basic_tps/Core/Character/CombatCharacter.h"
@@ -28,14 +29,23 @@ namespace SkillAreaHit
 		World->OverlapMultiByObjectType(Overlaps, Center, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
 			FCollisionShape::MakeSphere(Radius), Params);
 
-		TSet<ACombatCharacter*> Victims;
+		TSet<ACombatCharacter*> VictimSet;
 		for (const FOverlapResult& O : Overlaps)
 		{
 			ACombatCharacter* Victim = Cast<ACombatCharacter>(O.GetActor());
 			if (IsValid(Victim) && Victim->IsAlive() && IsHostile(Attacker, Victim))
 			{
-				Victims.Add(Victim);
+				VictimSet.Add(Victim);
 			}
+		}
+		TArray<ACombatCharacter*> Victims = VictimSet.Array();
+		if (Logic->AreaMaxTargets > 0 && Victims.Num() > Logic->AreaMaxTargets)
+		{
+			Algo::Sort(Victims, [Center](const ACombatCharacter* A, const ACombatCharacter* B)
+			{
+				return FVector::DistSquared2D(Center, A->GetActorLocation()) < FVector::DistSquared2D(Center, B->GetActorLocation());
+			});
+			Victims.SetNum(Logic->AreaMaxTargets);
 		}
 		for (ACombatCharacter* Victim : Victims)
 		{

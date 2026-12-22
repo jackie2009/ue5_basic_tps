@@ -7,6 +7,7 @@
 
 class UBorder;
 class UButton;
+class UHorizontalBox;
 class UImage;
 class UTextBlock;
 
@@ -15,7 +16,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnSkillNodeRuneEvent, int32, Skill
 
 /**
  * 技能面板中的单个技能竖列：
- * 顶部「已装备」徽标 + 技能图标 + 技能名 Lv.X，向下连线依次为该技能的两个符文节点（点击查看 / 学习 / 切换）。
+ * 顶部展示装备状态和技能信息，下面按配置顺序横排符文分支。
  * 布局与视觉在 WBP_SkillNodeCard 蓝图里编辑。
  */
 UCLASS(Abstract)
@@ -48,37 +49,11 @@ public:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> StatusText;
 
-	// ---- 第 1 个符文节点 ----
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UBorder> Line1;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWidget> RuneTree;
 
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UImage> RuneHalo1;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UBorder> Rune1Border;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UImage> Rune1Image;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> Rune1FallbackText;
-
-	// ---- 第 2 个符文节点 ----
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UBorder> Line2;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UImage> RuneHalo2;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UBorder> Rune2Border;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UImage> Rune2Image;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> Rune2FallbackText;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UHorizontalBox> RuneRow;
 
 	UPROPERTY(BlueprintAssignable, Category = "SkillCard")
 	FOnSkillNodeEvent OnCardSelected;
@@ -94,15 +69,13 @@ public:
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
-	/** 整张卡被 CardButton 覆盖，符文节点的点击要在隧道阶段先截获 */
-	virtual FReply NativeOnPreviewMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
 private:
-	void ApplyRuneNode(const FSkillRuneViewState* Rune, bool bPreviewed, UBorder* Line, UImage* RuneHalo, UBorder* RuneBorder, UImage* RuneImg, UTextBlock* RuneFallback);
-
 	UFUNCTION()
 	void HandleCardClicked();
 
+	UFUNCTION()
+	void HandleRuneClicked(FName RuneID);
+
 	int32 CachedSkillID = 0;
-	FName CachedRuneIDs[2];
 };

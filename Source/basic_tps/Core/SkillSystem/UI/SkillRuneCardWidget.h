@@ -7,44 +7,22 @@
 
 class UBorder;
 class UButton;
+class UImage;
 class UTextBlock;
-class UWidgetSwitcher;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSkillRuneSelected, FName, RuneID);
 
-/**
- * 暗黑3 式横向符文选择条里的单个紧凑符文卡（无符文 / 技能符文）。
- * 点击任何符文（含未学习）均可在下方通栏预览完整效果与首饰强化数值，最后由「确认」按钮提交。
- * 对应正式蓝图：/Game/UI/Skill/WBP_SkillRuneCard
- */
+/** WBP_SkillRuneCard 是符文横排中的一格，包含两侧连线、图标和可点击的名称。 */
 UCLASS(Abstract)
 class BASIC_TPS_API USkillRuneCardWidget : public UUserWidget
 {
 	GENERATED_BODY()
 
 public:
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UBorder> CardBorder;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> SelectButton;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> RuneGlyphText;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> RuneNameText;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> StatusText;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> RuneDescText;
-
 	UPROPERTY(BlueprintAssignable, Category = "SkillRuneCard")
 	FOnSkillRuneSelected OnRuneSelected;
 
-	void SetRuneState(const FSkillRuneViewState& InState, bool bInPreviewSelected);
+	void SetRuneState(const FSkillRuneViewState& InState, bool bInPreviewSelected, int32 Index, int32 Count, int32 ActiveIndex);
 
 	FName GetRuneID() const { return CachedRuneID; }
 
@@ -56,9 +34,35 @@ private:
 	UFUNCTION()
 	void HandleSelectClicked();
 
-	/** 子控件按 Rune_<RuneID> 命名，首项为基础效果，第二项为新符文的备用图标。 */
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UWidgetSwitcher> RuneArt;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UBorder> LeftArm;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UBorder> RightArm;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UBorder> Stem;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> SelectButton;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UBorder> CardBorder;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UImage> RuneImage;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UImage> RuneHalo;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UImage> RuneMark;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> RuneGlyphText;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> RuneNameText;
 
 	FName CachedRuneID;
 };
