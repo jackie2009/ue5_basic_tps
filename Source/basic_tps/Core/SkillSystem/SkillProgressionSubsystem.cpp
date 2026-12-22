@@ -731,6 +731,7 @@ void USkillProgressionSubsystem::CollectActiveRunes(int32 SkillID, int32 SlotInd
 	const auto* Config = GetConfig();
 	if (!Config) return;
 	const bool bPassive = Logic && Logic->bEquipmentCast;
+	ESkillMechanic ActiveRuneTag = ESkillMechanic::None;
 	if (!bPassive && SkillID > 0)
 	{
 		const FName ActiveRuneID = GetActiveSkillRune(SkillID);
@@ -738,6 +739,7 @@ void USkillProgressionSubsystem::CollectActiveRunes(int32 SkillID, int32 SlotInd
 		if (ActiveRune && ActiveRune->SkillID == SkillID && GetSkillLevel(SkillID) >= GetRuneUnlockSkillLevel())
 		{
 			OutRunes.Emplace(ActiveRune, 1);
+			ActiveRuneTag = ActiveRune->RequiredTag;
 		}
 		if (!Logic)
 		{
@@ -752,7 +754,9 @@ void USkillProgressionSubsystem::CollectActiveRunes(int32 SkillID, int32 SlotInd
 	{
 		if (Rune.bPassiveOnly && !bPassive) continue;
 		if (Rune.SlotIndex >= 0 && Rune.SlotIndex != SlotIndex) continue;
-		if (Rune.RequiredTag != ESkillMechanic::None && (!Logic || !Logic->SkillTags.Contains(Rune.RequiredTag))) continue;
+		const bool bHasTag = (Logic && Logic->SkillTags.Contains(Rune.RequiredTag))
+			|| (ActiveRuneTag != ESkillMechanic::None && ActiveRuneTag == Rune.RequiredTag);
+		if (Rune.RequiredTag != ESkillMechanic::None && !bHasTag) continue;
 		const int32 Tier = JewelryTier(Rune.RuneID);
 		if (Tier) OutRunes.Emplace(&Rune, Tier);
 	}
@@ -1161,7 +1165,14 @@ bool USkillProgressionSubsystem::BuildSkillViewState(int32 SkillID, FSkillNodeVi
 	if (const auto* Template = USkillComponent::LoadSkillLogicCDO(Vo))
 	{
 		OutState.LevelBonusSummary = FormatLevelBonusSummary(Template);
-		for (ESkillMechanic Tag : Template->SkillTags)
+		TArray<ESkillMechanic> EffectiveTags = Template->SkillTags;
+		const FName ActiveRuneID = GetActiveSkillRune(Entry->SkillID);
+		const FWarRuneEntry* ActiveRune = ActiveRuneID.IsNone() ? nullptr : Config->FindSkillRune(ActiveRuneID);
+		if (ActiveRune && ActiveRune->RequiredTag != ESkillMechanic::None && !EffectiveTags.Contains(ActiveRune->RequiredTag))
+		{
+			EffectiveTags.Add(ActiveRune->RequiredTag);
+		}
+		for (ESkillMechanic Tag : EffectiveTags)
 		{
 			OutState.TagLabels += SkillTagLabel(Tag);
 			for (const auto& Rune : Config->GeneralWarRunes)
