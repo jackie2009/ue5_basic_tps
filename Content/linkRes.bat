@@ -20,6 +20,8 @@ NPC_Characters_Pack
 RocksBoulders2
 TwistedTrees
 AnchientRuins
+Skeleton_Guard
+Reaper
 # RocksBoulders
 # Foliage_Sets
 # OldMines

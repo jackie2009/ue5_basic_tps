@@ -5,6 +5,15 @@
 | [Medieval Steel Warhammer](https://sketchfab.com/3d-models/medieval-steel-warhammer-85caa1dc806c46fb9d256572fcd5854a)（钢制战锤） | [Peter Nox](https://sketchfab.com/Peter.Nox) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)（发布时必须署名） | `/Game/Items/Weapons/hammer_010/medieval_steel_warhammer/` |
 | [GA Free_251_The Shrewd Scoundrel](https://sketchfab.com/3d-models/ga-free-251-the-shrewd-scoundrel-8d4a8044ab7b4a7e84357efa8698d83e)（营地赌博商，原作者标注为 AI 生成） | [Galaxy Abundant](https://sketchfab.com/galaxyabundant) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)（发布时须署名，已减面、绑定、制作待机动画并调整材质） | `/Game/Thornfall/Camp/Gambler/` |
 
+## 来源待补
+
+以下素材的作者、来源链接和许可尚未登记，发布前必须补全。
+
+| 资源 | 用途与修改 | 项目内位置 |
+|---|---|---|
+| Reaper | 第一章第三关 Boss。沿用自带动作，另制蒙太奇 | `/Game/Reaper/` |
+| Skeleton_Guard | 第一章第二关 Boss 的模型与武器。骨架增加了兼容骨架设置 | `/Game/Skeleton_Guard/` |
+
 ## 剑盾角色脚步音效
 
 `/Game/Combat/Hero/Footsteps/` 下的 `SW_Hero_Boot_01` 至 `SW_Hero_Boot_12` 由以下素材经剪辑、变调、均衡并混入合成低频制成。需要 WAV 时可从 Unreal Editor 导出。

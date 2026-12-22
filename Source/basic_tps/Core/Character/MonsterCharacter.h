@@ -98,6 +98,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
 	int32 MonsterBaseID = 0;
 
+	/** 关底怪：死亡后在原地打开去下一关的传送门。Boss 默认就会开门，精英守关时勾选 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat", meta = (DisplayName = "关底怪（死亡开传送门）"))
+	bool bStageGuardian = false;
+
 	/** 默认 Monster。刺犬魔等独立游荡单位用 Wild：技能仍按怪物结算，只是不响应骷髅的同伴呼叫 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
 	ECombatFaction Faction = ECombatFaction::Monster;

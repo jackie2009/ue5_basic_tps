@@ -949,8 +949,8 @@ void AMonsterCharacter::SelfOnDead()
 	PlayMonsterDeathFeedback();
 	Super::SelfOnDead();
 
-	// Boss 死亡 → 原地出现去下一关（最后一关为回营地）的传送门
-	if (CharacterDataComp && CharacterDataComp->bIsBoss)
+	// Boss 或关底怪死亡 → 原地出现去下一关（最后一关为回营地）的传送门
+	if (bStageGuardian || (CharacterDataComp && CharacterDataComp->bIsBoss))
 	{
 		UStageFlowSettings::HandleBossKilled(this);
 	}
