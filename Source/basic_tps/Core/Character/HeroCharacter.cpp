@@ -212,6 +212,15 @@ void AHeroCharacter::PreInitializeComponents()
 void AHeroCharacter::PostInitializeComponents()
 {
 	Super::PostInitializeComponents();
+	// 类默认对象只是配置模板；每个角色需要独立实例来保存武器连招状态。
+	for (auto& WeaponEntry : WeaponVisualCollection)
+	{
+		USkillLogicBase* SkillTemplate = WeaponEntry.Value.Get();
+		if (IsValid(SkillTemplate) && SkillTemplate->HasAnyFlags(RF_ClassDefaultObject))
+		{
+			WeaponEntry.Value = NewObject<USkillLogicBase>(this, SkillTemplate->GetClass());
+		}
+	}
 	SyncStaminaZoneConfig();
 }
 
