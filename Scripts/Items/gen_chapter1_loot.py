@@ -13,7 +13,7 @@
 import csv, io, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.normpath(os.path.join(HERE, "..", "..", "Plugins", "ItemSystem", "Content", "Data"))
+DATA = os.path.normpath(os.path.join(HERE, "..", "..", "Content", "ItemSystem", "Data"))
 if len(sys.argv) > 1:
     DATA = sys.argv[1]
 
@@ -27,34 +27,37 @@ SHARP_CRIT = "7:5"              # 04 文档：锐器底材自带暴击率 +5%
 BLUNT_PEN = "44:60"             # 钝器底材自带破甲 60%（对方护甲、格挡减伤只按 40% 生效）
 AXE_PEN = "44:35"               # 斧底材自带破甲 35%
 
-# (ID, 名字, EquipType, 等级, 防御, 伤害下限, 伤害上限, 格挡, 物理子类型, 格宽, 格高, 图标, 最低品质, 额外属性)
+# (ID, 名字, EquipType, 等级, 防御, 伤害下限, 伤害上限, 格挡, 物理子类型, 格宽, 格高, 图标, Avatar, 最低品质, 额外属性, 双手)
 # 武器/盾图标按各自 3D 轮廓单独绘制，宽高比和格子数一致
 ITEMS = [
     # ---------- T1（第一章前档）
-    (11071, "短剑",   7, T1_LV, 0, 4, 11, 0, SHARP, 1, 2, "Icons/201.png",  0, SHARP_CRIT),
-    (11072, "手斧",   7, T1_LV, 0, 6, 10, 0, SHARP, 2, 3, "Icons/2010.png", 0, SHARP_CRIT + ";" + AXE_PEN),
-    (11073, "木棒",   7, T1_LV, 0, 3, 10, 0, BLUNT, 1, 3, "Icons/206.png",  0, BLUNT_PEN),
-    (11110, "小圆盾", 11, T1_LV, 2, 0, 0, 12, 0, 2, 2, "Icons/801.png",  0, ""),
-    (11020, "粗布甲", 2, T1_LV, 3, 0, 0, 0, 0, 2, 3, "Icons/301.png",  0, ""),
-    (11010, "布帽",   1, T1_LV, 2, 0, 0, 0, 0, 2, 2, "Icons/401.png",  0, ""),
-    (11030, "皮手套", 3, T1_LV, 1, 0, 0, 0, 0, 2, 2, "Icons/508.png",  0, ""),
-    (11120, "布腰带", 12, T1_LV, 1, 0, 0, 0, 0, 2, 1, "Icons/50503.png", 0, ""),
-    (11040, "皮靴",   4, T1_LV, 2, 0, 0, 0, 0, 2, 2, "Icons/901.png",  0, ""),
-    # ---------- T2（第一章后档）
-    (12071, "弯刀",   7, T2_LV, 0, 7, 16, 0, SHARP, 1, 2, "Icons/203.png",  0, SHARP_CRIT),
-    (12074, "铁头锤", 7, T2_LV, 0, 10, 14, 0, BLUNT, 1, 3, "Icons/207.png",  0, BLUNT_PEN),
-    (12076, "权杖",   7, T2_LV, 0, 6, 18, 0, BLUNT, 1, 3, "Icons/209.png",  0, BLUNT_PEN),
-    (12110, "轻木盾", 11, T2_LV, 4, 0, 0, 16, 0, 2, 2, "Icons/802.png",  0, ""),
-    (12020, "皮甲",   2, T2_LV, 6, 0, 0, 0, 0, 2, 3, "Icons/302.png",  0, ""),
-    (12010, "皮帽",   1, T2_LV, 4, 0, 0, 0, 0, 2, 2, "Icons/402.png",  0, ""),
-    (12040, "重皮靴", 4, T2_LV, 3, 0, 0, 0, 0, 2, 2, "Icons/902.png",  0, ""),
-    (12050, "铜戒指", 5, T2_LV, 0, 0, 0, 0, 0, 1, 1, "Icons/782.png",  1, ""),   # 08：首饰最低魔法（白→蓝，不重抽）
+    (11071, "短剑",   7, T1_LV, 0, 4, 9,  0, SHARP, 1, 2, "Icons/201.png",  "BP_Sword_01",  0, SHARP_CRIT, 0),
+    (11072, "手斧",   7, T1_LV, 0, 5, 9,  0, SHARP, 2, 3, "Icons/2010.png", "BP_Axe",       0, SHARP_CRIT + ";" + AXE_PEN, 0),
+    (11073, "木棒",   7, T1_LV, 0, 3, 9,  0, BLUNT, 1, 3, "Icons/206.png",  "BP_Hammer_01", 0, BLUNT_PEN, 0),
+    (11110, "小圆盾", 11, T1_LV, 2, 0, 0, 12, 0, 2, 2, "Icons/801.png",  "BP_Shield_01", 0, "", 0),
+    (11020, "粗布甲", 2, T1_LV, 3, 0, 0, 0, 0, 2, 3, "Icons/301.png",  "",             0, "", 0),
+    (11010, "布帽",   1, T1_LV, 2, 0, 0, 0, 0, 2, 2, "Icons/401.png",  "",             0, "", 0),
+    (11030, "皮手套", 3, T1_LV, 1, 0, 0, 0, 0, 2, 2, "Icons/508.png",  "",             0, "", 0),
+    (11120, "布腰带", 12, T1_LV, 1, 0, 0, 0, 0, 2, 1, "Icons/50503.png","",            0, "", 0),
+    (11040, "皮靴",   4, T1_LV, 2, 0, 0, 0, 0, 2, 2, "Icons/901.png",  "",             0, "", 0),
+    # ---------- T2（第一章后档；双手武器跳过 T1 直接进入 T2）
+    (12071, "弯刀",     7, T2_LV, 0, 7,  16, 0, SHARP, 1, 2, "Icons/203.png",  "BP_Sword_02",     0, SHARP_CRIT, 0),
+    (12072, "双手战斧", 7, T2_LV, 0, 11, 19, 0, SHARP, 2, 4, "Icons/2011.png", "BP_2H_Axe_01",    0, SHARP_CRIT + ";" + AXE_PEN, 1),
+    (12074, "钉头锤",   7, T2_LV, 0, 10, 14, 0, BLUNT, 1, 3, "Icons/207.png",  "BP_Hammer_02",    0, BLUNT_PEN, 0),
+    (12075, "双手战锤", 7, T2_LV, 0, 12, 18, 0, BLUNT, 2, 4, "Icons/205.png",  "BP_2H_Hammer_01", 0, BLUNT_PEN, 1),
+    (12076, "翼棱锤",   7, T2_LV, 0, 6,  18, 0, BLUNT, 1, 3, "Icons/209.png",  "BP_Hammer_03",    0, BLUNT_PEN, 0),
+    (12077, "双手大剑", 7, T2_LV, 0, 9,  21, 0, SHARP, 2, 4, "Icons/2012.png", "BP_2H_Sword_01",  0, SHARP_CRIT, 1),
+    (12110, "轻木盾",   11, T2_LV, 4, 0, 0, 16, 0, 2, 2, "Icons/802.png",  "BP_Shield_02",    0, "", 0),
+    (12020, "皮甲",     2, T2_LV, 6, 0, 0, 0, 0, 2, 3, "Icons/302.png",  "",                0, "", 0),
+    (12010, "皮帽",     1, T2_LV, 4, 0, 0, 0, 0, 2, 2, "Icons/402.png",  "",                0, "", 0),
+    (12040, "重皮靴",   4, T2_LV, 3, 0, 0, 0, 0, 2, 2, "Icons/902.png",  "",                0, "", 0),
+    (12050, "铜戒指",   5, T2_LV, 0, 0, 0, 0, 0, 1, 1, "Icons/782.png",  "",                1, "", 0),   # 08：首饰最低魔法（白→蓝，不重抽）
 ]
 CH1_IDS = {r[0] for r in ITEMS}
 
 # ============================================================================ 07 第 5 节
 # 战斗类别 / 部位 → {档次: [底材]}
-WEAPON = {"剑": {1: [11071], 2: [12071]}, "斧": {1: [11072]}, "钝器": {1: [11073], 2: [12074, 12076]}}
+WEAPON = {"剑": {1: [11071], 2: [12071, 12077]}, "斧": {1: [11072], 2: [12072]}, "钝器": {1: [11073], 2: [12074, 12075, 12076]}}
 SHIELD = {"盾": {1: [11110], 2: [12110]}}
 ARMOR = {"身体": {1: [11020], 2: [12020]}, "头盔": {1: [11010], 2: [12010]}, "手套": {1: [11030]},
          "腰带": {1: [11120]}, "鞋子": {1: [11040], 2: [12040]}}
@@ -164,13 +167,14 @@ def write_items():
     for r in old:   # 旧测试底材不再进入通用随机掉落（测试、专属池、prop 命令照常可用）
         r[col["CanWorldDrop"]] = "0"
     new = []
-    for (i, name, et, lv, ac, dc, dc2, blk, pt, cx, cy, icon, qmin, extra) in ITEMS:
+    for (i, name, et, lv, ac, dc, dc2, blk, pt, cx, cy, icon, avatar, qmin, extra, twoh) in ITEMS:
         r = [""] * len(header)
         vals = {"---": i, "ID": i, "Name": name, "EquipType": et, "Level": lv, "Ac": ac, "Dc": dc, "Dc2": dc2, "Block": blk,
-                "PhysType": pt, "CellSizeX": cx, "CellSizeY": cy, "Icon": icon, "Desc": "", "QualityMin": qmin,
-                "HiQualityScale": 100, "ExtraAttributes": extra, "DropWeight": 100, "CanWorldDrop": 1}
+                "PhysType": pt, "CellSizeX": cx, "CellSizeY": cy, "Icon": icon, "Avatar": avatar, "Desc": "", "QualityMin": qmin,
+                "HiQualityScale": 100, "ExtraAttributes": extra, "DropWeight": 100, "CanWorldDrop": 1, "TwoHanded": twoh}
         for k, v in vals.items():
-            r[col[k]] = str(v)
+            if k in col:
+                r[col[k]] = str(v)
         new.append(r)
     buf = io.StringIO()
     csv.writer(buf, lineterminator="\n").writerows([header] + new + old)   # 新底材放最前：测试种子装备取每个部位的第一件

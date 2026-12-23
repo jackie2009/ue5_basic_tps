@@ -44,6 +44,24 @@ void USkillComponent::BeginPlay()
 
 namespace SkillComponentInternal
 {
+	static int32 ReadOwnerWeaponType(const AActor* OwnerActor, int32 Fallback = 1)
+	{
+		if (!OwnerActor) return Fallback;
+		if (const FProperty* Prop = FindFProperty<FProperty>(OwnerActor->GetClass(), TEXT("CurrentWeaponType")))
+		{
+			const void* Ptr = Prop->ContainerPtrToValuePtr<void>(OwnerActor);
+			if (const FEnumProperty* EP = CastField<FEnumProperty>(Prop))
+			{
+				return static_cast<int32>(EP->GetUnderlyingProperty()->GetSignedIntPropertyValue(Ptr));
+			}
+			if (const FNumericProperty* NP = CastField<FNumericProperty>(Prop))
+			{
+				return static_cast<int32>(NP->GetSignedIntPropertyValue(Ptr));
+			}
+		}
+		return Fallback;
+	}
+
 	bool ResolveWeaponSwingFinishTime(const UAnimMontage* Montage, float& OutTime)
 	{
 		if (!Montage) return false;
@@ -195,6 +213,8 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Res
     if (!SkillVo || !IsSkillReady(SkillID)) return false;
     if (SkillVo->CD > 0 && Attacker->CharacterDataComp->ActionTags.HasTag(FCombatTags::State_LockSkill)) return false;
 
+    USkillLogicBase* SkillLogicTemplate = FindSkillLogicTemplate(SkillVo, CurrentWeaponType);
+
     auto* HeroAttacker = Cast<AHeroCharacter>(Attacker);
     const bool bIsOffensiveSkill = SkillVo->EffectType > 0;
     int32 HeroStaminaCost = FMath::Max(0, SkillVo->Spell);
@@ -213,8 +233,12 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Res
                 }
             }
         }
-        // 仅普攻在表格 Spell <= 0 时回落到默认普攻体力消耗；其他技能填 0 即代表不消耗体力
-        if (HeroStaminaCost <= 0 && bIsNormalAttack)
+        // 技能逻辑覆写体力消耗优先；否则仅普攻在表格 Spell <= 0 时回落到默认普攻体力消耗
+        if (SkillLogicTemplate && SkillLogicTemplate->StaminaCostOverride > 0)
+        {
+            HeroStaminaCost = SkillLogicTemplate->StaminaCostOverride;
+        }
+        else if (HeroStaminaCost <= 0 && bIsNormalAttack)
         {
             HeroStaminaCost = HeroAttacker->DefaultAttackStaminaCost;
         }
@@ -241,7 +265,7 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Res
     }
 
     // Resolve and validate the logic before committing mana or a charge.
-    USkillLogicBase* SkillLogicData = FindSkillLogicTemplate(SkillVo, CurrentWeaponType);
+    USkillLogicBase* SkillLogicData = SkillLogicTemplate;
     if (IsValid(SkillLogicData) && SkillLogicData->HasAnyFlags(RF_ClassDefaultObject))
     {
         SkillLogicData = NewObject<USkillLogicBase>(Attacker, SkillLogicData->GetClass());
@@ -401,7 +425,8 @@ bool USkillComponent::CanCastSkillNow(int32 SkillID) const
 	{
 		return false;
 	}
-	const USkillLogicBase* Logic = FindSkillLogicTemplate((*SkillLevels)[0], 1);
+	const int32 CurrentWeaponType = SkillComponentInternal::ReadOwnerWeaponType(Attacker, 1);
+	const USkillLogicBase* Logic = FindSkillLogicTemplate((*SkillLevels)[0], CurrentWeaponType);
 	return IsValid(Logic)
 		&& (!Logic->bRequireShield || USkillLogicBase::HasEquippedShield(Attacker))
 		&& Logic->CanCastSkill(Attacker);
@@ -419,7 +444,18 @@ USkillLogicBase* USkillComponent::FindSkillLogicTemplate(const FSkillBaseVo* Ski
 		const TObjectPtr<USkillLogicBase>* WeaponLogic = Hero ? Hero->WeaponVisualCollection.Find(CurrentWeaponType) : nullptr;
 		return WeaponLogic ? WeaponLogic->Get() : nullptr;
 	}
-	return LoadSkillLogicCDO(SkillVo);
+	USkillLogicBase* BaseLogic = LoadSkillLogicCDO(SkillVo);
+	if (BaseLogic)
+	{
+		if (const TSubclassOf<USkillLogicBase>* OverrideClass = BaseLogic->WeaponTypeSkillLogicOverrides.Find(CurrentWeaponType))
+		{
+			if (*OverrideClass && !(*OverrideClass)->HasAnyClassFlags(CLASS_Abstract | CLASS_Deprecated | CLASS_NewerVersionExists))
+			{
+				return (*OverrideClass)->GetDefaultObject<USkillLogicBase>();
+			}
+		}
+	}
+	return BaseLogic;
 }
 
 USkillLogicBase* USkillComponent::LoadSkillLogicCDO(const FSkillBaseVo* SkillVo)

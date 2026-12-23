@@ -125,6 +125,7 @@ void UItemDatabaseSubsystem::LoadCsv(const FString& FilePath)
 	const int32 cExtraAttrs = Col(TEXT("ExtraAttributes"));
 	const int32 cDropWeight = Col(TEXT("DropWeight"));
 	const int32 cCanWorldDrop = Col(TEXT("CanWorldDrop"));
+	const int32 cTwoHanded = Col(TEXT("TwoHanded"));
 
 	for (int32 i = 1; i < Lines.Num(); ++i)
 	{
@@ -161,6 +162,7 @@ void UItemDatabaseSubsystem::LoadCsv(const FString& FilePath)
 		Row.ExtraAttributes = cExtraAttrs >= 0 ? ItemDatabaseInternal::ParseExtraAttributes(Str(cExtraAttrs)) : TArray<FIntPoint>();
 		Row.DropWeight = cDropWeight >= 0 ? FMath::Max(0, Int(cDropWeight, 100)) : 100;
 		Row.bCanWorldDrop = cCanWorldDrop >= 0 ? (Int(cCanWorldDrop, 1) != 0) : true;
+		Row.bTwoHanded = cTwoHanded >= 0 ? (Int(cTwoHanded, 0) != 0) : false;
 
 		Rows.Add(Row.ID, Row);
 		OrderedIDs.Add(Row.ID);
@@ -654,6 +656,8 @@ bool UItemDatabaseSubsystem::BuildItemTooltip(const FItemInstance& Item, FItemTo
 	Out.NameColor = GetQualityColor(Item.Quality);
 
 	const FText SlotName = !Row->IsEquipment() ? FText::GetEmpty()
+		: Row->IsTwoHandedWeapon()
+		? FText::FromString(TEXT("双手武器"))
 		: Row->EquipType == static_cast<int32>(EEquipSlot::Finger1)
 		? FText::FromString(TEXT("戒指"))
 		: StaticEnum<EEquipSlot>()->GetDisplayNameTextByValue(Row->EquipType);

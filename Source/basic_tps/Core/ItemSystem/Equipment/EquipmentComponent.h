@@ -30,6 +30,18 @@ public:
 	/** 道具的佩戴类型（0 = 不能装备） */
 	int32 GetEquipType(const FItemInstance& Item) const;
 
+	/** 该物品是否为双手武器 */
+	UFUNCTION(BlueprintPure, Category = "Equipment")
+	bool IsTwoHandedItem(const FItemInstance& Item) const;
+
+	/** 当前主手是否装备了双手武器 */
+	UFUNCTION(BlueprintPure, Category = "Equipment")
+	bool IsMainHandTwoHanded() const;
+
+	/** 穿戴 Item 到 TargetSlot 时会互斥卸下的另一槽位（如双手武器 ↔ 副手盾牌），无冲突返回 None */
+	UFUNCTION(BlueprintPure, Category = "Equipment")
+	EEquipSlot GetConflictingSlot(const FItemInstance& Item, EEquipSlot TargetSlot) const;
+
 	/** 自动选槽：戒指优先空的那个戒指位（同 Unity EquipOnAndPickupReplaced） */
 	UFUNCTION(BlueprintCallable, Category = "Equipment")
 	EEquipSlot ResolveSlot(const FItemInstance& Item) const;

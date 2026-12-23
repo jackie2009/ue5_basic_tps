@@ -117,6 +117,7 @@ void UEquipSlotWidget::EnsureIconKeepsAspect()
 void UEquipSlotWidget::Refresh()
 {
 	const FItemInstance Item = Equipment ? Equipment->GetItem(EquipSlot) : FItemInstance();
+	const bool bLockedByTwoHanded = (EquipSlot == EEquipSlot::SubHand) && Equipment && Equipment->IsMainHandTwoHanded();
 	EnsureIconKeepsAspect();
 	if (Icon)
 	{
@@ -130,12 +131,23 @@ void UEquipSlotWidget::Refresh()
 	{
 		const bool bShowSil = !Item.IsValid() && SilhouetteTexture != nullptr;
 		Placeholder->SetVisibility(bShowSil ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		if (bShowSil)
+		{
+			const FLinearColor Tint = bLockedByTwoHanded
+				? FLinearColor(SilhouetteTint.R * 0.35f, SilhouetteTint.G * 0.35f, SilhouetteTint.B * 0.35f, SilhouetteTint.A * 0.55f)
+				: SilhouetteTint;
+			Placeholder->SetColorAndOpacity(Tint);
+		}
 	}
 	if (Label)
 	{
-		Label->SetText(StaticEnum<EEquipSlot>()->GetDisplayNameTextByValue(static_cast<int64>(EquipSlot)));
-		const bool bShowLabel = !Item.IsValid() && SilhouetteTexture == nullptr;
+		const FText SlotLabelText = bLockedByTwoHanded
+			? FText::FromString(TEXT("双手占用"))
+			: StaticEnum<EEquipSlot>()->GetDisplayNameTextByValue(static_cast<int64>(EquipSlot));
+		Label->SetText(SlotLabelText);
+		const bool bShowLabel = !Item.IsValid() && (SilhouetteTexture == nullptr || bLockedByTwoHanded);
 		Label->SetVisibility(bShowLabel ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		Label->SetRenderOpacity(bLockedByTwoHanded ? 0.55f : 1.0f);
 	}
 }
 
@@ -149,21 +161,22 @@ void UEquipSlotWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		return;
 	}
 
-	FLinearColor Color = NormalColor;
+	const bool bLockedByTwoHanded = (EquipSlot == EEquipSlot::SubHand) && Equipment && Equipment->IsMainHandTwoHanded();
+	FLinearColor FrameTint = bLockedByTwoHanded ? FLinearColor(0.03f, 0.03f, 0.04f, 0.95f) : NormalColor;
 	if (Equipment)
 	{
 		const FItemInstance Equipped = Equipment->GetItem(EquipSlot);
 		if (Equipped.IsValid() && Equipped.Quality > 0)
 		{
-			Color = FMath::Lerp(NormalColor, UItemDatabaseSubsystem::GetQualityColor(Equipped.Quality), QualityTintStrength);
+			FrameTint = FMath::Lerp(NormalColor, UItemDatabaseSubsystem::GetQualityColor(Equipped.Quality), QualityTintStrength);
 		}
 	}
-	if (bMouseOver)
+	if (bMouseOver && !bLockedByTwoHanded)
 	{
 		// 在品质底色上等比例提亮 RGB，保留原来的色调和透明度。
-		Color *= FLinearColor(1.5f, 1.5f, 1.5f, 1.f);
+		FrameTint *= FLinearColor(1.5f, 1.5f, 1.5f, 1.f);
 	}
-	Frame->SetBrushColor(Color);
+	Frame->SetBrushColor(FrameTint);
 }
 
 FReply UEquipSlotWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)

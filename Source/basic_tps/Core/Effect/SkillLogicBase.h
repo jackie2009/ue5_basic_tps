@@ -65,6 +65,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cast", meta = (DisplayName = "需要持有盾牌"))
 	bool bRequireShield = false;
 
+	/** 按当前武器类型（E_EquipType 数值）替换为对应技能逻辑蓝图类 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cast", meta = (DisplayName = "按武器类型替换技能逻辑"))
+	TMap<int32, TSubclassOf<USkillLogicBase>> WeaponTypeSkillLogicOverrides;
+
+	/** 大于 0 时覆盖本次施法的体力消耗（用于区分单手/双手武器普攻耗体等） */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cast", meta = (DisplayName = "体力消耗覆写", ClampMin = "0"))
+	int32 StaminaCostOverride = 0;
+
+	/** 为真时跳过该技能专属符文加成（仍保留按标签生效的首饰通用战纹） */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cast", meta = (DisplayName = "忽略技能专属符文"))
+	bool bIgnoreSkillRunes = false;
+
 	/** 出招成功时使用。命中事件由伤害流程另行处理。 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cast", meta = (DisplayName = "攻击来源"))
 	ESkillAttackSource AttackSource = ESkillAttackSource::None;
@@ -153,11 +165,11 @@ public:
 	int32 ArmorPenetrationPercent = 0;
 
 	/** 破盾：命中举盾怪物直接击破盾防（无视格挡、触发破防动作并短暂禁用格挡）；同时无视英雄被动格挡 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damage", meta = (DisplayName = "破盾"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Damage", meta = (DisplayName = "破盾"))
 	bool bBreakGuard = false;
 
 	/** 高削韧打断：忽略目标普通韧性累计上限（PoiseHits），强行打断非霸体/非不可打断目标的出招 */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damage", meta = (DisplayName = "高削韧打断"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Damage", meta = (DisplayName = "高削韧打断"))
 	bool bHeavyStagger = false;
 
 	/** 不可被英雄的盾牌被动格挡（Boss 冲击波这类要靠跳跃 / 走位躲开的大招） */

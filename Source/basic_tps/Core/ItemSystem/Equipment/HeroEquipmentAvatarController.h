@@ -38,7 +38,7 @@ private:
 	void ApplyMainHandAvatar(int32 MainID);
 	void ApplySubHandAvatar(int32 SubID);
 	bool FindHeroMeleeWeapon(APawn* Hero, UClass* HintWeaponClass, int64& OutWeaponType, AActor*& OutWeapon) const;
-	bool SwapHeroMeleeWeapon(UClass* NewClass);
+	bool SwapHeroMeleeWeapon(UClass* NewClass, int64 TargetWeaponType);
 	bool SetHeroMeleeWeaponHidden(bool bHidden);
 	bool SwapHeroShield(UClass* NewClass);
 	void DestroySpawnedShield();

@@ -1,7 +1,26 @@
 #include "Logic/InventoryInteraction.h"
 
+#include "Engine/Engine.h"
 #include "Equipment/EquipmentComponent.h"
 #include "Inventory/InventoryGridComponent.h"
+
+namespace InventoryInteractionInternal
+{
+	static void NotifyEquipBlocked(EEquipSlot ConflictSlot)
+	{
+		if (!GEngine) return;
+		const TCHAR* Message = TEXT("背包空间不足，无法替换装备！");
+		if (ConflictSlot == EEquipSlot::SubHand)
+		{
+			Message = TEXT("背包空间不足，无法卸下副手盾牌！");
+		}
+		else if (ConflictSlot == EEquipSlot::MainHand)
+		{
+			Message = TEXT("背包空间不足，无法卸下双手武器！");
+		}
+		GEngine->AddOnScreenDebugMessage(-1, 2.5f, FColor::Red, Message);
+	}
+}
 
 void UInventoryInteraction::Initialize(UInventoryGridComponent* InBag, UEquipmentComponent* InEquipment)
 {
@@ -27,16 +46,24 @@ void UInventoryInteraction::ClearCarried()
 	OnCarryChanged.Broadcast();
 }
 
-bool UInventoryInteraction::PutIntoBag(const FItemInstance& Item, int32 PreferredAnchor)
+bool UInventoryInteraction::PutIntoBag(const FItemInstance& Item, int32 PreferredAnchor, int32* OutPlacedAnchor)
 {
+	if (OutPlacedAnchor) *OutPlacedAnchor = -1;
 	if (!Bag || !Item.IsValid()) return false;
-	int32 Overlap;
+	int32 Overlap = -1;
 	if (PreferredAnchor >= 0 && Bag->QueryPlace(Item, PreferredAnchor, Overlap) == EInventoryPlacement::Empty)
 	{
 		FItemInstance Dummy;
-		return Bag->PlaceAt(Item, PreferredAnchor, Dummy);
+		if (Bag->PlaceAt(Item, PreferredAnchor, Dummy))
+		{
+			if (OutPlacedAnchor) *OutPlacedAnchor = PreferredAnchor;
+			return true;
+		}
+		return false;
 	}
-	return Bag->AddItem(Item) >= 0;
+	const int32 PlacedAnchor = Bag->AddItem(Item);
+	if (OutPlacedAnchor) *OutPlacedAnchor = PlacedAnchor;
+	return PlacedAnchor >= 0;
 }
 
 EInventoryPlacement UInventoryInteraction::PreviewBagPlacement(int32 TargetAnchor, int32& OutOverlapAnchor) const
@@ -84,44 +111,123 @@ void UInventoryInteraction::HandleBagRightClick(int32 ClickedCell)
 	if (!Bag || !Equipment || IsCarrying()) return;
 
 	FItemInstance Item;
-	int32 Anchor;
+	int32 Anchor = -1;
 	if (!Bag->FindItemAtCell(ClickedCell, Item, Anchor)) return;
-	const EEquipSlot Slot = Equipment->ResolveSlot(Item);
-	if (Slot == EEquipSlot::None) return;
+	const EEquipSlot TargetSlot = Equipment->ResolveSlot(Item);
+	if (TargetSlot == EEquipSlot::None) return;
 
+	const EEquipSlot ConflictSlot = Equipment->GetConflictingSlot(Item, TargetSlot);
 	Bag->PickUpAtCell(Anchor, Item, Anchor);
-	FItemInstance Replaced;
-	if (!Equipment->Equip(Item, Slot, Replaced))
+
+	FItemInstance ConflictItem;
+	if (ConflictSlot != EEquipSlot::None)
 	{
+		Equipment->Unequip(ConflictSlot, ConflictItem);
+	}
+
+	FItemInstance Replaced;
+	if (!Equipment->Equip(Item, TargetSlot, Replaced))
+	{
+		if (ConflictItem.IsValid())
+		{
+			FItemInstance Dummy;
+			Equipment->Equip(ConflictItem, ConflictSlot, Dummy);
+		}
 		PutIntoBag(Item, Anchor);
 		return;
 	}
-	if (Replaced.IsValid() && !PutIntoBag(Replaced, Anchor))
+
+	int32 ReplacedAnchor = -1;
+	bool bFitAll = true;
+	if (Replaced.IsValid() && !PutIntoBag(Replaced, Anchor, &ReplacedAnchor))
 	{
-		// 换下来的装备放不进背包：整体回滚（同 Unity TryPlanEquipmentReplacement）
+		bFitAll = false;
+	}
+	if (bFitAll && ConflictItem.IsValid() && !PutIntoBag(ConflictItem, -1))
+	{
+		bFitAll = false;
+	}
+
+	if (!bFitAll)
+	{
+		// 换下来的装备放不进背包：整体原子回滚（含互斥卸下的副手/双手武器）
+		if (ReplacedAnchor >= 0)
+		{
+			FItemInstance RollbackItem;
+			int32 RollbackAnchor = -1;
+			Bag->PickUpAtCell(ReplacedAnchor, RollbackItem, RollbackAnchor);
+		}
 		FItemInstance Dummy;
-		Equipment->Equip(Replaced, Slot, Dummy);
+		if (Replaced.IsValid())
+		{
+			Equipment->Equip(Replaced, TargetSlot, Dummy);
+		}
+		else
+		{
+			Equipment->Unequip(TargetSlot, Dummy);
+		}
+		if (ConflictItem.IsValid())
+		{
+			Equipment->Equip(ConflictItem, ConflictSlot, Dummy);
+		}
 		PutIntoBag(Item, Anchor);
+		InventoryInteractionInternal::NotifyEquipBlocked(ConflictSlot);
 	}
 }
 
-void UInventoryInteraction::HandleEquipLeftClick(EEquipSlot Slot)
+void UInventoryInteraction::HandleEquipLeftClick(EEquipSlot TargetSlot)
 {
 	if (!Equipment) return;
 	if (!IsCarrying())
 	{
 		FItemInstance Item;
-		if (Equipment->Unequip(Slot, Item))
+		if (Equipment->Unequip(TargetSlot, Item))
 		{
-			SetCarried(Item, ECarrySource::Equipment, -1, Slot);
+			SetCarried(Item, ECarrySource::Equipment, -1, TargetSlot);
 		}
 		return;
 	}
 
-	if (!CanCarriedEquipTo(Slot)) return;
-	FItemInstance Replaced;
-	if (Equipment->Equip(Carried, Slot, Replaced))
+	if (!CanCarriedEquipTo(TargetSlot)) return;
+
+	const EEquipSlot ConflictSlot = Equipment->GetConflictingSlot(Carried, TargetSlot);
+	FItemInstance ConflictItem;
+	if (ConflictSlot != EEquipSlot::None)
 	{
+		if (!Bag)
+		{
+			InventoryInteractionInternal::NotifyEquipBlocked(ConflictSlot);
+			return;
+		}
+		const FItemInstance PendingConflict = Equipment->GetItem(ConflictSlot);
+		if (PendingConflict.IsValid() && Bag->FindFirstFit(Bag->GetItemSize(PendingConflict)) < 0)
+		{
+			InventoryInteractionInternal::NotifyEquipBlocked(ConflictSlot);
+			return;
+		}
+		Equipment->Unequip(ConflictSlot, ConflictItem);
+	}
+
+	FItemInstance Replaced;
+	if (Equipment->Equip(Carried, TargetSlot, Replaced))
+	{
+		if (ConflictItem.IsValid() && !PutIntoBag(ConflictItem, -1))
+		{
+			// 兜底回滚：背包无法容纳互斥卸下的物品
+			FItemInstance Dummy;
+			if (Replaced.IsValid())
+			{
+				Equipment->Equip(Replaced, TargetSlot, Dummy);
+			}
+			else
+			{
+				Equipment->Unequip(TargetSlot, Dummy);
+			}
+			Equipment->Equip(ConflictItem, ConflictSlot, Dummy);
+			InventoryInteractionInternal::NotifyEquipBlocked(ConflictSlot);
+			return;
+		}
+
 		if (Replaced.IsValid())
 		{
 			SetCarried(Replaced, ECarrySource::Bag, -1, EEquipSlot::None);
@@ -130,6 +236,11 @@ void UInventoryInteraction::HandleEquipLeftClick(EEquipSlot Slot)
 		{
 			ClearCarried();
 		}
+	}
+	else if (ConflictItem.IsValid())
+	{
+		FItemInstance Dummy;
+		Equipment->Equip(ConflictItem, ConflictSlot, Dummy);
 	}
 }
 
@@ -160,7 +271,9 @@ void UInventoryInteraction::CancelCarry()
 	if (!IsCarrying()) return;
 
 	bool bReturned = false;
-	if (Source == ECarrySource::Equipment && Equipment && !Equipment->GetItem(SourceSlot).IsValid())
+	if (Source == ECarrySource::Equipment && Equipment
+		&& !Equipment->GetItem(SourceSlot).IsValid()
+		&& Equipment->GetConflictingSlot(Carried, SourceSlot) == EEquipSlot::None)
 	{
 		FItemInstance Dummy;
 		bReturned = Equipment->Equip(Carried, SourceSlot, Dummy);

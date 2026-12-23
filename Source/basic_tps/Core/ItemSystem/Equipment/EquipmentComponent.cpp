@@ -31,6 +31,33 @@ int32 UEquipmentComponent::GetEquipType(const FItemInstance& Item) const
 	return Row ? Row->EquipType : 0;
 }
 
+bool UEquipmentComponent::IsTwoHandedItem(const FItemInstance& Item) const
+{
+	if (!Item.IsValid()) return false;
+	const UItemDatabaseSubsystem* DB = UItemDatabaseSubsystem::Get(this);
+	const FItemBaseRow* Row = DB ? DB->Find(Item.BaseID) : nullptr;
+	return Row && Row->IsTwoHandedWeapon();
+}
+
+bool UEquipmentComponent::IsMainHandTwoHanded() const
+{
+	return IsTwoHandedItem(GetItem(EEquipSlot::MainHand));
+}
+
+EEquipSlot UEquipmentComponent::GetConflictingSlot(const FItemInstance& Item, EEquipSlot TargetSlot) const
+{
+	if (!Item.IsValid()) return EEquipSlot::None;
+	if (TargetSlot == EEquipSlot::MainHand && IsTwoHandedItem(Item) && GetItem(EEquipSlot::SubHand).IsValid())
+	{
+		return EEquipSlot::SubHand;
+	}
+	if (TargetSlot == EEquipSlot::SubHand && IsMainHandTwoHanded())
+	{
+		return EEquipSlot::MainHand;
+	}
+	return EEquipSlot::None;
+}
+
 EEquipSlot UEquipmentComponent::ResolveSlot(const FItemInstance& Item) const
 {
 	const int32 Type = GetEquipType(Item);

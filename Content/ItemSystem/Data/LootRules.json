@@ -272,7 +272,7 @@
         },
         {
           "Type": "FixedItem",
-          "Weight": 33.333,
+          "Weight": 23.333,
           "ItemID": 11072,
           "ForcedQuality": -1
         },
@@ -284,20 +284,38 @@
         },
         {
           "Type": "FixedItem",
-          "Weight": 10.0,
+          "Weight": 5.0,
           "ItemID": 12071,
           "ForcedQuality": -1
         },
         {
           "Type": "FixedItem",
-          "Weight": 5.0,
+          "Weight": 10.0,
+          "ItemID": 12072,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 3.333,
           "ItemID": 12074,
           "ForcedQuality": -1
         },
         {
           "Type": "FixedItem",
-          "Weight": 5.0,
+          "Weight": 3.333,
+          "ItemID": 12075,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 3.333,
           "ItemID": 12076,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 5.0,
+          "ItemID": 12077,
           "ForcedQuality": -1
         }
       ]
@@ -435,7 +453,7 @@
         },
         {
           "Type": "FixedItem",
-          "Weight": 33.333,
+          "Weight": 10.0,
           "ItemID": 11072,
           "ForcedQuality": -1
         },
@@ -447,20 +465,38 @@
         },
         {
           "Type": "FixedItem",
-          "Weight": 23.333,
+          "Weight": 11.667,
           "ItemID": 12071,
           "ForcedQuality": -1
         },
         {
           "Type": "FixedItem",
-          "Weight": 11.667,
+          "Weight": 23.333,
+          "ItemID": 12072,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 7.778,
           "ItemID": 12074,
           "ForcedQuality": -1
         },
         {
           "Type": "FixedItem",
-          "Weight": 11.667,
+          "Weight": 7.778,
+          "ItemID": 12075,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 7.778,
           "ItemID": 12076,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 11.667,
+          "ItemID": 12077,
           "ForcedQuality": -1
         }
       ]
@@ -592,20 +628,38 @@
       "Entries": [
         {
           "Type": "FixedItem",
-          "Weight": 50.0,
+          "Weight": 16.667,
           "ItemID": 12071,
           "ForcedQuality": -1
         },
         {
           "Type": "FixedItem",
-          "Weight": 25.0,
+          "Weight": 33.333,
+          "ItemID": 12072,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 11.111,
           "ItemID": 12074,
           "ForcedQuality": -1
         },
         {
           "Type": "FixedItem",
-          "Weight": 25.0,
+          "Weight": 11.111,
+          "ItemID": 12075,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 11.111,
           "ItemID": 12076,
+          "ForcedQuality": -1
+        },
+        {
+          "Type": "FixedItem",
+          "Weight": 16.667,
+          "ItemID": 12077,
           "ForcedQuality": -1
         }
       ]

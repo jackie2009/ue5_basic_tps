@@ -61,7 +61,7 @@ public:
 private:
 	void SetCarried(const FItemInstance& Item, ECarrySource InSource, int32 InAnchor, EEquipSlot InSlot);
 	void ClearCarried();
-	bool PutIntoBag(const FItemInstance& Item, int32 PreferredAnchor);
+	bool PutIntoBag(const FItemInstance& Item, int32 PreferredAnchor, int32* OutPlacedAnchor = nullptr);
 
 	UPROPERTY()
 	TObjectPtr<UInventoryGridComponent> Bag;

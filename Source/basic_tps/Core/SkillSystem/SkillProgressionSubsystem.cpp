@@ -731,8 +731,9 @@ void USkillProgressionSubsystem::CollectActiveRunes(int32 SkillID, int32 SlotInd
 	const auto* Config = GetConfig();
 	if (!Config) return;
 	const bool bPassive = Logic && Logic->bEquipmentCast;
+	const bool bSkipSkillRunes = Logic && Logic->bIgnoreSkillRunes;
 	ESkillMechanic ActiveRuneTag = ESkillMechanic::None;
-	if (!bPassive && SkillID > 0)
+	if (!bPassive && !bSkipSkillRunes && SkillID > 0)
 	{
 		const FName ActiveRuneID = GetActiveSkillRune(SkillID);
 		const FWarRuneEntry* ActiveRune = ActiveRuneID.IsNone() ? nullptr : Config->FindSkillRune(ActiveRuneID);

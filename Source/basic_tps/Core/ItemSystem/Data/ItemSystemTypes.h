@@ -217,8 +217,13 @@ struct BASIC_TPS_API FItemBaseRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Loot")
 	bool bCanWorldDrop = true;
 
+	/** 是否为双手武器（仅对主手武器有效；穿戴时占用副手盾牌位） */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
+	bool bTwoHanded = false;
+
 	FIntPoint GetCellSize() const { return FIntPoint(FMath::Max(1, CellSizeX), FMath::Max(1, CellSizeY)); }
 	bool IsWeapon() const { return EquipType == static_cast<int32>(EEquipSlot::MainHand); }
+	bool IsTwoHandedWeapon() const { return IsWeapon() && bTwoHanded; }
 	bool IsShield() const { return EquipType == static_cast<int32>(EEquipSlot::SubHand); }
 	bool IsEquipment() const { return EquipType > 0; }
 };

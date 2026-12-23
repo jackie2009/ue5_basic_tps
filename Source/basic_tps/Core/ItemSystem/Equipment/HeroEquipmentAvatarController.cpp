@@ -16,6 +16,10 @@ DEFINE_LOG_CATEGORY_STATIC(LogHeroEquipmentAvatar, Log, All);
 namespace HeroEquipmentAvatarInternal
 {
 	static const FName ShieldAttachSocket(TEXT("shield_l"));
+	static const FName MainHandAttachSocket(TEXT("weapon_r"));
+	static constexpr int64 EmptyWeaponType = 0;
+	static constexpr int64 OneHandedWeaponType = 1;
+	static constexpr int64 TwoHandedWeaponType = 4;
 
 	int64 ReadInt(const FProperty* Prop, const void* Ptr)
 	{
@@ -187,6 +191,10 @@ void UHeroEquipmentAvatarController::ApplyMainHandAvatar(int32 MainID)
 	{
 		if (SetHeroMeleeWeaponHidden(true))
 		{
+			if (APawn* Hero = PC.IsValid() ? PC->GetPawn() : nullptr)
+			{
+				HeroEquipmentAvatarInternal::CallBP(Hero, TEXT("ApplyWeaponAnimLayer"), nullptr, HeroEquipmentAvatarInternal::EmptyWeaponType);
+			}
 			LastAppliedMainHandID = 0;
 		}
 		return;
@@ -195,9 +203,14 @@ void UHeroEquipmentAvatarController::ApplyMainHandAvatar(int32 MainID)
 	const UItemDatabaseSubsystem* DB = UItemDatabaseSubsystem::Get(Equipment);
 	if (!DB) return;
 
+	const FItemBaseRow* Row = DB->Find(MainID);
+	const int64 TargetWeaponType = (Row && Row->IsTwoHandedWeapon())
+		? HeroEquipmentAvatarInternal::TwoHandedWeaponType
+		: HeroEquipmentAvatarInternal::OneHandedWeaponType;
+
 	if (UClass* NewClass = DB->ResolveAvatarClass(MainID))
 	{
-		if (SwapHeroMeleeWeapon(NewClass))
+		if (SwapHeroMeleeWeapon(NewClass, TargetWeaponType))
 		{
 			LastAppliedMainHandID = MainID;
 		}
@@ -310,7 +323,7 @@ bool UHeroEquipmentAvatarController::SetHeroMeleeWeaponHidden(bool bHidden)
 	return true;
 }
 
-bool UHeroEquipmentAvatarController::SwapHeroMeleeWeapon(UClass* NewClass)
+bool UHeroEquipmentAvatarController::SwapHeroMeleeWeapon(UClass* NewClass, int64 TargetWeaponType)
 {
 	APawn* Hero = PC.IsValid() ? PC->GetPawn() : nullptr;
 	FMapProperty* MapProp = Hero ? FindFProperty<FMapProperty>(Hero->GetClass(), TEXT("EquippedWeapons")) : nullptr;
@@ -320,9 +333,9 @@ bool UHeroEquipmentAvatarController::SwapHeroMeleeWeapon(UClass* NewClass)
 		return false;
 	}
 
-	int64 WeaponType = -1;
+	int64 OldWeaponType = -1;
 	AActor* OldWeapon = nullptr;
-	if (!FindHeroMeleeWeapon(Hero, NewClass, WeaponType, OldWeapon))
+	if (!FindHeroMeleeWeapon(Hero, NewClass, OldWeaponType, OldWeapon))
 	{
 		if (!Hero->HasActorBegunPlay())
 		{
@@ -330,9 +343,8 @@ bool UHeroEquipmentAvatarController::SwapHeroMeleeWeapon(UClass* NewClass)
 			return false;
 		}
 
-		// Pawn 已 BeginPlay 但 EquippedWeapons 中没有近战武器时，兜底直接 Equip + DrawWeapon 到默认近战槽位 (0)
-		constexpr int64 DefaultMeleeWeaponType = 0;
-		if (!HeroEquipmentAvatarInternal::CallBP(Hero, TEXT("Equip"), NewClass, DefaultMeleeWeaponType))
+		// Pawn 已 BeginPlay 但 EquippedWeapons 中没有近战武器时，直接 Equip + DrawWeapon 到目标槽位
+		if (!HeroEquipmentAvatarInternal::CallBP(Hero, TEXT("Equip"), NewClass, TargetWeaponType))
 		{
 			UE_LOG(LogHeroEquipmentAvatar, Warning, TEXT("没找到英雄当前的近战武器且没有 Equip 函数，跳过主手武器切换"));
 			return false;
@@ -341,7 +353,7 @@ bool UHeroEquipmentAvatarController::SwapHeroMeleeWeapon(UClass* NewClass)
 		FScriptMapHelper Map(MapProp, MapProp->ContainerPtrToValuePtr<void>(Hero));
 		for (FScriptMapHelper::FIterator It(Map); It; ++It)
 		{
-			if (HeroEquipmentAvatarInternal::ReadInt(Map.GetKeyProperty(), Map.GetKeyPtr(It)) == DefaultMeleeWeaponType)
+			if (HeroEquipmentAvatarInternal::ReadInt(Map.GetKeyProperty(), Map.GetKeyPtr(It)) == TargetWeaponType)
 			{
 				if (AActor* NewWeapon = Cast<AActor>(CastField<FObjectPropertyBase>(Map.GetValueProperty())->GetObjectPropertyValue(Map.GetValuePtr(It))))
 				{
@@ -350,21 +362,44 @@ bool UHeroEquipmentAvatarController::SwapHeroMeleeWeapon(UClass* NewClass)
 			}
 		}
 
-		HeroEquipmentAvatarInternal::CallBP(Hero, TEXT("DrawWeapon"), nullptr, DefaultMeleeWeaponType);
-		UE_LOG(LogHeroEquipmentAvatar, Log, TEXT("英雄近战武器已初始化并装备为 %s"), *NewClass->GetName());
+		HeroEquipmentAvatarInternal::CallBP(Hero, TEXT("UpdateCurrentWeapon"), nullptr, TargetWeaponType);
+		HeroEquipmentAvatarInternal::CallBP(Hero, TEXT("ApplyWeaponAnimLayer"), nullptr, TargetWeaponType);
+		UE_LOG(LogHeroEquipmentAvatar, Log, TEXT("英雄近战武器已初始化并装备为 %s (WeaponType=%lld)"), *NewClass->GetName(), TargetWeaponType);
 		return true;
 	}
 
-	if (OldWeapon->GetClass() == NewClass)
+	if (OldWeapon->GetClass() == NewClass && OldWeaponType == TargetWeaponType)
 	{
 		OldWeapon->SetActorHiddenInGame(false);
+		HeroEquipmentAvatarInternal::CallBP(Hero, TEXT("UpdateCurrentWeapon"), nullptr, TargetWeaponType);
+		HeroEquipmentAvatarInternal::CallBP(Hero, TEXT("ApplyWeaponAnimLayer"), nullptr, TargetWeaponType);
 		return true;
 	}
 
+	ACharacter* HeroChar = Cast<ACharacter>(Hero);
 	USceneComponent* AttachParent = OldWeapon->GetRootComponent() ? OldWeapon->GetRootComponent()->GetAttachParent() : nullptr;
-	const FName AttachSocket = OldWeapon->GetAttachParentSocketName();
+	FName AttachSocket = OldWeapon->GetAttachParentSocketName();
+	if (!AttachParent)
+	{
+		AttachParent = HeroChar ? static_cast<USceneComponent*>(HeroChar->GetMesh()) : Hero->GetRootComponent();
+		AttachSocket = HeroEquipmentAvatarInternal::MainHandAttachSocket;
+	}
 
-	if (!HeroEquipmentAvatarInternal::CallBP(Hero, TEXT("Equip"), NewClass, WeaponType))
+	if (OldWeaponType != TargetWeaponType)
+	{
+		FScriptMapHelper RemoveMap(MapProp, MapProp->ContainerPtrToValuePtr<void>(Hero));
+		for (FScriptMapHelper::FIterator It(RemoveMap); It; ++It)
+		{
+			if (HeroEquipmentAvatarInternal::ReadInt(RemoveMap.GetKeyProperty(), RemoveMap.GetKeyPtr(It)) == OldWeaponType)
+			{
+				RemoveMap.RemoveAt(It.GetInternalIndex());
+				RemoveMap.Rehash();
+				break;
+			}
+		}
+	}
+
+	if (!HeroEquipmentAvatarInternal::CallBP(Hero, TEXT("Equip"), NewClass, TargetWeaponType))
 	{
 		UE_LOG(LogHeroEquipmentAvatar, Warning, TEXT("英雄没有 Equip 函数，跳过主手武器切换"));
 		return false;
@@ -374,7 +409,7 @@ bool UHeroEquipmentAvatarController::SwapHeroMeleeWeapon(UClass* NewClass)
 	AActor* NewWeapon = nullptr;
 	for (FScriptMapHelper::FIterator It(Map); It; ++It)
 	{
-		if (HeroEquipmentAvatarInternal::ReadInt(Map.GetKeyProperty(), Map.GetKeyPtr(It)) == WeaponType)
+		if (HeroEquipmentAvatarInternal::ReadInt(Map.GetKeyProperty(), Map.GetKeyPtr(It)) == TargetWeaponType)
 		{
 			NewWeapon = Cast<AActor>(CastField<FObjectPropertyBase>(Map.GetValueProperty())->GetObjectPropertyValue(Map.GetValuePtr(It)));
 		}
@@ -392,15 +427,10 @@ bool UHeroEquipmentAvatarController::SwapHeroMeleeWeapon(UClass* NewClass)
 		OldWeapon->Destroy();
 	}
 
-	if (const FProperty* CurProp = FindFProperty<FProperty>(Hero->GetClass(), TEXT("CurrentWeaponType")))
-	{
-		if (HeroEquipmentAvatarInternal::ReadInt(CurProp, CurProp->ContainerPtrToValuePtr<void>(Hero)) == WeaponType)
-		{
-			HeroEquipmentAvatarInternal::CallBP(Hero, TEXT("UpdateCurrentWeapon"), nullptr, WeaponType);
-		}
-	}
+	HeroEquipmentAvatarInternal::CallBP(Hero, TEXT("UpdateCurrentWeapon"), nullptr, TargetWeaponType);
+	HeroEquipmentAvatarInternal::CallBP(Hero, TEXT("ApplyWeaponAnimLayer"), nullptr, TargetWeaponType);
 
-	UE_LOG(LogHeroEquipmentAvatar, Log, TEXT("英雄近战武器已换成 %s"), *NewClass->GetName());
+	UE_LOG(LogHeroEquipmentAvatar, Log, TEXT("英雄近战武器已换成 %s (WeaponType=%lld -> %lld)"), *NewClass->GetName(), OldWeaponType, TargetWeaponType);
 	return true;
 }
 
