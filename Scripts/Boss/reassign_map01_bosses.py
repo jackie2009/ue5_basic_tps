@@ -217,6 +217,17 @@ def tables():
             for k, v in {"---": row, "ID": str(sid), "MagName": cn, "desc": cn, "skillVisualDataID": "Enemy/Reaper/BP_SKLG_" + row}.items():
                 r[col[k]] = v
             body.append(r)
+        # 只复用法师火墙的技能表字段，施法蒙太奇与冷却由守墓卫独立配置。
+        for r in body:
+            if (r[col["ID"]] == str(WALL_ID)) != (r[0] == WALL_NAME):
+                raise RuntimeError("守墓卫火墙行名或技能 ID 冲突 " + r[0])
+        wall = list(next(r for r in body if r[col["ID"]] == "200126"))
+        wall[0] = WALL_NAME
+        wall[col["ID"]] = str(WALL_ID)
+        wall[col["MagName"]] = "守墓卫·敲盾火墙"
+        wall[col["skillVisualDataID"]] = "Enemy/SkelArmy/BP_SKLG_" + WALL_NAME
+        body = [r for r in body if r[0] != WALL_NAME]
+        body.append(wall)
         return body
 
     def monsters(col, body):
@@ -327,6 +338,47 @@ def reskin_marshal():
 
 
 # ---------------------------------------------------------------- 1-1 精英盾卫
+ELITE_SKILLS = "/Game/TableDataExtra/Skills/Enemy/SkelArmy"
+WALL_ID = 200114
+WALL_NAME = "SkelGuard_FireWall"
+
+
+def build_elite_firewall():
+    # 法师的施法动作与盾卫骨架不同。敲盾最低点在原动画约 0.29 秒，敲击声和落火同帧。
+    path = ELITE_SKILLS + "/AM_" + WALL_NAME
+    am = unreal.load_asset(path) if EAL.does_asset_exist(path) else EAL.duplicate_asset(ARMY + "/Montages/AM_Foot_BangShield", path)
+    am.modify()
+    am.set_editor_property("rate_scale", 0.75)
+    AL.remove_all_animation_notify_tracks(am)
+    AL.add_animation_notify_track(am, "SkillEvents", unreal.LinearColor(1.0, 0.4, 0.2, 1.0))
+    strike_time = 0.29
+    notify = AL.add_animation_notify_event(am, "SkillEvents", strike_time, unreal.load_class(None, K["AN_SKILL"]))
+    notify.set_editor_property("event_tag", gtag("SkillAnimEvent.SpawnExecuteEffect"))
+    sound = AL.add_animation_notify_event(am, "SkillEvents", strike_time, unreal.AnimNotify_PlaySound)
+    sound.set_editor_property("sound", cdo_of(unreal.load_asset(ELITE_BP)).get_editor_property("guard_sound"))
+    save(am)
+
+    path = ELITE_SKILLS + "/BP_SKLG_" + WALL_NAME
+    source = ELITE_SKILLS + "/BP_SKLG_SkelFire_FireWall"
+    bp = unreal.load_asset(path) if EAL.does_asset_exist(path) else EAL.duplicate_asset(source, path)
+    set_props(cdo_of(bp), skill_montage=am, base_harm=5)
+    finish_bp(bp)
+
+
+def configure_elite(c):
+    # 火墙参与近战抽招，贴身反击时和盾击二选一。敲盾不再用作无伤害的挑衅。
+    moves = [
+        make_move(200111, 0, 210, 2, 1.35, 80, 0.24, 0.46, 0.28, 240, counter=True),
+        make_move(200112, 0, 220, 2, 2.1, 55, 0.24, 0.50, 0.32, 190),
+        make_move(200113, 0, 255, 1.5, 2.6, 105, 0.24, 0.50, 0.28, 240, nxt=0, chance=0.45, ctime=0.75, armor=False),
+        make_move(WALL_ID, 0, 220, 5, 6.5, track=0.0, counter=True),
+    ]
+    set_props(c, monster_base_id=1119, stage_guardian=True, attack_moves=moves, guard_chance=0.6,
+              guard_counter_hits=1, poise_hits=1, attack_rounds_min=3, attack_rounds_max=4,
+              attack_delay_min=0.05, attack_delay_max=0.16, back_off_chance=0.1, taunt_chance=0.0,
+              run_speed=365.0, combat_walk_speed=195.0, aggro_radius=1300.0)
+
+
 def build_elite():
     if not EAL.does_asset_exist(ELITE_BP):
         EAL.duplicate_asset(ARMY + "/BP_SkelGuard", ELITE_BP)
@@ -336,8 +388,8 @@ def build_elite():
                   intensity=1800.0, attenuation_radius=260.0, light_color=unreal.Color(r=70, g=150, b=255, a=255), cast_shadows=False)
     BEL.compile_blueprint(bp)
     c = cdo_of(bp)
-    set_props(c, monster_base_id=1119, stage_guardian=True, guard_chance=0.6, poise_hits=8, attack_rounds_min=1, attack_rounds_max=2,
-              run_speed=345.0, combat_walk_speed=165.0, aggro_radius=1300.0)
+    build_elite_firewall()
+    configure_elite(c)
     finish_bp(bp)
     w("BP_SkelGuardElite 完成")
 
