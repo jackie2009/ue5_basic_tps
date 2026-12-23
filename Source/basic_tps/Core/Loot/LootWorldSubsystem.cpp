@@ -9,6 +9,8 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "Blueprint/UserWidget.h"
+#include "Components/WidgetComponent.h"
 #include "Inventory/InventoryGridComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Loot/LootGeneratorSubsystem.h"
@@ -156,6 +158,66 @@ ALootPickupActor* ULootWorldSubsystem::GetFocusedPickup()
 		FocusedPickup = FindNearestPickupForPlayer(PickupRadius);
 	}
 	return FocusedPickup.Get();
+}
+
+ALootPickupActor* ULootWorldSubsystem::FindPickupByLabelAt(const FVector2D& ScreenPos) const
+{
+	const UWorld* World = GetWorld();
+	const APlayerController* PC = World ? UGameplayStatics::GetPlayerController(World, 0) : nullptr;
+	FVector ViewLoc = FVector::ZeroVector;
+	bool bHasView = false;
+	if (PC)
+	{
+		FRotator ViewRot;
+		PC->GetPlayerViewPoint(ViewLoc, ViewRot);
+		bHasView = true;
+	}
+
+	ALootPickupActor* BestPickup = nullptr;
+	double BestDistSq = TNumericLimits<double>::Max();
+
+	for (const TWeakObjectPtr<ALootPickupActor>& WeakPickup : ActivePickups)
+	{
+		ALootPickupActor* Pickup = WeakPickup.Get();
+		if (!Pickup || Pickup->IsPickedUp() || !Pickup->HasLanded()) continue;
+
+		const UWidgetComponent* Comp = Pickup->LabelWidgetComp;
+		if (!Comp || !Comp->IsVisible()) continue;
+
+		const UUserWidget* Label = Comp->GetWidget();
+		if (!Label || !Label->IsVisible() || Label->GetRenderOpacity() <= 0.01f) continue;
+
+		if (PC)
+		{
+			FVector2D DummyProjected;
+			if (!PC->ProjectWorldLocationToScreen(Comp->GetComponentLocation(), DummyProjected, true))
+			{
+				continue;
+			}
+		}
+
+		const FGeometry& Geo = Label->GetCachedGeometry();
+		if (Geo.GetLocalSize().IsNearlyZero() || !Geo.IsUnderLocation(ScreenPos)) continue;
+
+		const double DistSq = bHasView ? FVector::DistSquared(ViewLoc, Comp->GetComponentLocation()) : 0.0;
+		if (!BestPickup || DistSq < BestDistSq)
+		{
+			BestDistSq = DistSq;
+			BestPickup = Pickup;
+		}
+	}
+	return BestPickup;
+}
+
+void ULootWorldSubsystem::SetHoveredPickup(ALootPickupActor* Pickup)
+{
+	HoveredPickup = Pickup;
+}
+
+ALootPickupActor* ULootWorldSubsystem::GetHoveredPickup() const
+{
+	ALootPickupActor* Pickup = HoveredPickup.Get();
+	return (Pickup && !Pickup->IsPickedUp()) ? Pickup : nullptr;
 }
 
 bool ULootWorldSubsystem::TryPickupNearestForPlayer(float MaxDistance)

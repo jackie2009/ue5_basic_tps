@@ -65,6 +65,7 @@ void ULootLabelWidget::SetLabelData(const FString& InText, const FLinearColor& I
 	CachedColor = InColor;
 	CachedFontSize = InFontSize;
 	ApplyLabelStyle();
+	ApplyBorderStyle();
 }
 
 void ULootLabelWidget::SetHighlight(float InAlpha)
@@ -72,12 +73,36 @@ void ULootLabelWidget::SetHighlight(float InAlpha)
 	InAlpha = FMath::Clamp(InAlpha, 0.0f, 1.0f);
 	if (FMath::IsNearlyEqual(InAlpha, HighlightAlpha, 0.01f)) return;
 	HighlightAlpha = InAlpha;
-	if (RootBorder)
+	ApplyBorderStyle();
+}
+
+void ULootLabelWidget::SetHovered(bool bInHovered)
+{
+	if (bHovered == bInHovered) return;
+	bHovered = bInHovered;
+	ApplyBorderStyle();
+}
+
+void ULootLabelWidget::ApplyBorderStyle()
+{
+	if (!RootBorder) return;
+	if (bHovered)
 	{
-		const FLinearColor Base(0.03f, 0.03f, 0.05f, 0.78f);
-		const FLinearColor Lit(CachedColor.R * 0.30f, CachedColor.G * 0.30f, CachedColor.B * 0.30f, 0.92f);
-		RootBorder->SetBrushColor(FMath::Lerp(Base, Lit, HighlightAlpha));
+		FSlateBrush HoverBrush;
+		HoverBrush.DrawAs = ESlateBrushDrawType::RoundedBox;
+		HoverBrush.TintColor = FSlateColor(FLinearColor::White);
+		HoverBrush.OutlineSettings.CornerRadii = FVector4(3.f, 3.f, 3.f, 3.f);
+		HoverBrush.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+		HoverBrush.OutlineSettings.Width = 1.5f;
+		HoverBrush.OutlineSettings.Color = FSlateColor(FLinearColor(CachedColor.R, CachedColor.G, CachedColor.B, 0.95f));
+		RootBorder->SetBrush(HoverBrush);
+		RootBorder->SetBrushColor(FLinearColor(CachedColor.R * 0.42f, CachedColor.G * 0.42f, CachedColor.B * 0.42f, 0.95f));
+		return;
 	}
+	RootBorder->SetBrush(FSlateBrush());
+	const FLinearColor Base(0.03f, 0.03f, 0.05f, 0.78f);
+	const FLinearColor Lit(CachedColor.R * 0.30f, CachedColor.G * 0.30f, CachedColor.B * 0.30f, 0.92f);
+	RootBorder->SetBrushColor(FMath::Lerp(Base, Lit, HighlightAlpha));
 }
 
 TSharedRef<SWidget> ULootLabelWidget::RebuildWidget()
@@ -742,15 +767,19 @@ void ALootPickupActor::TickIdle(float DeltaTime)
 
 void ALootPickupActor::UpdateFocus(float DeltaTime)
 {
+	bool bMouseHovered = false;
 	bool bFocused = false;
 	if (ULootWorldSubsystem* Sub = ULootWorldSubsystem::Get(this))
 	{
-		bFocused = Sub->GetFocusedPickup() == this;
+		const ALootPickupActor* Hovered = Sub->GetHoveredPickup();
+		bMouseHovered = (Hovered == this);
+		bFocused = bMouseHovered || (!Hovered && Sub->GetFocusedPickup() == this);
 	}
 	FocusAlpha = FMath::FInterpTo(FocusAlpha, bFocused ? 1.0f : 0.0f, DeltaTime, 10.0f);
 	if (ULootLabelWidget* Label = Cast<ULootLabelWidget>(LabelWidgetComp ? LabelWidgetComp->GetWidget() : nullptr))
 	{
 		Label->SetHighlight(FocusAlpha);
+		Label->SetHovered(bMouseHovered);
 	}
 }
 

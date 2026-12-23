@@ -14,7 +14,7 @@ void UGameMenuTabBarWidget::NativeConstruct()
 	SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	PrevKey->SetText(UGameMenuSubsystem::PrevPageKey().GetDisplayName(false));
 	NextKey->SetText(UGameMenuSubsystem::NextPageKey().GetDisplayName(false));
-	CloseKey->SetText(EKeys::Escape.GetDisplayName(false));
+	CloseKey->SetText(UGameMenuSubsystem::MenuKey().GetDisplayName(false));
 	GearLabel->SetText(UGameMenuSubsystem::GetPageTitle(EGameMenuPage::Equipment));
 	SkillsLabel->SetText(UGameMenuSubsystem::GetPageTitle(EGameMenuPage::Skills));
 	Current = EGameMenuPage::Count;

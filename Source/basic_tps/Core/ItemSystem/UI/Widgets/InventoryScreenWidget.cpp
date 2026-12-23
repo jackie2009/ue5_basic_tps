@@ -12,6 +12,7 @@
 #include "Widgets/EquipPanelWidget.h"
 #include "Widgets/InventoryGridWidget.h"
 #include "Widgets/ItemIconWidget.h"
+#include "basic_tps/Core/Loot/LootPickupActor.h"
 #include "basic_tps/Core/Loot/LootWorldSubsystem.h"
 
 namespace InventoryTooltipStyle
@@ -25,7 +26,7 @@ namespace InventoryTooltipStyle
 
 	constexpr float CursorOffset = 20.f;
 	constexpr float ScreenEdge = 8.f;
-	const TCHAR* HintText = TEXT("左键   拿取或交换          右键   穿戴或卸下          携带物品点击面板外   丢弃          F   拾取          Esc   返回");
+	const TCHAR* HintText = TEXT("左键   拿取或交换          右键   穿戴或卸下          携带物品点击面板外   丢弃          F / 点击地面名称   拾取          Esc   返回");
 }
 
 void UInventoryScreenWidget::Setup(UInventoryGridComponent* InBag, UEquipmentComponent* InEquipment)
@@ -84,6 +85,7 @@ void UInventoryScreenWidget::UpdateTooltipPosition(const FGeometry& MyGeometry)
 
 void UInventoryScreenWidget::NativeDestruct()
 {
+	ClearGroundLootHover(false);
 	if (Interaction)
 	{
 		Interaction->CancelCarry();
@@ -153,6 +155,10 @@ void UInventoryScreenWidget::HandleHoveredChanged(const FItemInstance& Item)
 void UInventoryScreenWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (FSlateApplication::IsInitialized())
+	{
+		UpdateGroundLootHover(FSlateApplication::Get().GetCursorPos());
+	}
 	UpdateTooltipPosition(MyGeometry);
 	if (!CarryIcon || !Interaction || !Interaction->IsCarrying() || !FSlateApplication::IsInitialized()) return;
 
@@ -196,13 +202,71 @@ bool UInventoryScreenWidget::DropCarriedToGround()
 	return true;
 }
 
+void UInventoryScreenWidget::ClearGroundLootHover(bool bClearTooltip)
+{
+	const bool bHadGroundHover = HoveredGroundPickup.IsValid();
+	HoveredGroundPickup.Reset();
+	if (ULootWorldSubsystem* LootWorld = ULootWorldSubsystem::Get(this))
+	{
+		if (LootWorld->GetHoveredPickup() != nullptr)
+		{
+			LootWorld->SetHoveredPickup(nullptr);
+		}
+	}
+	ResetCursor();
+	if (bClearTooltip && bHadGroundHover && !(Interaction && Interaction->GetHovered().IsValid()))
+	{
+		HandleHoveredChanged(FItemInstance());
+	}
+}
+
+void UInventoryScreenWidget::UpdateGroundLootHover(const FVector2D& ScreenPos)
+{
+	if (IsOverPanel(ScreenPos) || (Interaction && Interaction->IsCarrying()))
+	{
+		ClearGroundLootHover(true);
+		return;
+	}
+
+	ULootWorldSubsystem* LootWorld = ULootWorldSubsystem::Get(this);
+	ALootPickupActor* Target = LootWorld ? LootWorld->FindPickupByLabelAt(ScreenPos) : nullptr;
+	if (!Target)
+	{
+		ClearGroundLootHover(true);
+		return;
+	}
+
+	if (HoveredGroundPickup.Get() != Target)
+	{
+		HoveredGroundPickup = Target;
+		LootWorld->SetHoveredPickup(Target);
+		const FLootDropResult& Result = Target->GetDropResult();
+		HandleHoveredChanged((!Result.bIsGold && Result.Item.IsValid()) ? Result.Item : FItemInstance());
+	}
+	SetCursor(EMouseCursor::Hand);
+}
+
 FReply UInventoryScreenWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
-	// 拿着物品点在面板外：丢到地上
-	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton && Interaction && Interaction->IsCarrying()
-		&& !IsOverPanel(InMouseEvent.GetScreenSpacePosition()))
+	const FVector2D ScreenPos = InMouseEvent.GetScreenSpacePosition();
+	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton && !IsOverPanel(ScreenPos))
 	{
-		DropCarriedToGround();
+		if (Interaction && Interaction->IsCarrying())
+		{
+			// 拿着物品点在面板外：丢到地上
+			DropCarriedToGround();
+		}
+		else if (ULootWorldSubsystem* LootWorld = ULootWorldSubsystem::Get(this))
+		{
+			if (ALootPickupActor* Pickup = LootWorld->FindPickupByLabelAt(ScreenPos))
+			{
+				if (APawn* Pawn = GetOwningPlayerPawn())
+				{
+					Pickup->TryPickupBy(Pawn);
+				}
+				UpdateGroundLootHover(ScreenPos);
+			}
+		}
 	}
 	// 吞掉面板外的点击，不让它传到游戏（攻击等）
 	return FReply::Handled();

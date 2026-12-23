@@ -21,7 +21,7 @@ namespace ShopScreenStyle
 	const FLinearColor Price(0.89f, 0.76f, 0.44f, 1.f);
 	const FLinearColor TooPoor(0.95f, 0.30f, 0.25f, 1.f);
 	const FLinearColor Note(0.62f, 0.60f, 0.55f, 1.f);
-	const TCHAR* HintText = TEXT("左键   购买或拿取        右键   出售背包物品        移至装备栏   穿戴        Tab   背包        F / Esc   返回");
+	const TCHAR* HintText = TEXT("左键   购买或拿取          右键   出售背包物品          移至装备栏   穿戴          F  /  Tab  /  Esc   返回");
 }
 
 void UShopScreenWidget::SetupShop(EShopType InType, AActor* InNpc)

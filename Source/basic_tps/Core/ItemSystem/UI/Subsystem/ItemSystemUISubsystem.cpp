@@ -94,7 +94,7 @@ bool UItemSystemUISubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 
 	if (IsShopOpen())
 	{
-		// Tab 由 GameMenuSubsystem 切到背包，F 由 LootWorldSubsystem 处理。
+		// Tab 由 GameMenuSubsystem 关，F 由 LootWorldSubsystem 关
 		if (Key == Settings->ToggleKey || Key == EKeys::Escape)
 		{
 			CloseShop();

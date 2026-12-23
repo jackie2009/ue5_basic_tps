@@ -14,6 +14,7 @@ class UItemIconWidget;
 class UInventoryGridComponent;
 class UEquipmentComponent;
 class UInventoryInteraction;
+class ALootPickupActor;
 
 /**
  * 背包 + 装备的整屏界面。负责创建交互对象、显示跟随鼠标的物品和物品信息。
@@ -62,6 +63,9 @@ protected:
 	virtual FString GetHintText() const;
 	/** 把手上的物品丢到英雄面前的地上 */
 	bool DropCarriedToGround();
+	/** 同步鼠标对地面掉落物名牌的悬停感应 */
+	void UpdateGroundLootHover(const FVector2D& ScreenPos);
+	void ClearGroundLootHover(bool bClearTooltip);
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInventoryGridComponent> Bag;
@@ -71,6 +75,8 @@ protected:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInventoryInteraction> Interaction;
+
+	TWeakObjectPtr<ALootPickupActor> HoveredGroundPickup;
 
 	/** 商店额外填写价格和交易说明。 */
 	UPROPERTY(meta = (BindWidgetOptional))

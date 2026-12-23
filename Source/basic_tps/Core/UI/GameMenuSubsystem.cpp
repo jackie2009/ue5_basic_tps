@@ -255,7 +255,7 @@ void UGameMenuSubsystem::ToggleMenu()
 {
 	if (IsMenuOpen())
 	{
-		SwitchPage(1);
+		CloseMenu();
 		return;
 	}
 	OpenPage(EGameMenuPage::Equipment);
@@ -324,22 +324,31 @@ bool UGameMenuSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 	}
 	if (bIsRepeat)
 	{
-		// 按住 Tab 不重复切页，也不让 Slate 把焦点移到别的按钮。
-		return Key == MenuKey() && IsMenuOpen();
+		// 按住 Tab 不重复开关，也不让 Slate 把焦点移到别的按钮。
+		return Key == MenuKey();
 	}
-	const UItemSystemUISubsystem* Inv = GetInventory();
-	const bool bShopOpen = Inv && Inv->IsShopOpen();
-	if (Key == MenuKey())
+	// 营地商人交易界面开着：Tab 只负责关它
+	if (UItemSystemUISubsystem* Inv = GetInventory(); Inv && Inv->IsShopOpen())
 	{
-		if (IsMenuOpen() || bShopOpen || (IsGameViewportFocused() && GetPlayerController()))
+		if (Key == MenuKey())
 		{
-			ToggleMenu();
+			Inv->CloseShop();
 			return true;
 		}
 		return false;
 	}
-	if (bShopOpen)
+	if (Key == MenuKey())
 	{
+		if (IsMenuOpen())
+		{
+			CloseMenu();
+			return true;
+		}
+		if (IsGameViewportFocused() && GetPlayerController())
+		{
+			ToggleMenu();
+			return true;
+		}
 		return false;
 	}
 	if (Key == EKeys::Escape)

@@ -46,6 +46,13 @@ public:
 	/** 玩家附近（拾取半径内）最近的已落地掉落物，按 F 会捡这件；每帧只算一次 */
 	ALootPickupActor* GetFocusedPickup();
 
+	/** 命中屏幕坐标下方的地面掉落物名牌（用于打开背包时鼠标悬停与点击拾取） */
+	ALootPickupActor* FindPickupByLabelAt(const FVector2D& ScreenPos) const;
+
+	/** 当前鼠标悬停的地面掉落物（有值时优先生效于 F 键最近高亮） */
+	void SetHoveredPickup(ALootPickupActor* Pickup);
+	ALootPickupActor* GetHoveredPickup() const;
+
 	/** 把一件道具丢到 Dropper 面前的地上（和怪物掉落一样的地面装备，按 F 能再捡起来）；成功返回 true */
 	UFUNCTION(BlueprintCallable, Category = "Loot")
 	bool DropItemOnGround(const FItemInstance& Item, AActor* Dropper);
@@ -91,6 +98,7 @@ private:
 
 	TArray<TWeakObjectPtr<ALootPickupActor>> ActivePickups;
 	TWeakObjectPtr<ALootPickupActor> FocusedPickup;
+	TWeakObjectPtr<ALootPickupActor> HoveredPickup;
 	uint64 FocusedFrame = 0;
 	TSharedPtr<FLootPickupInputProcessor> InputProcessor;
 	TArray<IConsoleObject*> ConsoleCommands;

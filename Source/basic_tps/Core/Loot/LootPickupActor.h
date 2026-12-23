@@ -31,11 +31,15 @@ public:
 	/** 高亮程度 0～1：底框从暗色过渡到文字颜色的暗调，表示“按 F 会捡这件” */
 	void SetHighlight(float InAlpha);
 
+	/** 鼠标悬停在名牌上时额外加亮描边 */
+	void SetHovered(bool bInHovered);
+
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 
 private:
 	void ApplyLabelStyle();
+	void ApplyBorderStyle();
 
 	UPROPERTY(Transient)
 	TObjectPtr<UBorder> RootBorder = nullptr;
@@ -47,6 +51,7 @@ private:
 	FLinearColor CachedColor = FLinearColor::White;
 	int32 CachedFontSize = 13;
 	float HighlightAlpha = 0.0f;
+	bool bHovered = false;
 };
 
 /** 掉落物的符号模型（按部位 / 武器类型） */
