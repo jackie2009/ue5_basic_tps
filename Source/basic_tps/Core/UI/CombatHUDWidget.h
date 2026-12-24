@@ -41,9 +41,9 @@ public:
 	TSubclassOf<UCombatHUDSkillSlotWidget> SkillSlotWidgetClass;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
-	FText DodgeHintText = NSLOCTEXT("CombatHUD", "SprintHint", "按住加速跑");
+	FText DodgeHintText = NSLOCTEXT("CombatHUD", "DodgeHint", "闪避");
 
-	/** 原“闪避”那一行（控件名仍是 HintDodge*），12-11 起显示“Shift 按住加速跑” */
+	/** 闪避按键提示 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
 	FText DodgeKeyText = NSLOCTEXT("CombatHUD", "DodgeKey", "Shift");
 

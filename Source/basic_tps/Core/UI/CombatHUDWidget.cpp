@@ -3,6 +3,8 @@
 #include "CombatHUDRagePipWidget.h"
 #include "CombatHUDSkillSlotWidget.h"
 #include "SessionStats.h"
+#include "Animation/AnimInstance.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/BoxComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/Level.h"
@@ -24,6 +26,7 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/LocalPlayer.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "UObject/UnrealType.h"
 
@@ -333,7 +336,7 @@ void UCombatHUDWidget::SyncHintKeyLabels()
 	{
 		HintJumpKeyText->SetText(JumpKeyText);
 	}
-	// 原闪避那一行（现在是“Shift 按住加速跑”）的键帽是没命名的文字控件：找行里标签以外的那个文字改掉
+	// 闪避键帽没有单独命名，在行内找到标签以外的文字控件。
 	if (IsValid(HintDodgeRow))
 	{
 		for (UWidget* Child : HintDodgeRow->GetAllChildren())
@@ -1049,7 +1052,12 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 	}
 	if (IsValid(HintDodgeRow))
 	{
-		HintDodgeRow->SetRenderOpacity(InHero->HasSprintStamina() ? 1.0f : 0.56f);
+		// 攻击中的技能锁会阻止跳跃，但仍可闪避取消攻击。
+		const UAnimInstance* Anim = InHero->GetMesh()->GetAnimInstance();
+		const bool bDrinking = Anim && InHero->DrinkMontage && Anim->Montage_IsPlaying(InHero->DrinkMontage);
+		const bool bCanSidestep = InHero->CanHeroAttack() && !bDrinking
+			&& InHero->GetCharacterMovement()->IsMovingOnGround();
+		HintDodgeRow->SetRenderOpacity(bCanSidestep ? 1.0f : 0.56f);
 	}
 	if (IsValid(HintJumpRow))
 	{
