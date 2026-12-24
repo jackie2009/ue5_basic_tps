@@ -5,5 +5,5 @@
 102,102,骷髅山谷 · 二,"/Game/Maps/Map01/Lvl_Map01_02_Thornfall.Lvl_Map01_02_Thornfall",Combat,False,1,1250,0,"","","(R=1.000000,G=0.500000,B=0.400000,A=1.000000)",True
 103,103,骷髅山谷 · 三,"/Game/Maps/Map01/Lvl_Map01_03_Thornfall.Lvl_Map01_03_Thornfall",Combat,False,1,1250,100,"返回营地","/Game/World/Portal/MI_Portal_Gold.MI_Portal_Gold","(R=1.000000,G=0.850000,B=0.550000,A=1.000000)",False
 900,900,旧营地,"/Game/Maps/Camp/Lvl_Camp01.Lvl_Camp01",Camp,False,0,0,0,"","","(R=1.000000,G=0.850000,B=0.550000,A=1.000000)",False
-901,901,骷髅山谷 · 一,"/Game/Maps/Map01/Lvl_Map01_01.Lvl_Map01_01",Combat,False,1,1250,903,"骷髅山谷 · 三","/Game/World/Portal/MI_Portal_Red.MI_Portal_Red","(R=1.000000,G=0.500000,B=0.400000,A=1.000000)",True
+901,901,骷髅山谷 · 一,"/Game/Maps/Map01/Lvl_Map01_01.Lvl_Map01_01",Combat,False,1,1250,0,"","","(R=0.750000,G=0.550000,B=1.000000,A=1.000000)",True
 903,903,骷髅山谷 · 三,"/Game/Maps/Map01/Lvl_Map01_03.Lvl_Map01_03",Combat,False,1,1250,900,"返回营地","/Game/World/Portal/MI_Portal_Gold.MI_Portal_Gold","(R=1.000000,G=0.850000,B=0.550000,A=1.000000)",False
