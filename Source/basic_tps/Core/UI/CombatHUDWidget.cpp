@@ -22,7 +22,9 @@
 #include "Components/PanelWidget.h"
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
+#include "Components/SplineComponent.h"
 #include "Components/TextBlock.h"
+#include "Components/WidgetSwitcher.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/LocalPlayer.h"
@@ -135,6 +137,9 @@ void UCombatHUDWidget::NativeDestruct()
 	}
 	FWorldDelegates::LevelAddedToWorld.Remove(MapLevelHandle);
 	MapPoints.Reset();
+	HuntTrails.Reset();
+	HuntTargets.Reset();
+	LastHuntStep = LastHuntMeters = INDEX_NONE;
 	if (ULocalPlayer* LP = GetOwningLocalPlayer())
 	{
 		if (UCharacterLevelSubsystem* LevelSub = LP->GetSubsystem<UCharacterLevelSubsystem>())
@@ -167,13 +172,99 @@ namespace
 {
 	const FName EntranceTag(TEXT("MinimapEntrance"));
 	const FName ExitTag(TEXT("MinimapExit"));
+	const FName HuntTag(TEXT("Hunt"));
+	const FName ClearedTag(TEXT("HuntCleared"));
+
+	// 取离玩家最近的已开放路段。回营或从支路折返都可重新加入路线。
+	struct FHuntView
+	{
+		TArray<const USplineComponent*, TInlineAllocator<4>> Legs;
+		FVector Goal = FVector::ZeroVector;
+		float Start = 0.f;
+		float End = 0.f;
+		float Gap = MAX_flt;
+
+		void Append(const USplineComponent& Leg, const FVector& Player)
+		{
+			const float Along = Leg.GetDistanceAlongSplineAtLocation(Player, ESplineCoordinateSpace::World);
+			const float ToRoad = static_cast<float>(FVector::Dist2D(Player, Leg.GetLocationAtDistanceAlongSpline(Along, ESplineCoordinateSpace::World)));
+			if (ToRoad <= Gap)
+			{
+				Gap = ToRoad;
+				Start = End + Along;
+			}
+			Legs.Add(&Leg);
+			End += Leg.GetSplineLength();
+		}
+
+		FVector Point(float Along) const
+		{
+			for (const USplineComponent* Leg : Legs)
+			{
+				if (Along < Leg->GetSplineLength())
+					return Leg->GetLocationAtDistanceAlongSpline(Along, ESplineCoordinateSpace::World);
+				Along -= Leg->GetSplineLength();
+			}
+			return Goal;
+		}
+	};
+
+	// 路线图层只包含 UMG 样点及其复本。复用池的方式与出入口标记相同。
+	void ShowHuntTrail(const FHuntView& View, UImage* Dot, UCanvasPanel* GoalIcon, const FTransform& Frame,
+		const FBox2d& Region, const FVector2D& Size, bool bFullMap)
+	{
+		UCanvasPanel* Layer = Dot ? Cast<UCanvasPanel>(Dot->GetParent()) : nullptr;
+		if (!Layer || !GoalIcon) return;
+		const bool bActive = !View.Legs.IsEmpty();
+		Layer->SetVisibility(bActive ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		auto Project = [&](const FVector& WorldPoint)
+		{
+			const FVector P = Frame.InverseTransformPositionNoScale(WorldPoint);
+			return (FVector2D(0.5) + FVector2D(P.Y, -P.X) / Size - Region.Min) / Region.GetSize();
+		};
+		const FBox2d Bounds(FVector2D(0.025), FVector2D(0.975));
+		const FVector2D Mark = Project(View.Goal);
+		const bool bVisible = bActive && Bounds.IsInsideOrOn(Mark);
+		GoalIcon->SetVisibility(bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		if (bVisible) CastChecked<UCanvasPanelSlot>(GoalIcon->Slot)->SetAnchors(FAnchors(static_cast<float>(Mark.X), static_cast<float>(Mark.Y)));
+		if (!bActive) return;
+
+		const float Interval = bFullMap ? 480.f : 275.f;
+		const float Limit = bFullMap ? View.End : FMath::Min(View.End, View.Start + 6500.f);
+		int32 Used = 0;
+		for (float D = FMath::CeilToFloat(View.Start / Interval) * Interval; D < Limit; D += Interval)
+		{
+			const FVector2D Pos = Project(View.Point(D));
+			if (!Bounds.IsInsideOrOn(Pos)) continue;
+			UImage* Icon = Cast<UImage>(Layer->GetChildAt(Used++));
+			if (!Icon)
+			{
+				Icon = DuplicateObject<UImage>(Dot, Layer);
+				Icon->Slot = nullptr;
+				Layer->AddChildToCanvas(Icon)->SetLayout(CastChecked<UCanvasPanelSlot>(Dot->Slot)->GetLayout());
+			}
+			CastChecked<UCanvasPanelSlot>(Icon->Slot)->SetAnchors(FAnchors(static_cast<float>(Pos.X), static_cast<float>(Pos.Y)));
+			Icon->SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
+		for (int32 Index = Used; Index < Layer->GetChildrenCount(); ++Index)
+			Layer->GetChildAt(Index)->SetVisibility(ESlateVisibility::Collapsed);
+	}
 }
 
 void UCombatHUDWidget::TrackMapPoint(AActor* Actor)
 {
-	if (IsValid(Actor) && (Actor->IsA<APortalActor>() || Actor->ActorHasTag(EntranceTag) || Actor->ActorHasTag(ExitTag)))
+	if (!IsValid(Actor)) return;
+	if (Actor->IsA<APortalActor>() || Actor->ActorHasTag(EntranceTag) || Actor->ActorHasTag(ExitTag))
 	{
 		MapPoints.AddUnique(Actor);
+	}
+	for (FName Key : Actor->Tags)
+	{
+		if (Key.GetComparisonIndex() != HuntTag.GetComparisonIndex()) continue;
+		const int32 Order = NAME_INTERNAL_TO_EXTERNAL(Key.GetNumber());
+		if (Order < 1) continue;
+		if (Actor->IsA<AMonsterCharacter>()) HuntTargets.Add(Order, Actor);
+		else if (USplineComponent* Line = Actor->FindComponentByClass<USplineComponent>()) HuntTrails.Add(Order, Line);
 	}
 }
 
@@ -252,6 +343,61 @@ void UCombatHUDWidget::UpdateMinimap(const AHeroCharacter* Hero)
 	const FVector2D Size(2 * Extent.Y, 2 * Extent.X);
 	const float Heading = static_cast<float>(Hero->GetActorRotation().Yaw - Map->GetActorRotation().Yaw);
 	const FVector2D Center = FVector2D(0.5) + FVector2D(Local.Y, -Local.X) / Size;
+	FHuntView Hunt;
+	const int32 Total = HuntTrails.Num();
+	if (Total > 0 && HuntStep && HuntPanel && HuntProgress && HuntDistance && HuntBearing)
+	{
+		const FVector Player = Hero->GetActorLocation();
+		int32 Step = 0;
+		for (int32 Order = 1; Order <= Total; ++Order)
+		{
+			const USplineComponent* Leg = HuntTrails.FindRef(Order).Get();
+			if (!Leg) break;
+			Hunt.Append(*Leg, Player);
+			if (!Leg->GetOwner()->ActorHasTag(ClearedTag))
+			{
+				Step = Order;
+				Hunt.Goal = Leg->GetLocationAtDistanceAlongSpline(Leg->GetSplineLength(), ESplineCoordinateSpace::World);
+				if (const AActor* Target = HuntTargets.FindRef(Order).Get()) Hunt.Goal = Target->GetActorLocation();
+				break;
+			}
+		}
+		const bool bDone = Step == 0;
+		if (Step != LastHuntStep)
+		{
+			LastHuntStep = Step;
+			HuntPanel->SetVisibility(ESlateVisibility::HitTestInvisible);
+			HuntStep->SetActiveWidgetIndex(bDone ? Total : Step - 1);
+			HuntProgress->SetText(bDone ? NSLOCTEXT("Hunt", "Done", "主线完成")
+				: FText::Format(NSLOCTEXT("Hunt", "Stage", "主线    {0} / {1}"), Step, Total));
+			HuntBearing->SetVisibility(bDone ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+			HuntDistance->SetVisibility(bDone ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+			if (const UTextBlock* Caption = Cast<UTextBlock>(HuntStep->GetActiveWidget()); Caption && HuntMapCaption)
+			{
+				HuntMapCaption->SetText(Caption->GetText());
+				HuntMapCaption->SetVisibility(ESlateVisibility::HitTestInvisible);
+			}
+		}
+		if (bDone)
+		{
+			Hunt.Legs.Reset();
+		}
+		else
+		{
+			// 沿路指向下一个转弯，接近战场时改指向正在巡逻的目标。
+			const float Direct = static_cast<float>(FVector::Dist2D(Player, Hunt.Goal));
+			const bool bNear = Direct < 1400.f;
+			const FVector Aim = bNear ? Hunt.Goal : Hunt.Point(Hunt.Start + 800.f);
+			const double Bearing = (Aim - Player).Rotation().Yaw - Hero->GetControlRotation().Yaw;
+			HuntBearing->SetRenderTransformAngle(static_cast<float>(FRotator::NormalizeAxis(Bearing)));
+			const int32 Meters = FMath::RoundToInt((bNear ? Direct : Hunt.Gap + Hunt.End - Hunt.Start) * 0.01f);
+			if (Meters != LastHuntMeters)
+			{
+				LastHuntMeters = Meters;
+				HuntDistance->SetText(FText::Format(NSLOCTEXT("Hunt", "Meters", "{0} 米"), Meters));
+			}
+		}
+	}
 	UTexture2D* Fog = Map->RevealAt(Center, Size);
 	auto ShowMap = [Map, Fog](UImage* Ground, UImage* Mask, const FBox2d& Region)
 	{
@@ -279,6 +425,7 @@ void UCombatHUDWidget::UpdateMinimap(const AHeroCharacter* Hero)
 		const FBox2d Region(FVector2D(0.5) - HalfMap, FVector2D(0.5) + HalfMap);
 		ShowMap(LevelMapImage, LevelMapFog, Region);
 		UpdateMapPoints(LevelMapEntrance, LevelMapExit, Region, Size);
+		ShowHuntTrail(Hunt, HuntMapDot, HuntMapGoal, Map->GetActorTransform(), Region, Size, true);
 		if (UCanvasPanelSlot* Marker = Cast<UCanvasPanelSlot>(LevelMapArrow->Slot))
 		{
 			const FVector2D Pos = FVector2D(0.5) + FVector2D(Local.Y, -Local.X) / Span;
@@ -291,6 +438,7 @@ void UCombatHUDWidget::UpdateMinimap(const AHeroCharacter* Hero)
 	const FBox2d Region(Center - HalfView, Center + HalfView);
 	ShowMap(MinimapImage, MinimapFog, Region);
 	UpdateMapPoints(MinimapEntrance, MinimapExit, Region, Size);
+	ShowHuntTrail(Hunt, HuntMiniDot, HuntMiniGoal, Map->GetActorTransform(), Region, Size, false);
 	MinimapArrow->SetRenderTransformAngle(Heading);
 	MinimapPanel->SetVisibility(ESlateVisibility::HitTestInvisible);
 }

@@ -2,10 +2,13 @@
 
 #include "basic_tps/Core/World/PortalActor.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
+#include "basic_tps/Core/Character/MonsterCharacter.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/TableData/MapBaseVo.h"
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 #include "Engine/GameInstance.h"
+#include "EngineUtils.h"
+#include "Components/SplineComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
 #include "Kismet/GameplayStatics.h"
@@ -110,10 +113,58 @@ void UStageFlowSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	PreLoadMapHandle = FCoreUObjectDelegates::PreLoadMap.AddUObject(this, &UStageFlowSubsystem::HandlePreLoadMap);
+	// 只配对本关手工放置、带相同 Hunt_N 标签的路线与怪物。路线始终留在场景中，
+	// 因而死亡演出结束、尸体销毁、重建 HUD 都不会丢失目标或改变次序。
+	HuntWorldHandle = FWorldDelegates::OnWorldInitializedActors.AddWeakLambda(this, [this](const FActorsInitializedParams& Params)
+	{
+		UWorld* World = Params.World;
+		if (!World || !World->IsGameWorld() || World->GetGameInstance() != GetGameInstance()) return;
+
+		TMap<FName, AMonsterCharacter*> Targets;
+		TMap<FName, AActor*> Trails;
+		static const FName Hunt(TEXT("Hunt"));
+		for (TActorIterator<AActor> It(World); It; ++It)
+		{
+			for (FName Key : It->Tags)
+			{
+				if (Key.GetComparisonIndex() != Hunt.GetComparisonIndex() || Key.GetNumber() <= 1) continue;
+				if (AMonsterCharacter* Target = Cast<AMonsterCharacter>(*It))
+					Targets.Add(Key, Target);
+				else if (It->FindComponentByClass<USplineComponent>())
+					Trails.Add(Key, *It);
+			}
+		}
+		if (Trails.IsEmpty()) return;
+		const FName LevelKey(*UGameplayStatics::GetCurrentLevelName(World));
+		for (const auto& Pair : Trails)
+		{
+			const FName Key = Pair.Key;
+			AMonsterCharacter* Target = Targets.FindRef(Key);
+			if (!IsValid(Target))
+			{
+				UE_LOG(LogTemp, Warning, TEXT("Missing hunt target %s in %s"), *Key.ToString(), *LevelKey.ToString());
+				continue;
+			}
+			const TWeakObjectPtr<AActor> Trail(Pair.Value);
+			if (ClearedHunts.FindOrAdd(LevelKey).Contains(Key))
+			{
+				Trail->Tags.AddUnique(TEXT("HuntCleared"));
+				Target->Destroy();
+				continue;
+			}
+			Target->OnCharacterDeath.AddWeakLambda(this, [this, LevelKey, Key, Trail](ACombatCharacter*)
+			{
+				ClearedHunts.FindOrAdd(LevelKey).Add(Key);
+				if (Trail.IsValid()) Trail->Tags.AddUnique(TEXT("HuntCleared"));
+			});
+		}
+	});
 }
 
 void UStageFlowSubsystem::Deinitialize()
 {
+	FWorldDelegates::OnWorldInitializedActors.Remove(HuntWorldHandle);
+	ClearedHunts.Reset();
 	FCoreUObjectDelegates::PreLoadMap.Remove(PreLoadMapHandle);
 	PreLoadMapHandle.Reset();
 	Pending = FHeroVitalsCarry();

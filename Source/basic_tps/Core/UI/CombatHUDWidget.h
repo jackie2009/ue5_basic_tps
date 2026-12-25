@@ -18,7 +18,9 @@ class UOverlay;
 class UPanelWidget;
 class UProgressBar;
 class USizeBox;
+class USplineComponent;
 class UTextBlock;
+class UWidgetSwitcher;
 
 /**
  * 战斗主 HUD 控件基类（对应 /Game/UI/WBP_CombatCharater）：
@@ -240,6 +242,41 @@ private:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UImage> LevelMapArrow;
 
+	// 每段路线对应一个 UMG 文案页，末页为完成态。所有图标样式和位置均在 WBP 中编辑。
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCanvasPanel> HuntPanel;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidgetSwitcher> HuntStep;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> HuntProgress;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> HuntDistance;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> HuntBearing;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> HuntMiniDot;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> HuntMapDot;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCanvasPanel> HuntMiniGoal;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCanvasPanel> HuntMapGoal;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> HuntMapCaption;
+
+	TMap<int32, TWeakObjectPtr<USplineComponent>> HuntTrails;
+	TMap<int32, TWeakObjectPtr<AActor>> HuntTargets;
+	int32 LastHuntStep = INDEX_NONE;
+	int32 LastHuntMeters = INDEX_NONE;
 	TWeakObjectPtr<ALevelMinimap> LevelMinimap;
 	TArray<TWeakObjectPtr<AActor>> MapPoints;
 	FDelegateHandle MapSpawnHandle;

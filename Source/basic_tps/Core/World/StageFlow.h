@@ -73,6 +73,9 @@ public:
 private:
 	void HandlePreLoadMap(const FString& MapName);
 
+	// 同一局回营时保留各地图已击败的目标。会话结束后与场景一起重置。
+	TMap<FName, TSet<FName>> ClearedHunts;
+	FDelegateHandle HuntWorldHandle;
 	FHeroVitalsCarry Pending;
 	int32 SavedPotionCharges = -1;
 	FDelegateHandle PreLoadMapHandle;
