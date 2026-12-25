@@ -300,7 +300,7 @@ namespace WarriorSkillBuild
 		return bOk ? BP : nullptr;
 	}
 
-	static void PutSkillRow(UDataTable* Table, FName RowName, int32 ID, const FString& Name, const FString& Visual, int32 Stamina,
+	static void PutSkillRow(UDataTable* Table, FName RowName, int32 ID, const FString& Name, const FString& Visual,
 		int32 Distance, int32 CD, const FString& Desc)
 	{
 		FSkillBaseVo Row;
@@ -313,7 +313,7 @@ namespace WarriorSkillBuild
 		Row.GroupTargets = 0;
 		Row.allowMiss = 0;
 		Row.EffectType = 1;   // 物理（跟随武器）
-		Row.Spell = Stamina;  // 体力消耗
+		Row.Spell = 0;
 		Row.needLevel = 1;
 		Row.needExp = 0;
 		Row.distanceTarget = Distance;
@@ -325,7 +325,7 @@ namespace WarriorSkillBuild
 		Table->ForeachRow<FSkillBaseVo>(TEXT("WarriorSkillBuild"), [&](const FName& Key, const FSkillBaseVo& V) { if (V.ID == ID) ToRemove.Add(Key); });
 		for (const FName& K : ToRemove) Table->RemoveRow(K);
 		Table->AddRow(RowName, Row);
-		L(FString::Printf(TEXT("技能表 %s ID %d %s → %s，体力 %d，CD %dms"), *RowName.ToString(), ID, *Name, *Visual, Stamina, CD));
+		L(FString::Printf(TEXT("技能表 %s ID %d %s → %s，CD %dms"), *RowName.ToString(), ID, *Name, *Visual, CD));
 	}
 
 	static void PutSlotEntry(USkillSystemConfigDataAsset* Config, int32 SlotIndex, int32 SkillID, int32 ReplaceSkillID,
@@ -413,10 +413,10 @@ bool UWarriorSkillAssetBuilder::BuildLeapAndWhirlwindAssets()
 			});
 			for (const FName& K : Stale) { Table->RemoveRow(K); L(FString::Printf(TEXT("技能表删掉旧行 %s"), *K.ToString())); }
 		}
-		PutSkillRow(Table, TEXT("LeapStrike"), LeapStrikeID, TEXT("跳斩"), TEXT("Warrior/BP_SKLG_LeapStrike"), 25, 1000, 2000,
-			TEXT("跳向准星落点，滞空不受伤害，落地对周围敌人造成 200% 武器伤害，打中获得 0.5 怒气。只耗体力。"));
-		PutSkillRow(Table, TEXT("Whirlwind"), WhirlwindID, TEXT("旋风斩"), TEXT("Warrior/BP_SKLG_Whirlwind"), 0, 250, 500,
-			TEXT("不耗体力，至少 1 点怒气可用，至少转 4 圈（约 1 秒）；每消耗 1 怒气转 4 圈（每圈 0.25 怒气、60% 武器伤害），中途停转保留剩余小数怒气，期间可 WASD 移动。"));
+		PutSkillRow(Table, TEXT("LeapStrike"), LeapStrikeID, TEXT("跳斩"), TEXT("Warrior/BP_SKLG_LeapStrike"), 1000, 2000,
+			TEXT("跳向准星落点，滞空不受伤害，落地对周围敌人造成 200% 武器伤害，打中获得 0.5 怒气。"));
+		PutSkillRow(Table, TEXT("Whirlwind"), WhirlwindID, TEXT("旋风斩"), TEXT("Warrior/BP_SKLG_Whirlwind"), 250, 500,
+			TEXT("至少 1 点怒气可用，至少转 4 圈（约 1 秒）；每消耗 1 怒气转 4 圈（每圈 0.25 怒气、60% 武器伤害），中途停转保留剩余小数怒气，期间可 WASD 移动。"));
 		bOk &= SaveAsset(Table);
 	}
 	else
@@ -432,9 +432,9 @@ bool UWarriorSkillAssetBuilder::BuildLeapAndWhirlwindAssets()
 	{
 		Config->Modify();
 		PutSlotEntry(Config, 0, WhirlwindID, OldWhirlwindID, TEXT("旋风斩"),
-			TEXT("不耗体力，需至少 1 点怒气启动；一旦转动至少持续 4 圈（1 怒气、约 1 秒），按住可继续旋转，每圈消耗 0.25 怒气并对周围造成 60% 武器伤害（带武器元素），松手或怒气不足 0.25 时收招并保留剩余怒气；期间可 WASD 移动。"), 2, 2);
+			TEXT("需至少 1 点怒气启动；一旦转动至少持续 4 圈（1 怒气、约 1 秒），按住可继续旋转，每圈消耗 0.25 怒气并对周围造成 60% 武器伤害（带武器元素），松手或怒气不足 0.25 时收招并保留剩余怒气；期间可 WASD 移动。"), 2, 2);
 		PutSlotEntry(Config, 1, LeapStrikeID, OldLeapStrikeID, TEXT("跳斩"),
-			TEXT("跳向准星落点（最远 10 米，也可以跳向空地撤离），滞空时不受伤害，落地对周围敌人造成 200% 武器伤害，打中获得 0.5 怒气。只耗体力。"), 2, 2);
+			TEXT("跳向准星落点（最远 10 米，也可以跳向空地撤离），滞空时不受伤害，落地对周围敌人造成 200% 武器伤害，打中获得 0.5 怒气。"), 2, 2);
 		bOk &= SaveAsset(Config);
 	}
 	else

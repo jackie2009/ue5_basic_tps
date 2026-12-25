@@ -38,17 +38,16 @@ public:
 	static bool BossGivesSkillExp(const UObject* WorldContext);
 };
 
-/** 关卡之间带过去的英雄状态（生命 / 体力 / 怒气） */
+/** 关卡之间带过去的英雄状态（生命 / 怒气） */
 struct FHeroVitalsCarry
 {
 	bool bValid = false;
 	int32 HP = 0;
-	int32 Stamina = 0;
 	float Rage = 0.0f;
 };
 
 /**
- * 战斗关卡之间（Boss 传送门 1-1 → 1-2 → 1-3）英雄的生命、体力、怒气原样带过去，不补满。
+ * 战斗关卡之间（Boss 传送门 1-1 → 1-2 → 1-3）英雄的生命、怒气原样带过去，不补满。
  * 传送门 Travel 时 Stash，新关卡英雄 BeginPlay 时 Take。回营地不带（营地重新满状态）。
  * 血瓶数量整次游戏一直保留（去哪都不补满），只能在营地药水商人那里买；首次进游戏给满瓶。
  */

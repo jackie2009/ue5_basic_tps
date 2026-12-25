@@ -3,7 +3,6 @@
 #include "CoreMinimal.h"
 
 #include "CombatTypes.h"
-#include "HeroStaminaTypes.h"
 #include "ICalBaseAttributes.h"
 #include "basic_tps/Core/TableData/RoleLevelBaseVo.h"
 #include "HeroDataComponent.generated.h"
@@ -32,17 +31,4 @@ public:
 	void UpdateLevel(int32 level);
 
 	virtual void CalBaseAttributes() override;
-
-	/** 便捷透传：从所属 AHeroCharacter 查询/修改四段体力区域属性 */
-	UFUNCTION(BlueprintPure, Category = "CharacterData|Stamina")
-	int32 GetStaminaZoneCapacity(EStaminaZone Zone) const;
-
-	UFUNCTION(BlueprintPure, Category = "CharacterData|Stamina")
-	EStaminaZone GetCurrentStaminaZone() const;
-
-	UFUNCTION(BlueprintPure, Category = "CharacterData|Stamina")
-	int32 GetNormalStaminaCap() const;
-
-	UFUNCTION(BlueprintPure, Category = "CharacterData|Stamina")
-	int32 GetTotalStaminaMax() const;
 };

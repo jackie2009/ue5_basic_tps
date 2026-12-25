@@ -16,10 +16,14 @@
 
 - **C++ 只负责与具体技能无关的通用底座**：
   - 技能 CD / 充能（`USkillComponent`）
-  - 体力 / 怒气基础读写与扣费（`AHeroCharacter`）
+  - 怒气基础读写与扣费（`AHeroCharacter`）
   - 通用伤害流水线与元素结算（`UCombatComponent`、`CombatCalculator`）
   - 通用 `GameplayTag` 定义（`CombatGameplayTags`）
   - 装备、词缀、掉落、背包等通用底层系统
+- **新增独立复杂功能必须做成独立组件，最小化修改基础角色类**：
+  - 无论是 `AHeroCharacter`、`AMonsterCharacter` 还是它们的基类 `ACombatCharacter`，都**严禁**持续把独立的新机制（如预警提示、过血线反击、独立子状态机、专项表现控制等）的大量成员变量与业务逻辑直接堆进角色基类；
+  - 应新建独立的 `UActorComponent`（如 `UMonsterTelegraphComponent`、`ULootDropComponent`）封装该机制的配置、运行时状态与核心逻辑，角色类仅保留极简的组件挂载与少量生命周期/事件委托调用；
+  - 灯光颜色、亮度、闪光/缩放曲线、粒子、音效和默认素材路径等表现层配置必须放在 `AMagicEffect` 蓝图子类或资产中调整，**禁止**在 C++ 中硬编码具体表现参数与 `/Game/...` 默认素材路径。
 - **严禁以下导致框架污染与膨胀的做法**：
   1. **禁止**在 `HeroCharacter`、`SkillComponent`、`SkillLogicBase`、`CombatCalculator` 等核心 C++ 中硬编码任何具体技能 ID（如 `switch(SkillID)`、`if (SkillID == 100005)`）。
   2. **禁止**为单个技能新建专用 C++ 技能子类、专用 C++ Buff 类或专用 C++ `AnimNotifyState`（如 `ANS_SkillChannel`、`UBloodthirstRoarSkillLogic`）。
@@ -53,8 +57,6 @@
 
 ## 3. 数值配置与复用既有语义
 
-- **能复用既有数据语义就不加新开关**：
-  - `SkillBaseVo.Spell`（体力消耗）：仅普通攻击（`IsNormalAttackSkill`）在 `Spell <= 0` 时回落到 `DefaultAttackStaminaCost`；**其他技能填 `0` 即直接表达不消耗体力且不受无力区限制**，不要新增多余的 `bConsumesStamina` 布尔开关。
 - **怒气消耗**：
   - 起手整数怒气门槛与扣除走 `SkillRageCostOverrides` / `DefaultSkillRageCost`；
   - 持续/小数怒气读写与扣除走 `AHeroCharacter` 的 `GetCurrentRage` / `SetCurrentRage` / `HasEnoughRageFloat` / `ConsumeRageFloat`。
@@ -72,7 +74,7 @@
 
 - **美术和音频素材默认只保留 UE 资产**。AI 生成或从第三方下载的图片、音效、模型等，先放在临时目录，导入并确认 `Content/` 下的资产可用后清理临时文件。除非用户明确要求，不在项目中保留源文件或下载包，也不重建根目录 `SourceArt/`。后续编辑可从 UE 导出、重新生成或按来源重新下载。
 - **第三方素材的署名和授权统一记在 `ThirdPartyNotices/CREDITS.md`**。清理源文件前记录作者、原始链接、许可、必要的修改说明及 UE 资产位置。该目录仅存放署名和许可文档，不放素材。按许可要求保留必要的声明和许可文本。
-- **禁止技能蒙太奇命名为包含 `Dodge`**：`AHeroCharacter::IsDodgeMontage` 会将名称含 `Dodge` 的蒙太奇识别为闪避并扣除闪避体力。
+- **禁止技能蒙太奇命名为包含 `Dodge`**：`AHeroCharacter::IsDodgeMontage` 会将名称含 `Dodge` 的蒙太奇识别为闪避。
 - **资产目录整洁**：项目新建的技能蓝图与蒙太奇统一放在 `Content/TableDataExtra/Skills/`（按职业分子目录），不要混放进第三方动作包的原始动画序列目录。
 - **战斗设计基调**：本项目追求**偏手动操作的冷兵器近战体验（类似第一人称冷兵器手感 + 第三人称相机）**，避免强自动锁敌、强自动转向等过度辅助，突出手动瞄准、空间走位与攻防时机。
 

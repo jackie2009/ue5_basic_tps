@@ -367,7 +367,7 @@ void USkillProgressionSubsystem::ReconcileSlotsWithCurrentLevel(bool bAutoFillEm
 	}
 }
 
-void USkillProgressionSubsystem::HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int32 GainedHP, int32 GainedConstitution)
+void USkillProgressionSubsystem::HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int32 GainedHP)
 {
 	EnsureInitialized();
 	TArray<FString> NewSkills;
@@ -1145,7 +1145,6 @@ bool USkillProgressionSubsystem::BuildSkillViewState(int32 SkillID, FSkillNodeVi
 	if (Vo)
 	{
 		OutState.CooldownSeconds = FMath::Max(0.0f, Vo->CD * 0.001f);
-		OutState.StaminaCost = FMath::Max(0, Vo->Spell);
 	}
 
 	const AHeroCharacter* Hero = GetCurrentLocalHero();

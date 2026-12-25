@@ -37,7 +37,7 @@
 // 物理 =（武器伤害随机 + 攻击力随机 + 技能固定伤害）× 技能倍率 ×（1 + 物理伤害%）
 // 元素 =（附加该元素伤害 + 技能自带该元素伤害）× 技能倍率 ×（1 + 元素伤害%）
 // 火焰不进这一下的伤害：减抗后全部转成灼烧（持续 6 秒，1.5 秒一跳），详见 06 文档
-// 整体 × 暴击系数（1.5 + 暴击伤害%）× 体力区倍率 × 中毒倍率（后两者乘积不低于 0.5）
+// 整体 × 暴击系数（1.5 + 暴击伤害%）× 中毒倍率（下限 0.5）
 // 物理吃护甲：护甲 ÷（护甲 + K），K = 4 + 7 × 区域等级；元素吃抗性（上限 75%）
 
 namespace CombatCalcInternal
@@ -157,7 +157,7 @@ namespace CombatCalcInternal
 		const float IceDealt = C.ElementDamage[DamageElementEnum::Ice] * Scale;
 		const float LightningDealt = C.ElementDamage[DamageElementEnum::Lightning] * Scale;
 
-		// 火焰 → 灼烧（= 暗黑2的毒）：有火焰伤害就必定触发；持续时间内总伤害 = 减抗后的火焰伤害（不吃暴击、体力区、格挡）。
+		// 火焰 → 灼烧（= 暗黑2的毒）：有火焰伤害就必定触发；持续时间内总伤害 = 减抗后的火焰伤害（不吃暴击、格挡）。
 		// 按 Buff 周期（1.5 秒）一跳：持续时间取整到整跳，每跳扣血 = 总伤害 ÷ 跳数。
 		// 每跳至少 1 点：总伤害不够分（例如 3 点）就减少跳数，提前结束（3 点 = 3 跳、1.5 秒）
 		const float FireTotal = C.ElementDamage[DamageElementEnum::Fire];
@@ -554,22 +554,7 @@ void UCombatCalculator::AdjustFinalDamage(FCombatResult& Result)
         Multiplier *= 1.5f + GetAttr(Result.Attacker, AttributeEnum::CriticalDamage) / 100.0f;
     }
 
-    // 2. 输出倍率：英雄体力区倍率（疲劳约七成 / 普通 100% / 活力额外奖励），不低于 0.5。
-    //    中毒的输出降低由中毒 Buff 蓝图在 AdjustFinalDamage 钩子里处理（攻击方身上的 Buff 也会走这个钩子）。
-    float Output = 1.0f;
-    // 体力只管普攻和走位：体力区倍率只作用于普攻，技能伤害不受体力影响
-    if (const AHeroCharacter* HeroAttacker = Cast<AHeroCharacter>(Result.Attacker))
-    {
-        if (HeroAttacker->IsNormalAttackSkill(Result.SkillVo))
-        {
-            Output *= HeroAttacker->GetCurrentAttackDamageMultiplier();
-        }
-    }
-    if (Output < 1.0f)
-    {
-        Output = FMath::Max(Output, MinOutputMultiplier);
-    }
-    Multiplier *= Output;
+    // 2. 输出倍率：中毒的输出降低由中毒 Buff 蓝图在 AdjustFinalDamage 钩子里处理（攻击方身上的 Buff 也会走这个钩子）。
 
     // 3. 格挡减伤独立于破甲（破甲只削减护甲，不再削弱格挡减伤）
     if (Result.bIsBlock) 

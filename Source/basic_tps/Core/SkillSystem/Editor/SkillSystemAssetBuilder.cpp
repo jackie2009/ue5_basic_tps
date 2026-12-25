@@ -449,7 +449,7 @@ bool USkillSystemAssetBuilder::BuildAllSkillSystemAssets()
 		}
 		TextCol->AddChildToVerticalBox(NameRow);
 
-		UTextBlock* MetaText = MakeText(Tree, TEXT("MetaText"), TEXT("冷却 0.5秒  ·  怒气 1  ·  体力 3"), 11, SubText, false, false, true);
+		UTextBlock* MetaText = MakeText(Tree, TEXT("MetaText"), TEXT("冷却 0.5秒  ·  怒气 1"), 11, SubText, false, false, true);
 		if (UVerticalBoxSlot* VS = TextCol->AddChildToVerticalBox(MetaText))
 		{
 			VS->SetPadding(FMargin(0.0f, 3.0f, 0.0f, 3.0f));
@@ -720,7 +720,7 @@ bool USkillSystemAssetBuilder::BuildAllSkillSystemAssets()
 			VS->SetPadding(FMargin(0.0f, 6.0f, 0.0f, 10.0f));
 		}
 
-		UTextBlock* DetailMetaText = MakeText(Tree, TEXT("DetailMetaText"), TEXT("冷却：0.5秒 | 怒气：1 | 体力：3"), 12, Parchment, true, false, true, true);
+		UTextBlock* DetailMetaText = MakeText(Tree, TEXT("DetailMetaText"), TEXT("冷却：0.5秒 | 怒气：1"), 12, Parchment, true, false, true, true);
 		if (UVerticalBoxSlot* VS = DetailVBox->AddChildToVerticalBox(DetailMetaText))
 		{
 			VS->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 12.0f));
@@ -2290,7 +2290,7 @@ bool USkillSystemAssetBuilder::BuildHeavyStrikeSkillAssets()
 		HeavyRow.GroupTargets = 0;
 		HeavyRow.allowMiss = 0;
 		HeavyRow.EffectType = 1;       // 物理进攻技能
-		HeavyRow.Spell = 15;           // 体力消耗 15（普攻为 10）
+		HeavyRow.Spell = 0;
 		HeavyRow.needLevel = 1;
 		HeavyRow.needExp = 0;
 		HeavyRow.distanceTarget = 250;
@@ -2357,22 +2357,19 @@ bool FSkillSystemProgressionTest::RunTest(const FString& Parameters)
 	UCharacterLevelSubsystem* LevelSub = NewObject<UCharacterLevelSubsystem>(TestLocalPlayer);
 	USkillProgressionSubsystem* Sub = NewObject<USkillProgressionSubsystem>(TestLocalPlayer);
 
-	// 1. 验证角色逐级表升级、溢出与累计血量 / 体质
+	// 1. 验证角色逐级表升级、溢出与累计血量
 	LevelSub->OverrideLevelRowsForTest(UCharacterLevelSubsystem::BuildDefaultLevelRows());
 	TestEqual(TEXT("Initial level is 1"), LevelSub->GetCurrentLevel(), 1);
 	TestEqual(TEXT("Initial bonus HP is 0"), LevelSub->GetLevelBonusHP(), 0);
-	TestEqual(TEXT("Initial bonus Constitution is 0"), LevelSub->GetLevelBonusConstitution(), 0);
 
 	TestEqual(TEXT("1499 XP not enough for Lv.2"), LevelSub->AddExp(1499), 0);
 	TestEqual(TEXT("1 more XP reaches Lv.2"), LevelSub->AddExp(1), 1);
 	TestEqual(TEXT("Lv.2 reached"), LevelSub->GetCurrentLevel(), 2);
 	TestEqual(TEXT("Lv.2 bonus HP is 15"), LevelSub->GetLevelBonusHP(), 15);
-	TestEqual(TEXT("Lv.2 bonus Constitution is 0"), LevelSub->GetLevelBonusConstitution(), 0);
 
-	// 一次加 2000 经验升到 Lv.3（体质 +2）
+	// 一次加 2000 经验升到 Lv.3
 	TestEqual(TEXT("2000 XP reaches Lv.3"), LevelSub->AddExp(2000), 1);
 	TestEqual(TEXT("Lv.3 bonus HP is 25"), LevelSub->GetLevelBonusHP(), 25);
-	TestEqual(TEXT("Lv.3 bonus Constitution is 2"), LevelSub->GetLevelBonusConstitution(), 2);
 
 	// 2. 验证技能点、前置人物等级与技能 5 级后花点学习、单选激活的符文
 	USkillSystemConfigDataAsset* Config = NewObject<USkillSystemConfigDataAsset>(GetTransientPackage());

@@ -34,7 +34,7 @@ public:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UVerticalBox> SectionsBox2;
 
-	/** 自动刷新间隔（秒）。生命、体力、怒气会实时变化 */
+	/** 自动刷新间隔（秒）。生命与怒气会实时变化 */
 	UPROPERTY(EditAnywhere, Category = "Stats", meta = (ClampMin = "0.05"))
 	float RefreshInterval = 0.25f;
 

@@ -217,7 +217,6 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Res
 
     auto* HeroAttacker = Cast<AHeroCharacter>(Attacker);
     const bool bIsOffensiveSkill = SkillVo->EffectType > 0;
-    int32 HeroStaminaCost = FMath::Max(0, SkillVo->Spell);
     int32 HeroRageCost = 0;
     if (HeroAttacker)
     {
@@ -233,32 +232,14 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Res
                 }
             }
         }
-        // 技能逻辑覆写体力消耗优先；否则仅普攻在表格 Spell <= 0 时回落到默认普攻体力消耗
-        if (SkillLogicTemplate && SkillLogicTemplate->StaminaCostOverride > 0)
-        {
-            HeroStaminaCost = SkillLogicTemplate->StaminaCostOverride;
-        }
-        else if (HeroStaminaCost <= 0 && bIsNormalAttack)
-        {
-            HeroStaminaCost = HeroAttacker->DefaultAttackStaminaCost;
-        }
-        // 消耗体力的进攻技能：无力区禁止发起攻击
-        if (bIsOffensiveSkill && HeroStaminaCost > 0 && !HeroAttacker->CanHeroAttack())
+        // 进攻技能遵守存活与重受击动作锁
+        if (bIsOffensiveSkill && !HeroAttacker->CanHeroAttack())
         {
             return false;
         }
         // 怒气判定：现有技能默认消耗 1 点怒气，普攻为 0
         HeroRageCost = HeroAttacker->GetSkillRageCost(SkillID, SkillVo);
         if (HeroRageCost > 0 && !HeroAttacker->HasEnoughRage(HeroRageCost))
-        {
-            return false;
-        }
-        // 装备“攻击体力消耗降低%”只作用于消耗体力的进攻技能
-        if (bIsOffensiveSkill && HeroStaminaCost > 0)
-        {
-            HeroStaminaCost = HeroAttacker->GetAdjustedAttackStaminaCost(HeroStaminaCost);
-        }
-        if (!bIsOffensiveSkill && HeroStaminaCost > 0 && HeroAttacker->CharacterDataComp->GetCurrentMP() < HeroStaminaCost)
         {
             return false;
         }
@@ -284,15 +265,6 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Res
     if (HeroAttacker)
     {
         if (HeroRageCost > 0 && !HeroAttacker->ConsumeRage(HeroRageCost))
-        {
-            return false;
-        }
-        if (bIsOffensiveSkill && HeroStaminaCost > 0)
-        {
-            // 记录攻击出手瞬间的体力区域，供本次攻击命中时的伤害倍率结算（只有耗体力的普攻会用到）
-            HeroAttacker->CaptureAttackStaminaZoneSnapshot();
-        }
-        if (HeroStaminaCost > 0 && !HeroAttacker->ConsumeStamina(HeroStaminaCost, !bIsOffensiveSkill))
         {
             return false;
         }

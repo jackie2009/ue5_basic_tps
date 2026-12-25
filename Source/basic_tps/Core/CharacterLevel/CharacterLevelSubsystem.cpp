@@ -53,10 +53,10 @@ namespace CharacterLevelConsoleCommands
 			}
 			const int32 GainedLevels = Sub->AddExp(Amount);
 			NotifyScreenAndLog(FString::Printf(
-				TEXT("获得角色经验 +%d（升级 +%d）| 当前 Lv.%d | 经验 %d / %d | 生命 +%d | 体质 +%d"),
+				TEXT("获得角色经验 +%d（升级 +%d）| 当前 Lv.%d | 经验 %d / %d | 生命 +%d"),
 				Amount, GainedLevels, Sub->GetCurrentLevel(),
 				Sub->GetCurrentLevelExp(), Sub->GetExpRequiredForNextLevel(),
-				Sub->GetLevelBonusHP(), Sub->GetLevelBonusConstitution()),
+				Sub->GetLevelBonusHP()),
 				FColor(245, 210, 100));
 		}));
 
@@ -74,8 +74,8 @@ namespace CharacterLevelConsoleCommands
 			const int32 Target = FCString::Atoi(*Args[0]);
 			Sub->SetLevel(Target);
 			NotifyScreenAndLog(FString::Printf(
-				TEXT("角色等级已设为 Lv.%d | 生命 +%d | 体质 +%d"),
-				Sub->GetCurrentLevel(), Sub->GetLevelBonusHP(), Sub->GetLevelBonusConstitution()),
+				TEXT("角色等级已设为 Lv.%d | 生命 +%d"),
+				Sub->GetCurrentLevel(), Sub->GetLevelBonusHP()),
 				FColor(140, 235, 140));
 		}));
 
@@ -102,47 +102,46 @@ TArray<FCharacterLevelRow> UCharacterLevelSubsystem::BuildDefaultLevelRows()
 		int32 Level;
 		int32 ExpRequired;
 		int32 BonusHP;
-		int32 BonusCon;
 		const TCHAR* Note;
 	};
 
-	// 与 游戏设计/17_角色升级系统设计.md §4.3 示范表一致（Lv.1~Lv.35）
+	// 与 游戏设计/17_角色升级系统设计.md 示范表一致（Lv.1~Lv.35）
 	static const FSeedRow Seed[] = {
-		{  1,     0,  0, 0, TEXT("初始状态") },
-		{  2,  1500, 15, 0, TEXT("1-1 前期") },
-		{  3,  2000, 10, 2, TEXT("1-1 通关附近，首次体感体质提升") },
-		{  4,  2500, 15, 0, TEXT("1-2 前段") },
-		{  5,  3000, 15, 3, TEXT("小里程碑") },
-		{  6,  4000, 15, 0, TEXT("1-2 通关附近") },
-		{  7,  5000, 10, 2, TEXT("1-3 前段") },
-		{  8,  6000, 15, 0, TEXT("1-3 中段") },
-		{  9,  6500, 15, 3, TEXT("第一章收官") },
-		{ 10,  7500, 25, 3, TEXT("整十里程碑") },
-		{ 11,  8500, 15, 0, TEXT("") },
-		{ 12,  9500,  0, 2, TEXT("体能级（本级不加血）") },
-		{ 13, 10500, 20, 0, TEXT("生存级") },
-		{ 14, 12000, 15, 0, TEXT("") },
-		{ 15, 13500, 25, 3, TEXT("半十里程碑") },
-		{ 16, 15000, 20, 0, TEXT("") },
-		{ 17, 16500,  0, 2, TEXT("体能级（本级不加血）") },
-		{ 18, 18000, 20, 0, TEXT("生存级") },
-		{ 19, 20000, 20, 0, TEXT("") },
-		{ 20, 22000, 30, 5, TEXT("整十里程碑") },
-		{ 21, 24000, 20, 0, TEXT("") },
-		{ 22, 26000,  0, 2, TEXT("体能级（本级不加血）") },
-		{ 23, 28000, 25, 0, TEXT("生存级") },
-		{ 24, 30000, 20, 0, TEXT("") },
-		{ 25, 33000, 30, 3, TEXT("半十里程碑") },
-		{ 26, 36000, 25, 0, TEXT("生存级") },
-		{ 27, 39000, 20, 2, TEXT("") },
-		{ 28, 42000, 25, 0, TEXT("") },
-		{ 29, 46000, 25, 0, TEXT("生存级") },
-		{ 30, 50000, 40, 3, TEXT("整十里程碑") },
-		{ 31, 55000, 25, 0, TEXT("") },
-		{ 32, 60000,  0, 2, TEXT("体能级（本级不加血）") },
-		{ 33, 66000, 30, 0, TEXT("生存级") },
-		{ 34, 72000, 30, 0, TEXT("") },
-		{ 35, 80000, 35, 3, TEXT("满级") },
+		{  1,     0,  0, TEXT("初始状态") },
+		{  2,  1500, 15, TEXT("1-1 前期") },
+		{  3,  2000, 10, TEXT("1-1 通关附近") },
+		{  4,  2500, 15, TEXT("1-2 前段") },
+		{  5,  3000, 15, TEXT("小里程碑") },
+		{  6,  4000, 15, TEXT("1-2 通关附近") },
+		{  7,  5000, 10, TEXT("1-3 前段") },
+		{  8,  6000, 15, TEXT("1-3 中段") },
+		{  9,  6500, 15, TEXT("第一章收官") },
+		{ 10,  7500, 25, TEXT("整十里程碑") },
+		{ 11,  8500, 15, TEXT("") },
+		{ 12,  9500, 15, TEXT("") },
+		{ 13, 10500, 20, TEXT("生存级") },
+		{ 14, 12000, 15, TEXT("") },
+		{ 15, 13500, 25, TEXT("半十里程碑") },
+		{ 16, 15000, 20, TEXT("") },
+		{ 17, 16500, 20, TEXT("") },
+		{ 18, 18000, 20, TEXT("生存级") },
+		{ 19, 20000, 20, TEXT("") },
+		{ 20, 22000, 30, TEXT("整十里程碑") },
+		{ 21, 24000, 20, TEXT("") },
+		{ 22, 26000, 25, TEXT("") },
+		{ 23, 28000, 25, TEXT("生存级") },
+		{ 24, 30000, 20, TEXT("") },
+		{ 25, 33000, 30, TEXT("半十里程碑") },
+		{ 26, 36000, 25, TEXT("生存级") },
+		{ 27, 39000, 20, TEXT("") },
+		{ 28, 42000, 25, TEXT("") },
+		{ 29, 46000, 25, TEXT("生存级") },
+		{ 30, 50000, 40, TEXT("整十里程碑") },
+		{ 31, 55000, 25, TEXT("") },
+		{ 32, 60000, 30, TEXT("") },
+		{ 33, 66000, 30, TEXT("生存级") },
+		{ 34, 72000, 30, TEXT("") },
+		{ 35, 80000, 35, TEXT("满级") },
 	};
 
 	TArray<FCharacterLevelRow> Out;
@@ -153,7 +152,6 @@ TArray<FCharacterLevelRow> UCharacterLevelSubsystem::BuildDefaultLevelRows()
 		Row.Level = S.Level;
 		Row.ExpRequired = S.ExpRequired;
 		Row.BonusHP = S.BonusHP;
-		Row.BonusConstitution = S.BonusCon;
 		Row.MilestoneNote = FText::FromString(S.Note);
 		Out.Add(MoveTemp(Row));
 	}
@@ -320,17 +318,14 @@ void UCharacterLevelSubsystem::RecalculateCumulativeBonuses()
 {
 	EnsureTableLoaded();
 	int32 TotalHP = 0;
-	int32 TotalCon = 0;
 	for (const FCharacterLevelRow& Row : CachedRows)
 	{
 		if (Row.Level >= 2 && Row.Level <= CurrentLevel)
 		{
 			TotalHP += FMath::Max(0, Row.BonusHP);
-			TotalCon += FMath::Max(0, Row.BonusConstitution);
 		}
 	}
 	LevelBonusHP = TotalHP;
-	LevelBonusConstitution = TotalCon;
 }
 
 int32 UCharacterLevelSubsystem::AddExp(int32 RawExpAmount)
@@ -355,7 +350,6 @@ int32 UCharacterLevelSubsystem::AddExp(int32 RawExpAmount)
 	const int32 OldLevel = CurrentLevel;
 	const int32 MaxLv = GetMaxLevel();
 	int32 TotalGainedHP = 0;
-	int32 TotalGainedCon = 0;
 
 	while (CurrentLevel < MaxLv)
 	{
@@ -372,7 +366,6 @@ int32 UCharacterLevelSubsystem::AddExp(int32 RawExpAmount)
 		CurrentLevelExp -= Required;
 		++CurrentLevel;
 		TotalGainedHP += FMath::Max(0, NextRow->BonusHP);
-		TotalGainedCon += FMath::Max(0, NextRow->BonusConstitution);
 	}
 
 	if (CurrentLevel >= MaxLv)
@@ -384,7 +377,7 @@ int32 UCharacterLevelSubsystem::AddExp(int32 RawExpAmount)
 	if (LevelsGained > 0)
 	{
 		RecalculateCumulativeBonuses();
-		OnCharacterLevelUp.Broadcast(OldLevel, CurrentLevel, TotalGainedHP, TotalGainedCon);
+		OnCharacterLevelUp.Broadcast(OldLevel, CurrentLevel, TotalGainedHP);
 	}
 	OnCharacterExpChanged.Broadcast();
 	return LevelsGained;
@@ -416,7 +409,6 @@ bool UCharacterLevelSubsystem::SetLevel(int32 TargetLevel)
 	const int32 Clamped = FMath::Clamp(TargetLevel, 1, GetMaxLevel());
 	const int32 OldLevel = CurrentLevel;
 	const int32 OldHP = LevelBonusHP;
-	const int32 OldCon = LevelBonusConstitution;
 
 	CurrentLevel = Clamped;
 	CurrentLevelExp = 0;
@@ -435,8 +427,7 @@ bool UCharacterLevelSubsystem::SetLevel(int32 TargetLevel)
 	if (CurrentLevel > OldLevel)
 	{
 		const int32 GainedHP = FMath::Max(0, LevelBonusHP - OldHP);
-		const int32 GainedCon = FMath::Max(0, LevelBonusConstitution - OldCon);
-		OnCharacterLevelUp.Broadcast(OldLevel, CurrentLevel, GainedHP, GainedCon);
+		OnCharacterLevelUp.Broadcast(OldLevel, CurrentLevel, GainedHP);
 	}
 	OnCharacterExpChanged.Broadcast();
 	return true;

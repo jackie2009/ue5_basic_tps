@@ -226,9 +226,6 @@ struct BASIC_TPS_API FSkillNodeViewState
 	float CooldownSeconds = 0.0f;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	int32 StaminaCost = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	int32 RageCost = 0;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")

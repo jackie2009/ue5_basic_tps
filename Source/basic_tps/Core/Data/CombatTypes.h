@@ -19,7 +19,7 @@ class ACombatCharacter;
 namespace AttributeEnum
 {
 	constexpr int8 HP = 1;                       // 生命
-	constexpr int8 MP = 2;                       // 体力上限（英雄由四段体力区决定）
+	constexpr int8 MP = 2;                       // 预留空槽（旧能量字段）
 	constexpr int8 AttackLow = 3;                // 攻击力下限
 	constexpr int8 AttackHigh = 4;               // 攻击力上限
 	constexpr int8 Defence = 5;                  // 防御（护甲，只减物理）
@@ -50,18 +50,12 @@ namespace AttributeEnum
 	constexpr int8 StatusResist = 31;            // 状态抵抗 %
 	constexpr int8 LifeOnHit = 32;               // 命中回血
 	constexpr int8 LifeOnKill = 33;              // 击杀回血
-	constexpr int8 StaminaRegenPercent = 34;     // 体力恢复速度 %
-	constexpr int8 AttackStaminaCostReduce = 35; // 攻击体力消耗降低 %
-	constexpr int8 JumpStaminaCostReduce = 36;   // 跳跃体力消耗降低 %（12-11 前是闪避）
-	constexpr int8 VigorousCapacity = 37;        // 活力区容量 +
-	constexpr int8 ExhaustedCapacityReduce = 38; // 无力区容量 −
-	constexpr int8 FatiguePenaltyReduce = 39;    // 疲劳惩罚减轻 %
+	// 34~39、45 原体力/体质属性已移除，保留编号避免后续属性位移
 	constexpr int8 RageGainPercent = 40;         // 怒气获取 %
 	constexpr int8 RageMax = 41;                 // 怒气上限 +
 	constexpr int8 MagicFind = 42;               // 魔法物品找寻 %
 	constexpr int8 PoisonOnHit = 43;             // 命中施毒几率 %（主要给怪物）
 	constexpr int8 ArmorPenetration = 44;        // 破甲 %：只削减对方护甲，使其按 (1 − 破甲%) 生效（不再影响格挡/盾防）
-	constexpr int8 Constitution = 45;            // 体质：1 点 = 体力条正常区（普通区）容量 +1
 	constexpr int8 MAX = 48;
 }
 
@@ -72,7 +66,6 @@ static_assert(AttributeEnum::PhysicalHarm == static_cast<int32>(EItemAffixAttr::
 static_assert(AttributeEnum::IceDefence == static_cast<int32>(EItemAffixAttr::IceDefence), "属性 ID 表与 EItemAffixAttr 不一致");
 static_assert(AttributeEnum::PoisonOnHit == static_cast<int32>(EItemAffixAttr::PoisonOnHit), "属性 ID 表与 EItemAffixAttr 不一致");
 static_assert(AttributeEnum::ArmorPenetration == static_cast<int32>(EItemAffixAttr::ArmorPenetration), "属性 ID 表与 EItemAffixAttr 不一致");
-static_assert(AttributeEnum::Constitution == static_cast<int32>(EItemAffixAttr::Constitution), "属性 ID 表与 EItemAffixAttr 不一致");
 static_assert(AttributeEnum::MAX > static_cast<int32>(EItemAffixAttr::MAX), "AttributeEnum::MAX 必须大于 EItemAffixAttr::MAX");
 
 /** 元素伤害下标（FCombatResult 的元素数组、状态效果用） */

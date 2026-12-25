@@ -6,7 +6,6 @@
 #include "GameFramework/Character.h"
 
 #include "CombatCharacter.h"
-#include "basic_tps/Core/Data/HeroStaminaTypes.h"
 #include "basic_tps/Core/SkillSystem/SkillSystemTypes.h"
 #include "Stats/CharacterStatsProvider.h"
 
@@ -24,7 +23,6 @@ class UNiagaraSystem;
 class USoundBase;
 class USkeleton;
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHeroStaminaZoneChanged, EStaminaZone, PreviousZone, EStaminaZone, NewZone);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHeroRageChanged, float, NewRage, int32, AvailableCharges);
 
 struct FSkillBaseVo;
@@ -66,45 +64,7 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Equipment")
 	TObjectPtr<AActor> EquippedShieldActor;
 
-	// ==================== 英雄专属：体力（能量）四段区域系统 ====================
-
-	/**
-	 * 体力四段区域容量配置（4位 int 数组，与 EStaminaZone 枚举一一对应）
-	 * 索引 0 = 无力区(20), 1 = 疲劳区(30), 2 = 普通区(50), 3 = 活力区(20)
-	 * 总上限 = 四段之和；自然恢复上限 = 无力 + 疲劳 + 普通
-	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0"))
-	TArray<int32> StaminaZoneCapacities;
-
-	/** 疲劳区攻击伤害倍率（约七成收益） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0.0", ClampMax = "2.0"))
-	float FatiguedAttackDamageMultiplier = 0.7f;
-
-	/** 普通区攻击伤害倍率（100% 正常收益） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0.0", ClampMax = "2.0"))
-	float NormalAttackDamageMultiplier = 1.0f;
-
-	/** 活力区攻击伤害倍率（额外攻击力奖励，默认 +15%） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0.0", ClampMax = "3.0"))
-	float VigorousAttackDamageMultiplier = 1.15f;
-
-	/** 当进攻技能表格 Spell <= 0（如普攻）时使用的默认体力消耗 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0"))
-	int32 DefaultAttackStaminaCost = 10;
-
-	/** 跳跃在无力区也可使用，体力不足时扣至零。装备可降低消耗，最多 75%。 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0"))
-	int32 JumpStaminaCost = 10;
-
-	/** 站立与普通移动时的自然体力恢复速率（点/秒） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0.0"))
-	float StaminaRegenRate = 22.0f;
-
-	/** 消耗体力后的恢复延迟（秒） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Stamina", meta = (ClampMin = "0.0"))
-	float StaminaRegenDelay = 0.8f;
-
-	// ---------------- 跳跃（空格）与加速跑（按住 Shift）（12-11：闪避删除，躲大招靠走位和方向跳） ----------------
+	// ---------------- 跳跃（空格）与加速跑（按住 Shift） ----------------
 
 	/** 跳跃按键（没配就用 /Game/Input/Actions/IA_Jump，IMC_Default 里是空格） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Jump", meta = (DisplayName = "跳跃按键"))
@@ -122,10 +82,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Sprint", meta = (DisplayName = "加速跑移速倍率", ClampMin = "1.0", ClampMax = "3.0"))
 	float SprintSpeedScale = 1.5f;
 
-	/** 加速跑每秒消耗的体力；跑的时候不恢复体力，体力掉进疲劳区就停，要松开 Shift 再按才能再跑 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Sprint", meta = (DisplayName = "加速跑每秒体力消耗", ClampMin = "0.0"))
-	float SprintStaminaPerSecond = 5.0f;
-
 	/** 地面普攻从起手速度过渡到动画水平根运动的时间。跳攻保留空中轨迹，落地后再过渡。0 = 关。 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Movement", meta = (DisplayName = "出招保留惯性时间（秒）", ClampMin = "0.0", ClampMax = "1.0"))
 	float AttackMomentumCarryTime = 0.25f;
@@ -134,10 +90,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Movement", meta = (DisplayName = "出招保留惯性比例", ClampMin = "0.0", ClampMax = "1.0"))
 	float AttackMomentumCarryScale = 1.0f;
 
-	/** 体力是否够加速跑（普通区 / 活力区才行，疲劳区 / 无力区不行） */
-	UFUNCTION(BlueprintPure, Category = "Combat|Sprint")
-	bool HasSprintStamina() const;
-
 	UFUNCTION(BlueprintPure, Category = "Combat|Sprint")
 	bool IsSprinting() const;
 
@@ -145,14 +97,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat|Sprint")
 	float GetMoveSpeedScale() const { return IsSprinting() ? SprintSpeedScale : 1.0f; }
 
-	/** 体力区域变化委托 */
-	UPROPERTY(BlueprintAssignable, Category = "Combat|Stamina")
-	FOnHeroStaminaZoneChanged OnStaminaZoneChanged;
-
 	// ==================== 英雄专属：怒气系统（敌人无怒气） ====================
 
-	/** 最大怒气点数（对应 HUD 火焰上限，默认 3 点；攒满后再获得的怒气直接浪费） */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Rage", meta = (ClampMin = "1", ClampMax = "10"))
+	/** 最大怒气点数（对应 HUD 怒气格上限，默认 3 点、最多 5 点；攒满后再获得的怒气直接浪费） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Rage", meta = (ClampMin = "1", ClampMax = "5"))
 	int32 MaxRageCharges = 3;
 
 	/** 当前精确怒气值（整数部分为已激活可用点数，小数部分为下一格积累进度，如 2.4 = 2 点可用 + 第 3 格积累 40%） */
@@ -233,21 +181,9 @@ public:
 
 	// ==================== 装备资源属性（《04_战斗属性与伤害公式》资源类属性） ====================
 
-	/** 装备加成后的怒气上限：MaxRageCharges + 怒气上限属性，限制在 1~10 */
+	/** 装备加成后的怒气上限：MaxRageCharges + 怒气上限属性，限制在 1~5 */
 	UFUNCTION(BlueprintPure, Category = "Combat|Rage")
 	int32 GetMaxRageCharges() const;
-
-	/** 应用“攻击体力消耗降低%”后的攻击体力消耗（降低最多 75%） */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	int32 GetAdjustedAttackStaminaCost(int32 BaseCost) const;
-
-	/** 应用“跳跃体力消耗降低%”后的跳跃体力消耗（降低最多 75%） */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	int32 GetAdjustedJumpStaminaCost() const;
-
-	/** 实际体力恢复速度：StaminaRegenRate ×（1 + 体力恢复速度%）× 中毒系数 */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	float GetEffectiveStaminaRegenRate() const;
 
 	/** 装备栏变化时重算英雄属性（自动绑定玩家控制器上的装备栏，也可手动调用） */
 	UFUNCTION(BlueprintCallable, Category = "Combat|Attributes")
@@ -286,91 +222,16 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat|Skills")
 	FString GetEquippedSkillDisplayName(int32 SlotIndex) const;
 
-	// ==================== 体力区域查询与控制 API ====================
+	// ==================== 行动与数据查询 API ====================
 
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
+	UFUNCTION(BlueprintPure, Category = "Combat")
 	UHeroDataComponent* GetHeroDataComp() const { return HeroDataComp; }
 
-	/** 确保数组固定为 4 位且非负，并同步最大能量（MP）到基础属性 */
-	UFUNCTION(BlueprintCallable, Category = "Combat|Stamina")
-	void SyncStaminaZoneConfig();
-
-	/** 按枚举读取对应区域的长度/容量 */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	int32 GetStaminaZoneCapacity(EStaminaZone Zone) const;
-
-	/** 按枚举修改单个区域的容量，并同步最大体力与 HUD 比例 */
-	UFUNCTION(BlueprintCallable, Category = "Combat|Stamina")
-	void SetStaminaZoneCapacity(EStaminaZone Zone, int32 NewCapacity);
-
-	/** 一次性设置全部 4 个区域的容量（自动规整为 4 位） */
-	UFUNCTION(BlueprintCallable, Category = "Combat|Stamina")
-	void SetStaminaZoneCapacities(const TArray<int32>& NewCapacities);
-
-	/** 获取规范化后的 4 位区域容量数组 */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	TArray<int32> GetNormalizedStaminaZoneCapacities() const;
-
-	/** 普通体力上限（无力 + 疲劳 + 普通），即自然恢复终点 */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	int32 GetNormalStaminaCap() const;
-
-	/** 总体力上限（无力 + 疲劳 + 普通 + 活力），对应 MaxMP */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	int32 GetTotalStaminaMax() const;
-
-	/** 获取某一区域的起始与结束体力阈值 [OutStart, OutEnd] */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	void GetStaminaZoneBounds(EStaminaZone Zone, int32& OutStart, int32& OutEnd) const;
-
-	/** 获取给定体力值所属的区域 */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	EStaminaZone GetStaminaZoneForValue(float StaminaValue) const;
-
-	/** 获取英雄当前所处的体力区域 */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	EStaminaZone GetCurrentStaminaZone() const;
-
-	/** 获取当前平滑体力值（用于 HUD 平滑刷新） */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	float GetCurrentStaminaFloat() const;
-
-	/** 获取某区域当前填充进度 [0, 1]（供 HUD 四段分段进度条使用） */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	float GetStaminaZoneFillPercent(EStaminaZone Zone) const;
-
-	/** 获取某区域在整条体力条中的宽度占比 [0, 1] */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	float GetStaminaZoneWidthRatio(EStaminaZone Zone) const;
-
-	/** 当前体力状态是否允许攻击 */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
+	/** 当前是否允许发起攻击（存活且不在重受击硬直锁中） */
+	UFUNCTION(BlueprintPure, Category = "Combat")
 	bool CanHeroAttack() const;
 
 	bool CanHeroJump() const;
-
-	/** 获取指定体力区域对应的攻击伤害倍率 */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	float GetAttackDamageMultiplierForZone(EStaminaZone Zone) const;
-
-	/** 获取本次攻击结算应使用的伤害倍率（优先使用出手瞬间的区域快照） */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	float GetCurrentAttackDamageMultiplier() const;
-
-	/** 消耗体力（允许在非无力区透支归零并落入无力区），同时重置自然恢复延迟 */
-	UFUNCTION(BlueprintCallable, Category = "Combat|Stamina")
-	bool ConsumeStamina(int32 Cost, bool bAllowInExhausted = false);
-
-	/** 额外补充体力（药水/增益用，可突破普通上限进入活力区，上限为 TotalStaminaMax） */
-	UFUNCTION(BlueprintCallable, Category = "Combat|Stamina")
-	void AddBonusStamina(int32 Amount);
-
-	/** 记录本次攻击出手时的体力区域，避免攻击消耗体力后命中瞬间误按更低区间结算 */
-	void CaptureAttackStaminaZoneSnapshot();
-
-	/** 当前是否处于阻止体力自然恢复的状态（攻击、加速跑、空中） */
-	UFUNCTION(BlueprintPure, Category = "Combat|Stamina")
-	bool IsStaminaRegenBlocked() const;
 
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
@@ -446,7 +307,7 @@ public:
 
 	/** 角色升级后触发，供英雄蓝图挂接升级表现 */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Combat|Level")
-	void OnHeroLevelUp(int32 NewLevel, int32 GainedHP, int32 GainedConstitution);
+	void OnHeroLevelUp(int32 NewLevel, int32 GainedHP);
 
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void SelfOnHurt(float Damage, FVector HitLocation, bool bHitReact = true) override;
@@ -481,15 +342,12 @@ private:
 
 	void HandlePotionInput() { TryDrinkPotion(); }
 	void HandleSprintPressed() { bSprintHeld = true; }
-	void HandleSprintReleased() { bSprintHeld = false; bSprintLockedOut = false; }
+	void HandleSprintReleased() { bSprintHeld = false; }
 	void HandleJumpPressed() { Jump(); }
 	void HandleJumpReleased() { StopJumping(); }
 	bool bLeapJump = false;
 	float SavedBrakingDecelFalling = 0.0f;
 	bool bSavedSeparateBrakingFriction = false;
-	void TickSprint(float DeltaTime);
-	bool bSprintLockedOut = false;
-	float SprintDrainAccumulator = 0.0f;
 	void TickPotion(float DeltaTime);
 	bool bSprintHeld = false;
 	double PotionReadyTime = 0.0;
@@ -499,9 +357,6 @@ private:
 	float HealRate = 0.0f;
 	float HealAccum = 0.0f;
 
-	void EnsureStaminaArrayNormalized();
-	void UpdateStaminaRegen(float DeltaTime);
-	void CheckAndBroadcastZoneChange();
 	int32 GetHeroAttr(int32 AttributeID) const;
 	void TryBindEquipment();
 	void TryBindCharacterLevel();
@@ -510,7 +365,7 @@ private:
 	void HandleEquipmentChanged();
 
 	UFUNCTION()
-	void HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int32 GainedHP, int32 GainedConstitution);
+	void HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int32 GainedHP);
 
 	UFUNCTION()
 	void HandleCharacterExpChanged();
@@ -521,25 +376,10 @@ private:
 	int32 LastAppliedHeroLevel = 1;
 	float EquipmentBindRetryTimer = 0.0f;
 
-	/** 从上一关带过来的生命 / 体力 / 怒气：等装备属性上身后再写入（装备会改上限、按差值加血） */
+	/** 从上一关带过来的生命 / 怒气：等装备属性上身后再写入（装备会改上限、按差值加血） */
 	bool bPendingCarriedVitals = false;
 	int32 CarriedHP = 0;
-	int32 CarriedStamina = 0;
 	float CarriedRage = 0.0f;
 	float CarriedVitalsWait = 0.0f;
 	void ApplyCarriedVitals();
-
-	float StaminaRegenAccumulator = 0.0f;
-	double LastStaminaConsumeTime = -1000.0;
-
-	EStaminaZone LastBroadcastZone = EStaminaZone::Normal;
-	EStaminaZone LastAttackZoneSnapshot = EStaminaZone::Normal;
-	double LastAttackSnapshotTime = -1000.0;
-
-	int32 CachedZoneCapacities[HeroStaminaDefaults::ZoneCount] = {
-		HeroStaminaDefaults::DefaultExhaustedCapacity,
-		HeroStaminaDefaults::DefaultFatiguedCapacity,
-		HeroStaminaDefaults::DefaultNormalCapacity,
-		HeroStaminaDefaults::DefaultVigorousCapacity
-	};
 };

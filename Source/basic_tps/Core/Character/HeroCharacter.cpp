@@ -40,13 +40,6 @@ AHeroCharacter::AHeroCharacter()
 	TargetOutlineComp->bShowOutline = false;
 	TargetOutlineComp->AddTickPrerequisiteComponent(TargetingComp);
 
-	StaminaZoneCapacities = {
-		HeroStaminaDefaults::DefaultExhaustedCapacity,
-		HeroStaminaDefaults::DefaultFatiguedCapacity,
-		HeroStaminaDefaults::DefaultNormalCapacity,
-		HeroStaminaDefaults::DefaultVigorousCapacity
-	};
-
 	EquippedSkillSlots = { 0, 0, 0, 0 };
 }
 
@@ -61,10 +54,6 @@ void AHeroCharacter::BeginPlay()
 	{
 		PotionCharges = FMath::Clamp(Flow->LoadPotionCharges(PotionMaxCharges), 0, PotionMaxCharges);
 	}
-
-	SyncStaminaZoneConfig();
-	LastBroadcastZone = GetCurrentStaminaZone();
-	LastAttackZoneSnapshot = LastBroadcastZone;
 
 	// 进入关卡立即从技能子系统同步 4 个键位
 	if (USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(this))
@@ -83,7 +72,7 @@ void AHeroCharacter::BeginPlay()
 		HeroAnimInstance->OnMontageStarted.AddUniqueDynamic(this, &AHeroCharacter::HandleMontageStartedForMomentum);
 	}
 
-	// 从上一个战斗关卡传送过来：生命 / 体力 / 怒气接着用，不补满
+	// 从上一个战斗关卡传送过来：生命 / 怒气接着用，不补满
 	if (UStageFlowSubsystem* Flow = UStageFlowSubsystem::Get(this))
 	{
 		FHeroVitalsCarry Carry;
@@ -91,7 +80,6 @@ void AHeroCharacter::BeginPlay()
 		{
 			bPendingCarriedVitals = true;
 			CarriedHP = Carry.HP;
-			CarriedStamina = Carry.Stamina;
 			CarriedRage = Carry.Rage;
 			CarriedVitalsWait = 2.0f;
 		}
@@ -221,238 +209,15 @@ void AHeroCharacter::PostInitializeComponents()
 			WeaponEntry.Value = NewObject<USkillLogicBase>(this, SkillTemplate->GetClass());
 		}
 	}
-	SyncStaminaZoneConfig();
 }
 
 #if WITH_EDITOR
 void AHeroCharacter::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
-	EnsureStaminaArrayNormalized();
-	SyncStaminaZoneConfig();
 	SetCurrentRage(CurrentRage);
 }
 #endif
-
-void AHeroCharacter::EnsureStaminaArrayNormalized()
-{
-	static const int32 DefaultValues[HeroStaminaDefaults::ZoneCount] = {
-		HeroStaminaDefaults::DefaultExhaustedCapacity,
-		HeroStaminaDefaults::DefaultFatiguedCapacity,
-		HeroStaminaDefaults::DefaultNormalCapacity,
-		HeroStaminaDefaults::DefaultVigorousCapacity
-	};
-
-	if (StaminaZoneCapacities.Num() < HeroStaminaDefaults::ZoneCount)
-	{
-		const int32 OldNum = StaminaZoneCapacities.Num();
-		StaminaZoneCapacities.SetNum(HeroStaminaDefaults::ZoneCount);
-		for (int32 i = OldNum; i < HeroStaminaDefaults::ZoneCount; ++i)
-		{
-			StaminaZoneCapacities[i] = DefaultValues[i];
-		}
-	}
-	else if (StaminaZoneCapacities.Num() > HeroStaminaDefaults::ZoneCount)
-	{
-		StaminaZoneCapacities.SetNum(HeroStaminaDefaults::ZoneCount);
-	}
-
-	for (int32 i = 0; i < HeroStaminaDefaults::ZoneCount; ++i)
-	{
-		StaminaZoneCapacities[i] = FMath::Max(0, StaminaZoneCapacities[i]);
-	}
-}
-
-void AHeroCharacter::SyncStaminaZoneConfig()
-{
-	EnsureStaminaArrayNormalized();
-
-	for (int32 i = 0; i < HeroStaminaDefaults::ZoneCount; ++i)
-	{
-		CachedZoneCapacities[i] = StaminaZoneCapacities[i];
-	}
-
-	if (IsValid(CharacterDataComp))
-	{
-		const int32 TotalMax = GetTotalStaminaMax();
-		CharacterDataComp->Attributes[AttributeEnum::MP] = TotalMax;
-		if (CharacterDataComp->GetCurrentMP() > TotalMax)
-		{
-			CharacterDataComp->SetCurrentMP(TotalMax);
-			StaminaRegenAccumulator = 0.0f;
-		}
-	}
-
-	CheckAndBroadcastZoneChange();
-}
-
-TArray<int32> AHeroCharacter::GetNormalizedStaminaZoneCapacities() const
-{
-	static const int32 DefaultValues[HeroStaminaDefaults::ZoneCount] = {
-		HeroStaminaDefaults::DefaultExhaustedCapacity,
-		HeroStaminaDefaults::DefaultFatiguedCapacity,
-		HeroStaminaDefaults::DefaultNormalCapacity,
-		HeroStaminaDefaults::DefaultVigorousCapacity
-	};
-
-	TArray<int32> Result;
-	Result.SetNum(HeroStaminaDefaults::ZoneCount);
-	for (int32 i = 0; i < HeroStaminaDefaults::ZoneCount; ++i)
-	{
-		Result[i] = StaminaZoneCapacities.IsValidIndex(i) ? FMath::Max(0, StaminaZoneCapacities[i]) : DefaultValues[i];
-	}
-	// 体质：1 点体质 = 正常区（普通区）容量 +1；装备：活力区容量 +、无力区容量 −
-	Result[static_cast<int32>(EStaminaZone::Normal)] += FMath::Max(0, GetHeroAttr(AttributeEnum::Constitution));
-	Result[static_cast<int32>(EStaminaZone::Vigorous)] += FMath::Max(0, GetHeroAttr(AttributeEnum::VigorousCapacity));
-	int32& Exhausted = Result[static_cast<int32>(EStaminaZone::Exhausted)];
-	Exhausted = FMath::Max(0, Exhausted - FMath::Max(0, GetHeroAttr(AttributeEnum::ExhaustedCapacityReduce)));
-	return Result;
-}
-
-int32 AHeroCharacter::GetStaminaZoneCapacity(EStaminaZone Zone) const
-{
-	const int32 Index = static_cast<int32>(Zone);
-	if (Index < 0 || Index >= HeroStaminaDefaults::ZoneCount)
-	{
-		return 0;
-	}
-	const TArray<int32> Normalized = GetNormalizedStaminaZoneCapacities();
-	return Normalized[Index];
-}
-
-void AHeroCharacter::SetStaminaZoneCapacity(EStaminaZone Zone, int32 NewCapacity)
-{
-	const int32 Index = static_cast<int32>(Zone);
-	if (Index < 0 || Index >= HeroStaminaDefaults::ZoneCount)
-	{
-		return;
-	}
-	EnsureStaminaArrayNormalized();
-	StaminaZoneCapacities[Index] = FMath::Max(0, NewCapacity);
-	SyncStaminaZoneConfig();
-}
-
-void AHeroCharacter::SetStaminaZoneCapacities(const TArray<int32>& NewCapacities)
-{
-	StaminaZoneCapacities = NewCapacities;
-	SyncStaminaZoneConfig();
-}
-
-int32 AHeroCharacter::GetNormalStaminaCap() const
-{
-	const TArray<int32> Z = GetNormalizedStaminaZoneCapacities();
-	return Z[static_cast<int32>(EStaminaZone::Exhausted)]
-		+ Z[static_cast<int32>(EStaminaZone::Fatigued)]
-		+ Z[static_cast<int32>(EStaminaZone::Normal)];
-}
-
-int32 AHeroCharacter::GetTotalStaminaMax() const
-{
-	const TArray<int32> Z = GetNormalizedStaminaZoneCapacities();
-	return Z[static_cast<int32>(EStaminaZone::Exhausted)]
-		+ Z[static_cast<int32>(EStaminaZone::Fatigued)]
-		+ Z[static_cast<int32>(EStaminaZone::Normal)]
-		+ Z[static_cast<int32>(EStaminaZone::Vigorous)];
-}
-
-void AHeroCharacter::GetStaminaZoneBounds(EStaminaZone Zone, int32& OutStart, int32& OutEnd) const
-{
-	const TArray<int32> Z = GetNormalizedStaminaZoneCapacities();
-	const int32 TargetIdx = FMath::Clamp(static_cast<int32>(Zone), 0, HeroStaminaDefaults::ZoneCount - 1);
-
-	int32 Running = 0;
-	for (int32 i = 0; i < TargetIdx; ++i)
-	{
-		Running += Z[i];
-	}
-	OutStart = Running;
-	OutEnd = Running + Z[TargetIdx];
-}
-
-EStaminaZone AHeroCharacter::GetStaminaZoneForValue(float StaminaValue) const
-{
-	const TArray<int32> Z = GetNormalizedStaminaZoneCapacities();
-	const int32 ExhaustedCap = Z[static_cast<int32>(EStaminaZone::Exhausted)];
-	const int32 FatiguedCap  = Z[static_cast<int32>(EStaminaZone::Fatigued)];
-	const int32 NormalCap    = Z[static_cast<int32>(EStaminaZone::Normal)];
-	const int32 VigorousCap  = Z[static_cast<int32>(EStaminaZone::Vigorous)];
-
-	const float ExhaustedEnd = static_cast<float>(ExhaustedCap);
-	const float FatiguedEnd  = static_cast<float>(ExhaustedCap + FatiguedCap);
-	const float NormalEnd    = static_cast<float>(ExhaustedCap + FatiguedCap + NormalCap);
-
-	// 严格大于普通上限才进入活力区，保证自然恢复至普通上限时留在普通区
-	if (VigorousCap > 0 && StaminaValue > NormalEnd)
-	{
-		return EStaminaZone::Vigorous;
-	}
-	if (NormalCap > 0 && StaminaValue > FatiguedEnd)
-	{
-		return EStaminaZone::Normal;
-	}
-	if (FatiguedCap > 0 && StaminaValue > ExhaustedEnd)
-	{
-		return EStaminaZone::Fatigued;
-	}
-	if (ExhaustedCap > 0)
-	{
-		return EStaminaZone::Exhausted;
-	}
-	if (FatiguedCap > 0)
-	{
-		return EStaminaZone::Fatigued;
-	}
-	if (NormalCap > 0)
-	{
-		return EStaminaZone::Normal;
-	}
-	return EStaminaZone::Vigorous;
-}
-
-EStaminaZone AHeroCharacter::GetCurrentStaminaZone() const
-{
-	const float CurrentStamina = IsValid(CharacterDataComp) ? static_cast<float>(CharacterDataComp->GetCurrentMP()) : 0.0f;
-	return GetStaminaZoneForValue(CurrentStamina);
-}
-
-float AHeroCharacter::GetCurrentStaminaFloat() const
-{
-	if (!IsValid(CharacterDataComp))
-	{
-		return 0.0f;
-	}
-	const float BaseMP = static_cast<float>(CharacterDataComp->GetCurrentMP());
-	const float NormalCap = static_cast<float>(GetNormalStaminaCap());
-	if (BaseMP < NormalCap && StaminaRegenAccumulator > 0.0f)
-	{
-		return FMath::Min(BaseMP + StaminaRegenAccumulator, NormalCap);
-	}
-	return BaseMP;
-}
-
-float AHeroCharacter::GetStaminaZoneFillPercent(EStaminaZone Zone) const
-{
-	int32 Start = 0;
-	int32 End = 0;
-	GetStaminaZoneBounds(Zone, Start, End);
-	const int32 Cap = End - Start;
-	if (Cap <= 0)
-	{
-		return 0.0f;
-	}
-	const float Stamina = GetCurrentStaminaFloat();
-	return FMath::Clamp((Stamina - static_cast<float>(Start)) / static_cast<float>(Cap), 0.0f, 1.0f);
-}
-
-float AHeroCharacter::GetStaminaZoneWidthRatio(EStaminaZone Zone) const
-{
-	const int32 Total = GetTotalStaminaMax();
-	if (Total <= 0)
-	{
-		return 0.25f;
-	}
-	return static_cast<float>(GetStaminaZoneCapacity(Zone)) / static_cast<float>(Total);
-}
 
 bool AHeroCharacter::CanHeroAttack() const
 {
@@ -465,7 +230,7 @@ bool AHeroCharacter::CanHeroAttack() const
 			return false;
 		}
 	}
-	return IsAlive() && GetCurrentStaminaZone() != EStaminaZone::Exhausted;
+	return IsAlive();
 }
 
 bool AHeroCharacter::CanHeroJump() const
@@ -497,11 +262,6 @@ void AHeroCharacter::OnJumped_Implementation()
 		GetMesh()->GetAnimInstance()->Montage_Stop(0.08f, Montage);
 	}
 
-	const int32 JumpCost = GetAdjustedJumpStaminaCost();
-	if (JumpCost > 0)
-	{
-		ConsumeStamina(JumpCost, true);
-	}
 	// 按着方向起跳：水平速度设成 JumpHorizontalSpeed，空中不减速（跳得远、落点在起跳时就定了）
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	const FVector Dir = GetLastMovementInputVector().GetSafeNormal2D();
@@ -535,182 +295,6 @@ void AHeroCharacter::Landed(const FHitResult& Hit)
 			Move->BrakingDecelerationFalling = SavedBrakingDecelFalling;
 			Move->bUseSeparateBrakingFriction = bSavedSeparateBrakingFriction;
 		}
-	}
-}
-
-float AHeroCharacter::GetAttackDamageMultiplierForZone(EStaminaZone Zone) const
-{
-	switch (Zone)
-	{
-	case EStaminaZone::Exhausted:
-	case EStaminaZone::Fatigued:
-	{
-		// 正常情况下无力区无法起手攻击；若外部直接触发，按疲劳倍率保底
-		// 装备“疲劳惩罚减轻%”：惩罚部分（1 − 疲劳倍率）按百分比减少
-		const float Reduce = FMath::Clamp(GetHeroAttr(AttributeEnum::FatiguePenaltyReduce), 0, 100) / 100.0f;
-		const float Penalty = FMath::Max(0.0f, 1.0f - FatiguedAttackDamageMultiplier);
-		return 1.0f - Penalty * (1.0f - Reduce);
-	}
-	case EStaminaZone::Normal:
-		return NormalAttackDamageMultiplier;
-	case EStaminaZone::Vigorous:
-		return VigorousAttackDamageMultiplier;
-	default:
-		return NormalAttackDamageMultiplier;
-	}
-}
-
-float AHeroCharacter::GetCurrentAttackDamageMultiplier() const
-{
-	// 若 3 秒内有攻击起手快照，优先按出手瞬间的体力区间结算（防止普攻耗尽体力跌入下区后伤害误降）
-	if (const UWorld* World = GetWorld())
-	{
-		if ((World->GetTimeSeconds() - LastAttackSnapshotTime) <= 3.0)
-		{
-			return GetAttackDamageMultiplierForZone(LastAttackZoneSnapshot);
-		}
-	}
-	return GetAttackDamageMultiplierForZone(GetCurrentStaminaZone());
-}
-
-void AHeroCharacter::CaptureAttackStaminaZoneSnapshot()
-{
-	LastAttackZoneSnapshot = GetCurrentStaminaZone();
-	if (const UWorld* World = GetWorld())
-	{
-		LastAttackSnapshotTime = World->GetTimeSeconds();
-	}
-}
-
-bool AHeroCharacter::ConsumeStamina(int32 Cost, bool bAllowInExhausted)
-{
-	if (!IsValid(CharacterDataComp))
-	{
-		return false;
-	}
-	if (!bAllowInExhausted && GetCurrentStaminaZone() == EStaminaZone::Exhausted)
-	{
-		return false;
-	}
-	if (Cost <= 0)
-	{
-		return true;
-	}
-
-	const int32 CurrentMP = CharacterDataComp->GetCurrentMP();
-	const int32 NewMP = FMath::Clamp(CurrentMP - Cost, 0, GetTotalStaminaMax());
-	CharacterDataComp->SetCurrentMP(NewMP);
-	StaminaRegenAccumulator = 0.0f;
-
-	if (const UWorld* World = GetWorld())
-	{
-		LastStaminaConsumeTime = World->GetTimeSeconds();
-	}
-
-	CheckAndBroadcastZoneChange();
-	return true;
-}
-
-void AHeroCharacter::AddBonusStamina(int32 Amount)
-{
-	if (!IsValid(CharacterDataComp) || Amount <= 0)
-	{
-		return;
-	}
-	const int32 TotalMax = GetTotalStaminaMax();
-	const int32 NewMP = FMath::Clamp(CharacterDataComp->GetCurrentMP() + Amount, 0, TotalMax);
-	CharacterDataComp->SetCurrentMP(NewMP);
-	if (NewMP >= GetNormalStaminaCap())
-	{
-		StaminaRegenAccumulator = 0.0f;
-	}
-	CheckAndBroadcastZoneChange();
-}
-
-bool AHeroCharacter::IsStaminaRegenBlocked() const
-{
-	if (!IsAlive())
-	{
-		return true;
-	}
-	if (IsSprinting())
-	{
-		return true;
-	}
-	if (const UCharacterMovementComponent* MoveComp = GetCharacterMovement())
-	{
-		if (MoveComp->IsFalling())
-		{
-			return true;
-		}
-	}
-	if (IsValid(CharacterDataComp))
-	{
-		// 攻击 / 技能硬直期间不恢复体力
-		if (CharacterDataComp->ActionTags.HasTag(FCombatTags::State_LockSkill)
-			|| CharacterDataComp->ActionTags.HasTag(FCombatTags::State_LockMove))
-		{
-			return true;
-		}
-	}
-	return false;
-}
-
-void AHeroCharacter::UpdateStaminaRegen(float DeltaTime)
-{
-	const float RegenRate = GetEffectiveStaminaRegenRate();
-	if (!IsValid(CharacterDataComp) || RegenRate <= 0.0f || DeltaTime <= 0.0f)
-	{
-		return;
-	}
-
-	if (IsStaminaRegenBlocked())
-	{
-		StaminaRegenAccumulator = 0.0f;
-		return;
-	}
-
-	if (const UWorld* World = GetWorld())
-	{
-		if ((World->GetTimeSeconds() - LastStaminaConsumeTime) < StaminaRegenDelay)
-		{
-			return;
-		}
-	}
-
-	const int32 NormalCap = GetNormalStaminaCap();
-	const int32 CurrentMP = CharacterDataComp->GetCurrentMP();
-
-	// 自然恢复的终点是普通体力上限，不会自然进入活力区，也不会清除已激活的活力区体力
-	if (CurrentMP >= NormalCap)
-	{
-		StaminaRegenAccumulator = 0.0f;
-		return;
-	}
-
-	StaminaRegenAccumulator += RegenRate * DeltaTime;
-	if (StaminaRegenAccumulator >= 1.0f)
-	{
-		const int32 WholeGain = FMath::FloorToInt(StaminaRegenAccumulator);
-		StaminaRegenAccumulator -= static_cast<float>(WholeGain);
-		const int32 NewMP = FMath::Min(CurrentMP + WholeGain, NormalCap);
-		CharacterDataComp->SetCurrentMP(NewMP);
-		if (NewMP >= NormalCap)
-		{
-			StaminaRegenAccumulator = 0.0f;
-		}
-		CheckAndBroadcastZoneChange();
-	}
-}
-
-void AHeroCharacter::CheckAndBroadcastZoneChange()
-{
-	const EStaminaZone NewZone = GetCurrentStaminaZone();
-	if (NewZone != LastBroadcastZone)
-	{
-		const EStaminaZone Prev = LastBroadcastZone;
-		LastBroadcastZone = NewZone;
-		OnStaminaZoneChanged.Broadcast(Prev, NewZone);
 	}
 }
 
@@ -987,27 +571,6 @@ void AHeroCharacter::Tick(float DeltaTime)
 		LightHitEndTime = 0.0;
 	}
 
-	// 监测运行时或编辑器 Details 面板直接修改 StaminaZoneCapacities 数组
-	bool bZoneConfigChanged = (StaminaZoneCapacities.Num() != HeroStaminaDefaults::ZoneCount);
-	if (!bZoneConfigChanged)
-	{
-		for (int32 i = 0; i < HeroStaminaDefaults::ZoneCount; ++i)
-		{
-			if (FMath::Max(0, StaminaZoneCapacities[i]) != CachedZoneCapacities[i])
-			{
-				bZoneConfigChanged = true;
-				break;
-			}
-		}
-	}
-	if (bZoneConfigChanged)
-	{
-		SyncStaminaZoneConfig();
-	}
-
-	TickSprint(DeltaTime);
-	UpdateStaminaRegen(DeltaTime);
-
 	// 装备栏挂在玩家控制器上，打开背包时才会创建：没绑定时每 0.5 秒尝试一次
 	if (!BoundEquipment.IsValid() || !BoundLevelSubsystem.IsValid())
 	{
@@ -1036,10 +599,7 @@ void AHeroCharacter::ApplyCarriedVitals()
 	bPendingCarriedVitals = false;
 	if (!IsValid(CharacterDataComp)) return;
 	CharacterDataComp->SetCurrentHP(FMath::Clamp(CarriedHP, 1, FMath::Max(1, CharacterDataComp->GetMaxHP())));
-	CharacterDataComp->SetCurrentMP(FMath::Clamp(CarriedStamina, 0, GetTotalStaminaMax()));
-	StaminaRegenAccumulator = 0.0f;
 	SetCurrentRage(CarriedRage);
-	CheckAndBroadcastZoneChange();
 }
 
 // ==================== 装备资源属性 ====================
@@ -1051,27 +611,7 @@ int32 AHeroCharacter::GetHeroAttr(int32 AttributeID) const
 
 int32 AHeroCharacter::GetMaxRageCharges() const
 {
-	return FMath::Clamp(MaxRageCharges + GetHeroAttr(AttributeEnum::RageMax), 1, 10);
-}
-
-int32 AHeroCharacter::GetAdjustedAttackStaminaCost(int32 BaseCost) const
-{
-	if (BaseCost <= 0) return BaseCost;
-	const float Reduce = FMath::Clamp(GetHeroAttr(AttributeEnum::AttackStaminaCostReduce), 0, 75) / 100.0f;
-	return FMath::Max(1, FMath::RoundToInt(BaseCost * (1.0f - Reduce)));
-}
-
-int32 AHeroCharacter::GetAdjustedJumpStaminaCost() const
-{
-	if (JumpStaminaCost <= 0) return JumpStaminaCost;
-	const float Reduce = FMath::Clamp(GetHeroAttr(AttributeEnum::JumpStaminaCostReduce), 0, 75) / 100.0f;
-	return FMath::Max(1, FMath::RoundToInt(JumpStaminaCost * (1.0f - Reduce)));
-}
-
-float AHeroCharacter::GetEffectiveStaminaRegenRate() const
-{
-	// 中毒等 Buff 对体力恢复的影响通过“体力恢复速度%”属性体现（Buff 蓝图的 ApplyAttributesModify）
-	return StaminaRegenRate * FMath::Max(0.0f, 1.0f + GetHeroAttr(AttributeEnum::StaminaRegenPercent) / 100.0f);
+	return FMath::Clamp(MaxRageCharges + GetHeroAttr(AttributeEnum::RageMax), 1, 5);
 }
 
 void AHeroCharacter::RefreshEquipmentAttributes()
@@ -1128,22 +668,15 @@ void AHeroCharacter::TryBindCharacterLevel()
 	RefreshEquipmentAttributes();
 }
 
-void AHeroCharacter::HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int32 GainedHP, int32 GainedConstitution)
+void AHeroCharacter::HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int32 GainedHP)
 {
 	LastAppliedHeroLevel = NewLevel;
 	RefreshEquipmentAttributes();
 
-	// 17 号文档已定：升级瞬间回满生命，体力补到新的普通上限（已在活力区的不回落）
+	// 升级瞬间回满生命
 	if (IsValid(CharacterDataComp) && IsAlive())
 	{
 		CharacterDataComp->SetCurrentHP(CharacterDataComp->GetMaxHP());
-		const int32 NormalCap = GetNormalStaminaCap();
-		if (CharacterDataComp->GetCurrentMP() < NormalCap)
-		{
-			CharacterDataComp->SetCurrentMP(NormalCap);
-			StaminaRegenAccumulator = 0.0f;
-		}
-		CheckAndBroadcastZoneChange();
 	}
 
 	if (LevelUpVfx)
@@ -1156,7 +689,7 @@ void AHeroCharacter::HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int3
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, LevelUpSound, GetActorLocation());
 	}
-	OnHeroLevelUp(NewLevel, GainedHP, GainedConstitution);
+	OnHeroLevelUp(NewLevel, GainedHP);
 }
 
 void AHeroCharacter::HandleCharacterExpChanged()
@@ -1267,19 +800,13 @@ bool AHeroCharacter::SetSkeletonSlotGroup(USkeleton* Skeleton, FName SlotName, F
 #endif
 }
 
-bool AHeroCharacter::HasSprintStamina() const
-{
-	const EStaminaZone Zone = GetCurrentStaminaZone();
-	return Zone == EStaminaZone::Normal || Zone == EStaminaZone::Vigorous;
-}
-
 bool AHeroCharacter::IsSprinting() const
 {
-	if (!bSprintHeld || bSprintLockedOut || !IsAlive() || bDrinking || !HasSprintStamina())
+	if (!bSprintHeld || !IsAlive() || bDrinking)
 	{
 		return false;
 	}
-	// 站着按 Shift 不算跑（不扣体力、照常恢复）
+	// 站着按 Shift 不算跑
 	if (GetVelocity().SizeSquared2D() < 50.0f * 50.0f)
 	{
 		return false;
@@ -1287,31 +814,6 @@ bool AHeroCharacter::IsSprinting() const
 	// 出招 / 硬直中不加速
 	return !(CharacterDataComp && (CharacterDataComp->ActionTags.HasTag(FCombatTags::State_LockSkill)
 		|| CharacterDataComp->ActionTags.HasTag(FCombatTags::State_LockMove)));
-}
-
-void AHeroCharacter::TickSprint(float DeltaTime)
-{
-	if (!IsSprinting())
-	{
-		SprintDrainAccumulator = 0.0f;
-		// 按着 Shift 但体力已不够：锁住，松开再按才能再跑（防止回到普通区又自动跑起来、一顿一顿）
-		if (bSprintHeld && !HasSprintStamina())
-		{
-			bSprintLockedOut = true;
-		}
-		return;
-	}
-	SprintDrainAccumulator += SprintStaminaPerSecond * DeltaTime;
-	if (SprintDrainAccumulator >= 1.0f)
-	{
-		const int32 Cost = FMath::FloorToInt(SprintDrainAccumulator);
-		SprintDrainAccumulator -= static_cast<float>(Cost);
-		ConsumeStamina(Cost, false);
-	}
-	if (!HasSprintStamina())
-	{
-		bSprintLockedOut = true;
-	}
 }
 
 // 格挡使用独立的左臂插槽。只看最新蒙太奇会漏掉同时播放的出招和硬直。

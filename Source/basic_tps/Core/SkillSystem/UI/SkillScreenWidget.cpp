@@ -317,10 +317,6 @@ void USkillScreenWidget::RefreshDetailPanel()
 		{
 			Parts.Add(FString::Printf(TEXT("怒气 %d"), State.RageCost));
 		}
-		if (State.StaminaCost > 0)
-		{
-			Parts.Add(FString::Printf(TEXT("体力 %d"), State.StaminaCost));
-		}
 		if (const FSkillRuneViewState* ActiveRune = State.Runes.FindByPredicate([](const FSkillRuneViewState& R) { return R.bIsActive; }))
 		{
 			Parts.Add(FString::Printf(TEXT("符文 %s"), *ActiveRune->DisplayName.ToString()));

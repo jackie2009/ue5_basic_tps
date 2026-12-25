@@ -263,7 +263,7 @@ private:
 	FString FormatLevelBonusSummary(const USkillLogicBase* Logic) const;
 
 	UFUNCTION()
-	void HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int32 GainedHP, int32 GainedConstitution);
+	void HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int32 GainedHP);
 
 	UFUNCTION()
 	void HandleCharacterExpChanged();

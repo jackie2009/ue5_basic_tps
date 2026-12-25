@@ -29,16 +29,6 @@ void UHeroDataComponent::BeginPlay()
 	if (BaseDataComp)
 	{
 		BaseDataComp->SetCurrentHP(BaseDataComp->Attributes[AttributeEnum::HP]);
-		if (Hero)
-		{
-			Hero->SyncStaminaZoneConfig();
-			// 英雄以普通区满体力进入战斗（活力区需通过药水或增益激活）
-			BaseDataComp->SetCurrentMP(Hero->GetNormalStaminaCap());
-		}
-		else
-		{
-			BaseDataComp->SetCurrentMP(BaseDataComp->Attributes[AttributeEnum::MP]);
-		}
 	}
 }
 
@@ -73,11 +63,10 @@ void UHeroDataComponent::CalBaseAttributes()
 		}
 	}
 
-	// 1.5 角色升级成长：只累加生命（属性 1）与体质（属性 45），不随等级加攻防
+	// 1.5 角色升级成长：累加生命（属性 1），不随等级加攻防
 	if (const UCharacterLevelSubsystem* LevelSub = UCharacterLevelSubsystem::GetForActor(GetOwner()))
 	{
 		NewBase[AttributeEnum::HP] += LevelSub->GetLevelBonusHP();
-		NewBase[AttributeEnum::Constitution] += LevelSub->GetLevelBonusConstitution();
 	}
 
 	// 2. 装备属性（装备栏挂在玩家控制器上，由 ItemSystemUI 创建）
@@ -126,34 +115,9 @@ void UHeroDataComponent::CalBaseAttributes()
 	BaseDataComp->WeaponDamageMax = Equip.WeaponDamageMax;
 	BaseDataComp->WeaponPhysType = Equip.WeaponPhysType;
 
-	// 3. 英雄能量(MP)作为体力使用：总上限由四段体力区决定（活力区 / 无力区容量受装备影响）；怒气上限受装备影响
+	// 3. 怒气上限受装备影响，重钳当前怒气值
 	if (AHeroCharacter* Hero = Cast<AHeroCharacter>(GetOwner()))
 	{
-		Hero->SyncStaminaZoneConfig();
 		Hero->SetCurrentRage(Hero->GetCurrentRage());
 	}
-}
-
-int32 UHeroDataComponent::GetStaminaZoneCapacity(EStaminaZone Zone) const
-{
-	const AHeroCharacter* Hero = Cast<AHeroCharacter>(GetOwner());
-	return Hero ? Hero->GetStaminaZoneCapacity(Zone) : 0;
-}
-
-EStaminaZone UHeroDataComponent::GetCurrentStaminaZone() const
-{
-	const AHeroCharacter* Hero = Cast<AHeroCharacter>(GetOwner());
-	return Hero ? Hero->GetCurrentStaminaZone() : EStaminaZone::Normal;
-}
-
-int32 UHeroDataComponent::GetNormalStaminaCap() const
-{
-	const AHeroCharacter* Hero = Cast<AHeroCharacter>(GetOwner());
-	return Hero ? Hero->GetNormalStaminaCap() : 0;
-}
-
-int32 UHeroDataComponent::GetTotalStaminaMax() const
-{
-	const AHeroCharacter* Hero = Cast<AHeroCharacter>(GetOwner());
-	return Hero ? Hero->GetTotalStaminaMax() : 0;
 }

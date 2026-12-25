@@ -94,7 +94,7 @@ void UStageFlowSettings::HandleBossKilled(AActor* Boss)
 	Spec.PortalName = FText::FromString(CurMap->NextPortalName.IsEmpty() ? NextMap->MapName : CurMap->NextPortalName);
 	Spec.PortalMaterial = CurMap->NextPortalMaterial;
 	Spec.LabelColor = CurMap->NextPortalLabelColor;
-	// 去下一个战斗关卡：生命 / 体力 / 怒气原样带过去；回营地不带
+	// 去下一个战斗关卡：生命 / 怒气原样带过去；回营地不带
 	Spec.bCarryHeroVitals = (NextMap->MapType != EMapType::Camp);
 
 	const float Delay = GetDefault<UStageFlowSettings>()->PortalSpawnDelay;
@@ -144,7 +144,6 @@ void UStageFlowSubsystem::StashHeroVitals(AHeroCharacter* Hero)
 	if (!IsValid(Hero) || !Hero->CharacterDataComp) return;
 	Pending.bValid = true;
 	Pending.HP = Hero->CharacterDataComp->GetCurrentHP();
-	Pending.Stamina = Hero->CharacterDataComp->GetCurrentMP();
 	Pending.Rage = Hero->GetCurrentRage();
 }
 

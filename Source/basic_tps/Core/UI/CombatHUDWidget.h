@@ -2,7 +2,6 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "basic_tps/Core/Data/HeroStaminaTypes.h"
 #include "CombatHUDWidget.generated.h"
 
 class ACombatCharacter;
@@ -54,21 +53,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
 	FText JumpKeyText = NSLOCTEXT("CombatHUD", "JumpKey", "Space");
 
-	/** 手动触发一次四段体力条比例刷新（通常每帧自动监测，无需手动调用） */
-	UFUNCTION(BlueprintCallable, Category = "HUD|Stamina")
-	void RefreshStaminaZoneLayout(const TArray<int32>& ZoneCapacities);
-
 	/** 手动刷新整个 HUD 状态（便于测试或即时同步） */
 	UFUNCTION(BlueprintCallable, Category = "HUD")
 	void RefreshHUDFromHero(AHeroCharacter* InHero);
-
-	/** 测试辅助：读取某个区域在 HorizontalBox 中的当前 Fill 权重 */
-	UFUNCTION(BlueprintPure, Category = "HUD|Stamina")
-	float GetAppliedStaminaZoneSlotWeight(EStaminaZone Zone) const;
-
-	/** 测试辅助：读取某个区域当前进度条百分比 */
-	UFUNCTION(BlueprintPure, Category = "HUD|Stamina")
-	float GetAppliedStaminaZonePercent(EStaminaZone Zone) const;
 
 	/** 读取底部技能槽显示文本（按技能槽位数组下标 0, 1, 2, ... 查询） */
 	UFUNCTION(BlueprintPure, Category = "HUD|Hints")
@@ -155,51 +142,12 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> HintInventoryLabelText = nullptr;
 
-	// 底部玩家状态：血条 / 怒气 / 体力
+	// 底部玩家状态：血条 / 怒气
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> PlayerHealthFillBar = nullptr;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UPanelWidget> RageFlamesBox = nullptr;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> StaminaStatusText = nullptr;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UHorizontalBox> StaminaZonesBox = nullptr;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UOverlay> StaminaZoneOverlay_0 = nullptr;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UOverlay> StaminaZoneOverlay_1 = nullptr;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UOverlay> StaminaZoneOverlay_2 = nullptr;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UOverlay> StaminaZoneOverlay_3 = nullptr;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UProgressBar> StaminaZoneBar_0 = nullptr;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UProgressBar> StaminaZoneBar_1 = nullptr;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UProgressBar> StaminaZoneBar_2 = nullptr;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UProgressBar> StaminaZoneBar_3 = nullptr;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UBorder> StaminaZoneDivider_0 = nullptr;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UBorder> StaminaZoneDivider_1 = nullptr;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UBorder> StaminaZoneDivider_2 = nullptr;
 
 	// 底部技能栏容器与技能经验条
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -321,23 +269,11 @@ private:
 	void ApplyDesignTimePreview();
 
 	UFUNCTION()
-	void HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int32 GainedHP, int32 GainedConstitution);
+	void HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int32 GainedHP);
 
 	AHeroCharacter* ResolveHeroCharacter() const;
 	ACombatCharacter* ResolveEnemyTarget(AHeroCharacter* Hero) const;
 	ACombatCharacter* GetBlueprintFallbackEnemyCharacter() const;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UOverlay>> StaminaZoneOverlays;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UHorizontalBoxSlot>> StaminaZoneSlots;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UProgressBar>> StaminaZoneBars;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UBorder>> StaminaZoneDividers;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UCombatHUDRagePipWidget>> RagePipWidgets;
@@ -360,7 +296,6 @@ private:
 	float LevelUpBannerElapsed = -1.0f;
 	bool bShowingSkillPointHint = false;
 
-	int32 LastAppliedZoneCapacities[HeroStaminaDefaults::ZoneCount] = { -1, -1, -1, -1 };
 	int32 LastAppliedMaxRage = -1;
 	int32 LastAppliedFullRage = -1;
 	float LastAppliedChargingProgress = -1.0f;

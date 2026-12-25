@@ -49,7 +49,8 @@ namespace CombatHUDRuntimeStyle
 {
 	constexpr int32 SkillHintPointCount = 3;
 	constexpr float SkillSlotGap = 6.0f;
-	constexpr float RageFlamePadX = 1.5f;
+	constexpr int32 MaxRagePips = 5;
+	constexpr float RagePipGapX = 5.0f;
 	constexpr float RageFlamePadY = 2.5f;
 
 	constexpr float ExpCatchupDelay = 0.12f;
@@ -296,16 +297,6 @@ void UCombatHUDWidget::UpdateMinimap(const AHeroCharacter* Hero)
 
 void UCombatHUDWidget::InitializeBoundWidgets()
 {
-	// 收集 WBP_CombatCharater 中固定的 4 段体力区域与 3 条分割线
-	StaminaZoneOverlays = { StaminaZoneOverlay_0, StaminaZoneOverlay_1, StaminaZoneOverlay_2, StaminaZoneOverlay_3 };
-	StaminaZoneBars = { StaminaZoneBar_0, StaminaZoneBar_1, StaminaZoneBar_2, StaminaZoneBar_3 };
-	StaminaZoneDividers = { StaminaZoneDivider_0, StaminaZoneDivider_1, StaminaZoneDivider_2 };
-	StaminaZoneSlots.Reset(HeroStaminaDefaults::ZoneCount);
-	for (UOverlay* Overlay : StaminaZoneOverlays)
-	{
-		StaminaZoneSlots.Add(IsValid(Overlay) ? Cast<UHorizontalBoxSlot>(Overlay->Slot) : nullptr);
-	}
-
 	if (bInitializedDynamicContainers)
 	{
 		return;
@@ -316,10 +307,6 @@ void UCombatHUDWidget::InitializeBoundWidgets()
 	ExpLastLevel = -1;
 	ExpLastTotal = -1;
 	ExpPendingWraps = 0;
-	for (int32 i = 0; i < HeroStaminaDefaults::ZoneCount; ++i)
-	{
-		LastAppliedZoneCapacities[i] = -1;
-	}
 	LastAppliedMaxRage = -1;
 	LastAppliedFullRage = -1;
 	LastAppliedChargingProgress = -1.0f;
@@ -327,7 +314,7 @@ void UCombatHUDWidget::InitializeBoundWidgets()
 
 	SyncHintKeyLabels();
 	RebuildSkillStripWidgets();
-	RebuildRageFlameWidgets(5);
+	RebuildRageFlameWidgets(CombatHUDRuntimeStyle::MaxRagePips);
 }
 
 void UCombatHUDWidget::SyncHintKeyLabels()
@@ -426,7 +413,7 @@ void UCombatHUDWidget::RebuildRageFlameWidgets(int32 MaxCount)
 		return;
 	}
 
-	const int32 ClampedMax = FMath::Clamp(MaxCount, 1, 10);
+	const int32 ClampedMax = FMath::Clamp(MaxCount, 1, CombatHUDRuntimeStyle::MaxRagePips);
 	if (ClampedMax == LastAppliedMaxRage && RagePipWidgets.Num() == ClampedMax)
 	{
 		return;
@@ -475,7 +462,8 @@ void UCombatHUDWidget::RebuildRageFlameWidgets(int32 MaxCount)
 			}
 			if (UHorizontalBoxSlot* FlameHSlot = HBox->AddChildToHorizontalBox(Pip))
 			{
-				FlameHSlot->SetPadding(FMargin(CombatHUDRuntimeStyle::RageFlamePadX, 0.0f));
+				const float LeftGap = (Idx > 0) ? CombatHUDRuntimeStyle::RagePipGapX : 0.0f;
+				FlameHSlot->SetPadding(FMargin(LeftGap, 0.0f, 0.0f, 0.0f));
 				FlameHSlot->SetHorizontalAlignment(HAlign_Center);
 				FlameHSlot->SetVerticalAlignment(VAlign_Center);
 			}
@@ -665,7 +653,7 @@ void UCombatHUDWidget::UpdateExpBar(float DeltaTime)
 	}
 }
 
-void UCombatHUDWidget::HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int32 GainedHP, int32 GainedConstitution)
+void UCombatHUDWidget::HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, int32 GainedHP)
 {
 	if (!IsValid(LevelUpBannerBorder))
 	{
@@ -681,10 +669,6 @@ void UCombatHUDWidget::HandleCharacterLevelUp(int32 OldLevel, int32 NewLevel, in
 	if (GainedHP > 0)
 	{
 		StatParts.Add(FString::Printf(TEXT("生命 +%d"), GainedHP));
-	}
-	if (GainedConstitution > 0)
-	{
-		StatParts.Add(FString::Printf(TEXT("体质 +%d"), GainedConstitution));
 	}
 
 	TArray<FString> UnlockParts;
@@ -771,86 +755,6 @@ void UCombatHUDWidget::UpdateLevelUpBanner(float DeltaTime)
 	LevelUpBannerBorder->SetRenderOpacity(Alpha);
 }
 
-void UCombatHUDWidget::RefreshStaminaZoneLayout(const TArray<int32>& ZoneCapacities)
-{
-	if (StaminaZoneOverlays.Num() != HeroStaminaDefaults::ZoneCount
-		|| StaminaZoneSlots.Num() != HeroStaminaDefaults::ZoneCount)
-	{
-		InitializeBoundWidgets();
-	}
-	if (StaminaZoneOverlays.Num() != HeroStaminaDefaults::ZoneCount
-		|| StaminaZoneSlots.Num() != HeroStaminaDefaults::ZoneCount)
-	{
-		return;
-	}
-
-	static const int32 Defaults[HeroStaminaDefaults::ZoneCount] = {
-		HeroStaminaDefaults::DefaultExhaustedCapacity,
-		HeroStaminaDefaults::DefaultFatiguedCapacity,
-		HeroStaminaDefaults::DefaultNormalCapacity,
-		HeroStaminaDefaults::DefaultVigorousCapacity
-	};
-
-	int32 Normalized[HeroStaminaDefaults::ZoneCount];
-	bool bChanged = false;
-	for (int32 i = 0; i < HeroStaminaDefaults::ZoneCount; ++i)
-	{
-		Normalized[i] = ZoneCapacities.IsValidIndex(i) ? FMath::Max(0, ZoneCapacities[i]) : Defaults[i];
-		if (Normalized[i] != LastAppliedZoneCapacities[i])
-		{
-			bChanged = true;
-		}
-	}
-
-	if (!bChanged)
-	{
-		return;
-	}
-
-	for (int32 i = 0; i < HeroStaminaDefaults::ZoneCount; ++i)
-	{
-		LastAppliedZoneCapacities[i] = Normalized[i];
-		const bool bVisible = Normalized[i] > 0;
-		if (UOverlay* Overlay = StaminaZoneOverlays[i])
-		{
-			Overlay->SetVisibility(bVisible ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
-		}
-		if (UHorizontalBoxSlot* HSlot = StaminaZoneSlots[i])
-		{
-			FSlateChildSize FillSize(ESlateSizeRule::Fill);
-			FillSize.Value = bVisible ? static_cast<float>(Normalized[i]) : 0.0f;
-			HSlot->SetSize(FillSize);
-		}
-	}
-
-	// 仅在左右均存在有效可见区域时显示分割线
-	for (int32 d = 0; d < StaminaZoneDividers.Num(); ++d)
-	{
-		bool bHasLeft = false;
-		for (int32 l = 0; l <= d; ++l)
-		{
-			if (Normalized[l] > 0)
-			{
-				bHasLeft = true;
-				break;
-			}
-		}
-		bool bHasRight = false;
-		for (int32 r = d + 1; r < HeroStaminaDefaults::ZoneCount; ++r)
-		{
-			if (Normalized[r] > 0)
-			{
-				bHasRight = true;
-				break;
-			}
-		}
-		if (UBorder* Div = StaminaZoneDividers[d])
-		{
-			Div->SetVisibility((bHasLeft && bHasRight) ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
-		}
-	}
-}
-
 void UCombatHUDWidget::ApplyDesignTimePreview()
 {
 	if (IsValid(EnemyBarContainer))
@@ -899,31 +803,7 @@ void UCombatHUDWidget::ApplyDesignTimePreview()
 		HintJumpLabelText->SetText(JumpHintText);
 	}
 
-	UpdateRageFlameDisplay(2.6f, 5);
-
-	const TArray<int32> DefaultCaps = {
-		HeroStaminaDefaults::DefaultExhaustedCapacity,
-		HeroStaminaDefaults::DefaultFatiguedCapacity,
-		HeroStaminaDefaults::DefaultNormalCapacity,
-		HeroStaminaDefaults::DefaultVigorousCapacity
-	};
-	RefreshStaminaZoneLayout(DefaultCaps);
-	for (UProgressBar* Bar : StaminaZoneBars)
-	{
-		if (IsValid(Bar))
-		{
-			Bar->SetPercent(1.0f);
-		}
-	}
-
-	if (IsValid(StaminaStatusText))
-	{
-		const AHeroCharacter* DefaultHero = GetDefault<AHeroCharacter>();
-		const int32 VigorousBonusPct = DefaultHero
-			? FMath::RoundToInt(FMath::Max(0.0f, DefaultHero->VigorousAttackDamageMultiplier - 1.0f) * 100.0f)
-			: 15;
-		StaminaStatusText->SetText(FText::FromString(FString::Printf(TEXT("活力  攻击伤害 +%d%%"), VigorousBonusPct)));
-	}
+	UpdateRageFlameDisplay(2.6f, CombatHUDRuntimeStyle::MaxRagePips);
 
 	if (IsValid(ExpBarContainer))
 	{
@@ -959,56 +839,11 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 		PlayerHealthFillBar->SetPercent(HPPercent);
 	}
 
-	// 2. 怒气火焰
+	// 2. 横向怒气格（最多 5 格，位于血条上方）
 	UpdateRageFlameDisplay(InHero->GetCurrentRage(), InHero->GetMaxRageCharges());
 
-	// 3. 四段动态比例体力条
-	const TArray<int32> ZoneCaps = InHero->GetNormalizedStaminaZoneCapacities();
-	RefreshStaminaZoneLayout(ZoneCaps);
-	for (int32 i = 0; i < HeroStaminaDefaults::ZoneCount && i < StaminaZoneBars.Num(); ++i)
-	{
-		if (UProgressBar* Bar = StaminaZoneBars[i])
-		{
-			Bar->SetPercent(InHero->GetStaminaZoneFillPercent(static_cast<EStaminaZone>(i)));
-		}
-	}
-
-	// 正常体力只显示分段条，有惩罚或增益时才补充文字。
-	const EStaminaZone CurrentStaminaZone = InHero->GetCurrentStaminaZone();
-	if (IsValid(StaminaStatusText))
-	{
-		switch (CurrentStaminaZone)
-		{
-		case EStaminaZone::Exhausted:
-			StaminaStatusText->SetText(FText::FromString(TEXT("无力  行动受限")));
-			StaminaStatusText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.44f, 0.36f, 1.0f)));
-			break;
-		case EStaminaZone::Fatigued:
-		{
-			const float FatiguedMult = InHero->GetAttackDamageMultiplierForZone(EStaminaZone::Fatigued);
-			const int32 ReducePct = FMath::RoundToInt(FMath::Max(0.0f, 1.0f - FatiguedMult) * 100.0f);
-			StaminaStatusText->SetText(FText::FromString(FString::Printf(TEXT("疲劳  攻击伤害 -%d%%"), ReducePct)));
-			StaminaStatusText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.72f, 0.39f, 1.0f)));
-			break;
-		}
-		case EStaminaZone::Vigorous:
-		{
-			const float VigorousMult = InHero->GetAttackDamageMultiplierForZone(EStaminaZone::Vigorous);
-			const int32 BonusPct = FMath::RoundToInt(FMath::Max(0.0f, VigorousMult - 1.0f) * 100.0f);
-			StaminaStatusText->SetText(FText::FromString(FString::Printf(TEXT("活力  攻击伤害 +%d%%"), BonusPct)));
-			StaminaStatusText->SetColorAndOpacity(FSlateColor(FLinearColor(0.52f, 0.90f, 0.75f, 1.0f)));
-			break;
-		}
-		case EStaminaZone::Normal:
-		default:
-			StaminaStatusText->SetText(FText::GetEmpty());
-			break;
-		}
-	}
-
-	// 4. 底部技能名条与右上角动态提示
+	// 3. 底部技能名条与右上角动态提示
 	const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(InHero);
-	const bool bExhausted = (CurrentStaminaZone == EStaminaZone::Exhausted);
 	for (int32 SlotIdx = 0; SlotIdx < SkillSlotWidgets.Num(); ++SlotIdx)
 	{
 		UCombatHUDSkillSlotWidget* SlotWidget = SkillSlotWidgets[SlotIdx];
@@ -1022,21 +857,7 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 		const FString RuneName = SkillSub ? SkillSub->GetEquippedSlotRuneDisplayName(SlotIdx) : FString();
 		const bool bVisible = (EquippedID > 0 && !Name.IsEmpty());
 
-		bool bRequiresStamina = true;
-		if (EquippedID > 0)
-		{
-			if (UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::Get())
-			{
-				if (const TArray<FSkillBaseVo*>* Levels = Tables->SkillBaseMap.Find(EquippedID))
-				{
-					if (Levels->Num() > 0 && (*Levels)[0] && (*Levels)[0]->Spell <= 0)
-					{
-						bRequiresStamina = false;
-					}
-				}
-			}
-		}
-		const bool bSlotUsable = (EquippedID > 0) && (!bRequiresStamina || !bExhausted)
+		const bool bSlotUsable = (EquippedID > 0)
 			&& InHero->HasEnoughRage(InHero->GetSkillRageCostByID(EquippedID))
 			&& (!IsValid(InHero->SkillComp) || (InHero->SkillComp->IsSkillReady(EquippedID) && InHero->SkillComp->CanCastSkillNow(EquippedID)));
 		SlotWidget->RefreshSlotDisplay(Name, bVisible, bSlotUsable, RuneName);
@@ -1178,26 +999,6 @@ void UCombatHUDWidget::UpdateSkillSlotCooldowns(AHeroCharacter* InHero, float De
 			: 0.0f;
 		SlotWidget->UpdateResourceVisual(RageCost, CurrentRageValue, Cd, SkillID > 0, DeltaTime);
 	}
-}
-
-float UCombatHUDWidget::GetAppliedStaminaZoneSlotWeight(EStaminaZone Zone) const
-{
-	const int32 Index = static_cast<int32>(Zone);
-	if (StaminaZoneSlots.IsValidIndex(Index) && IsValid(StaminaZoneSlots[Index]))
-	{
-		return StaminaZoneSlots[Index]->GetSize().Value;
-	}
-	return 0.0f;
-}
-
-float UCombatHUDWidget::GetAppliedStaminaZonePercent(EStaminaZone Zone) const
-{
-	const int32 Index = static_cast<int32>(Zone);
-	if (StaminaZoneBars.IsValidIndex(Index) && IsValid(StaminaZoneBars[Index]))
-	{
-		return StaminaZoneBars[Index]->GetPercent();
-	}
-	return 0.0f;
 }
 
 FString UCombatHUDWidget::GetHintSkillSlotText(int32 SlotIndex) const

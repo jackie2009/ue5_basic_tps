@@ -47,7 +47,7 @@ enum class EItemAffixAttr : uint8
 {
 	None = 0 UMETA(Hidden),
 	HpMax = 1 UMETA(DisplayName = "生命"),
-	MpMax = 2 UMETA(DisplayName = "体力上限"),
+	MpMax = 2 UMETA(Hidden),
 	AttackLow = 3 UMETA(DisplayName = "攻击力下限"),
 	AttackHigh = 4 UMETA(DisplayName = "攻击力上限"),
 	Defence = 5 UMETA(DisplayName = "防御"),
@@ -78,18 +78,11 @@ enum class EItemAffixAttr : uint8
 	StatusResist = 31 UMETA(DisplayName = "状态抵抗%"),
 	LifeOnHit = 32 UMETA(DisplayName = "命中回血"),
 	LifeOnKill = 33 UMETA(DisplayName = "击杀回血"),
-	StaminaRegenPercent = 34 UMETA(DisplayName = "体力恢复速度%"),
-	AttackStaminaCostReduce = 35 UMETA(DisplayName = "攻击体力消耗降低%"),
-	JumpStaminaCostReduce = 36 UMETA(DisplayName = "跳跃体力消耗降低%"),
-	VigorousCapacity = 37 UMETA(DisplayName = "活力区容量"),
-	ExhaustedCapacityReduce = 38 UMETA(DisplayName = "无力区容量缩减"),
-	FatiguePenaltyReduce = 39 UMETA(DisplayName = "疲劳惩罚减轻%"),
 	RageGainPercent = 40 UMETA(DisplayName = "怒气获取%"),
 	RageMax = 41 UMETA(DisplayName = "怒气上限"),
 	MagicFind = 42 UMETA(DisplayName = "魔法物品找寻%"),
 	PoisonOnHit = 43 UMETA(DisplayName = "命中施毒几率%"),
 	ArmorPenetration = 44 UMETA(DisplayName = "破甲%"),
-	Constitution = 45 UMETA(DisplayName = "体质"),
 	MAX UMETA(Hidden)
 };
 

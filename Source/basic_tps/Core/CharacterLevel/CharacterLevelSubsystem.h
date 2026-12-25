@@ -6,11 +6,11 @@
 #include "CharacterLevelSubsystem.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCharacterExpChanged);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_FourParams(FOnCharacterLevelUp, int32, OldLevel, int32, NewLevel, int32, GainedHP, int32, GainedConstitution);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnCharacterLevelUp, int32, OldLevel, int32, NewLevel, int32, GainedHP);
 
 /**
  * 角色等级与经验子系统（独立于技能系统，规则见 游戏设计/17_角色升级系统设计.md）。
- * - 经验球入账到这里，按 DT_CharacterLevel 逐级表升级并汇总血量与体质增量；
+ * - 经验球入账到这里，按 DT_CharacterLevel 逐级表升级并汇总血量增量；
  * - 切关卡、回营地、死亡均在本次运行内永久保留（以后接存档）；
  * - 技能系统单向读取本子系统的等级与升级委托，本子系统不依赖技能系统。
  */
@@ -35,7 +35,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "CharacterLevel")
 	bool SetLevel(int32 TargetLevel);
 
-	/** 读档用：直接恢复等级和本级经验，重新累计血量 / 体质；不广播升级（不回血、不弹横幅） */
+	/** 读档用：直接恢复等级和本级经验，重新累计血量；不广播升级（不回血、不弹横幅） */
 	void RestoreFromSave(int32 SavedLevel, int32 SavedLevelExp);
 
 	/** 重置回 Lv.1（0 经验） */
@@ -79,10 +79,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "CharacterLevel")
 	int32 GetLevelBonusHP() const { return LevelBonusHP; }
 
-	/** 由 Lv.2..CurrentLevel 累计获得的体质加成（1 点 = 体力正常区容量 +1） */
-	UFUNCTION(BlueprintPure, Category = "CharacterLevel")
-	int32 GetLevelBonusConstitution() const { return LevelBonusConstitution; }
-
 	/** 查询某等级的配置行（找不到返回 nullptr） */
 	const FCharacterLevelRow* FindRowForLevel(int32 InLevel) const;
 
@@ -105,5 +101,4 @@ private:
 	int32 CurrentLevelExp = 0;
 	int64 TotalExp = 0;
 	int32 LevelBonusHP = 0;
-	int32 LevelBonusConstitution = 0;
 };

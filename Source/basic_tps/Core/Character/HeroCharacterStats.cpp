@@ -31,18 +31,6 @@ namespace HeroStatsInternal
 		Lines.Emplace(Name, Signed(Value) + TEXT("%"), Value == 0 ? EmZero : EmNormal);
 	}
 
-	const TCHAR* ZoneName(EStaminaZone Zone)
-	{
-		switch (Zone)
-		{
-		case EStaminaZone::Exhausted: return TEXT("无力区");
-		case EStaminaZone::Fatigued: return TEXT("疲劳区");
-		case EStaminaZone::Normal: return TEXT("普通区");
-		case EStaminaZone::Vigorous: return TEXT("活力区");
-		default: return TEXT("—");
-		}
-	}
-
 	const TCHAR* PhysTypeName(int32 PhysType)
 	{
 		return PhysType == static_cast<int32>(EWeaponPhysType::Blunt) ? TEXT("钝器")
@@ -82,13 +70,6 @@ void AHeroCharacter::GetCharacterStatSections(TArray<FCharacterStatSection>& Out
 			S.Lines.Emplace(TEXT("等级"), LevelText);
 		}
 		S.Lines.Emplace(TEXT("生命"), FString::Printf(TEXT("%d / %d"), D->GetCurrentHP(), D->GetMaxHP()));
-		S.Lines.Emplace(TEXT("体力"), FString::Printf(TEXT("%d / %d"), FMath::FloorToInt(GetCurrentStaminaFloat()), GetTotalStaminaMax()));
-
-		const EStaminaZone Zone = GetCurrentStaminaZone();
-		const float ZoneMult = GetAttackDamageMultiplierForZone(Zone);
-		S.Lines.Emplace(TEXT("体力区"), FString::Printf(TEXT("%s（伤害 ×%.2f）"), ZoneName(Zone), ZoneMult),
-			Zone == EStaminaZone::Exhausted || Zone == EStaminaZone::Fatigued ? EmAlert : EmNormal);
-
 		S.Lines.Emplace(TEXT("怒气"), FString::Printf(TEXT("%.1f / %d（可用 %d 层）"), GetCurrentRage(), GetMaxRageCharges(), GetAvailableRageCharges()));
 
 		// 身上的 Buff（元素状态、中毒都是蓝图 Buff），显示类名去掉 BP_BFLG_ 前缀
@@ -117,7 +98,7 @@ void AHeroCharacter::GetCharacterStatSections(TArray<FCharacterStatSection>& Out
 		FCharacterStatSection& S = OutSections.AddDefaulted_GetRef();
 		S.Title = TEXT("输出");
 		// 装备上的“物理伤害%”“元素伤害%”已折算进下面的数值，不单独列出：
-		// 攻击力 =（武器伤害 + 攻击力属性）×（1 + 物理伤害%），即技能 100% 时的伤害（未算暴击、体力区、护甲）
+		// 攻击力 =（武器伤害 + 攻击力属性）×（1 + 物理伤害%），即技能 100% 时的伤害（未算暴击、护甲）
 		// 火焰 / 冰霜 / 闪电 = 附加该元素伤害 ×（1 + 元素伤害%）
 		const int32 WMin = FMath::Max(0, D->WeaponDamageMin), WMax = FMath::Max(0, D->WeaponDamageMax);
 		const int32 AtkLow = FMath::Max(0, Attr(AttributeEnum::AttackLow)), AtkHigh = FMath::Max(0, Attr(AttributeEnum::AttackHigh));
@@ -179,29 +160,10 @@ void AHeroCharacter::GetCharacterStatSections(TArray<FCharacterStatSection>& Out
 		AddFlat(S.Lines, TEXT("击杀回血"), Attr(AttributeEnum::LifeOnKill));
 	}
 
-	// ---------------- 体力与怒气
+	// ---------------- 怒气
 	{
 		FCharacterStatSection& S = OutSections.AddDefaulted_GetRef();
-		S.Title = TEXT("体力与怒气");
-		const int32 ConVal = Attr(AttributeEnum::Constitution);
-		S.Lines.Emplace(TEXT("体质"),
-			ConVal > 0 ? FString::Printf(TEXT("+%d（正常区 +%d）"), ConVal, ConVal) : FString(TEXT("0")),
-			ConVal == 0 ? EmZero : EmNormal);
-		S.Lines.Emplace(TEXT("体力恢复"), FString::Printf(TEXT("%.1f / 秒"), GetEffectiveStaminaRegenRate()));
-		AddPct(S.Lines, TEXT("体力恢复速度"), Attr(AttributeEnum::StaminaRegenPercent));
-		const int32 AttackCost = GetAdjustedAttackStaminaCost(DefaultAttackStaminaCost);
-		S.Lines.Emplace(TEXT("普攻体力消耗"), FString::Printf(TEXT("%d（基础 %d）"), AttackCost, DefaultAttackStaminaCost),
-			AttackCost == DefaultAttackStaminaCost ? EmZero : EmNormal);
-		const int32 JumpCost = GetAdjustedJumpStaminaCost();
-		S.Lines.Emplace(TEXT("跳跃体力消耗"), FString::Printf(TEXT("%d（基础 %d）"), JumpCost, JumpStaminaCost),
-			JumpCost == JumpStaminaCost ? EmZero : EmNormal);
-		S.Lines.Emplace(TEXT("无力区 / 疲劳区"), FString::Printf(TEXT("%d / %d"),
-			GetStaminaZoneCapacity(EStaminaZone::Exhausted), GetStaminaZoneCapacity(EStaminaZone::Fatigued)));
-		S.Lines.Emplace(TEXT("普通区 / 活力区"), FString::Printf(TEXT("%d / %d"),
-			GetStaminaZoneCapacity(EStaminaZone::Normal), GetStaminaZoneCapacity(EStaminaZone::Vigorous)));
-		AddFlat(S.Lines, TEXT("活力区容量加成"), Attr(AttributeEnum::VigorousCapacity));
-		AddFlat(S.Lines, TEXT("无力区缩减"), Attr(AttributeEnum::ExhaustedCapacityReduce));
-		AddPct(S.Lines, TEXT("疲劳惩罚减轻"), Attr(AttributeEnum::FatiguePenaltyReduce));
+		S.Title = TEXT("怒气");
 		AddPct(S.Lines, TEXT("怒气获取"), Attr(AttributeEnum::RageGainPercent));
 		AddFlat(S.Lines, TEXT("怒气上限"), Attr(AttributeEnum::RageMax));
 	}

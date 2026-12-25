@@ -15,7 +15,6 @@
 #include "basic_tps/Core/Character/HeroCharacter.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/Data/CombatTypes.h"
-#include "basic_tps/Core/Data/HeroStaminaTypes.h"
 #include "basic_tps/Core/Effect/FVfxSpawnConfig.h"
 #include "basic_tps/Core/TableData/SkillBaseVo.h"
 #include "basic_tps/Core/Utils/CombatCalculator.h"
@@ -85,8 +84,6 @@ struct FCombatTestScene
 			Hero->DispatchBeginPlay();
 		}
 		ResetAttrs(Hero, 1000);
-		Hero->SyncStaminaZoneConfig();
-		Hero->CharacterDataComp->SetCurrentMP(Hero->GetNormalStaminaCap()); // 普通区
 		return Hero;
 	}
 
@@ -427,29 +424,11 @@ bool FCombatResourceAttributes::RunTest(const FString& Parameters)
 	FCombatTestScene Scene(false);
 	AHeroCharacter* Hero = Scene.SpawnHero();
 
-	SetAttr(Hero, AttributeEnum::VigorousCapacity, 10);
-	SetAttr(Hero, AttributeEnum::ExhaustedCapacityReduce, 5);
-	Hero->SyncStaminaZoneConfig();
-	TestEqual(TEXT("Vigorous capacity +10"), Hero->GetStaminaZoneCapacity(EStaminaZone::Vigorous), 30);
-	TestEqual(TEXT("Exhausted capacity -5"), Hero->GetStaminaZoneCapacity(EStaminaZone::Exhausted), 15);
-	TestEqual(TEXT("Total stamina max follows zones"), Hero->GetTotalStaminaMax(), 125);
-	TestEqual(TEXT("MaxMP synced"), Hero->CharacterDataComp->GetMaxMP(), 125);
-
-	SetAttr(Hero, AttributeEnum::AttackStaminaCostReduce, 50);
-	TestEqual(TEXT("Attack stamina cost -50%"), Hero->GetAdjustedAttackStaminaCost(10), 5);
-	SetAttr(Hero, AttributeEnum::JumpStaminaCostReduce, 100);
-	TestEqual(TEXT("Jump stamina cost reduction capped at 75%"), Hero->GetAdjustedJumpStaminaCost(), FMath::Max(1, FMath::RoundToInt(Hero->JumpStaminaCost * 0.25f)));
-
-	SetAttr(Hero, AttributeEnum::FatiguePenaltyReduce, 50);
-	TestTrue(TEXT("Fatigue penalty halved: 0.7 -> 0.85"),
-		FMath::IsNearlyEqual(Hero->GetAttackDamageMultiplierForZone(EStaminaZone::Fatigued), 0.85f, 1e-3f));
-
-	SetAttr(Hero, AttributeEnum::StaminaRegenPercent, 50);
-	TestTrue(TEXT("Stamina regen +50%"), FMath::IsNearlyEqual(Hero->GetEffectiveStaminaRegenRate(), Hero->StaminaRegenRate * 1.5f, 1e-3f));
-
 	const int32 BaseRage = Hero->GetMaxRageCharges();
 	SetAttr(Hero, AttributeEnum::RageMax, 2);
-	TestEqual(TEXT("Rage max +2"), Hero->GetMaxRageCharges(), BaseRage + 2);
+	TestEqual(TEXT("Rage max +2 (capped at 5)"), Hero->GetMaxRageCharges(), FMath::Min(5, BaseRage + 2));
+	SetAttr(Hero, AttributeEnum::RageMax, 10);
+	TestEqual(TEXT("Rage max hard-capped at 5"), Hero->GetMaxRageCharges(), 5);
 	SetAttr(Hero, AttributeEnum::RageGainPercent, 50);
 	Hero->SetCurrentRage(0.0f);
 	Hero->OnNormalAttackAccumulateRage();

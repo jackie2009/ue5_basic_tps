@@ -17,6 +17,7 @@
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
 #include "basic_tps/Core/Character/BuffComponent.h"
+#include "basic_tps/Core/Character/MonsterTelegraphComponent.h"
 #include "basic_tps/Core/Character/SkillComponent.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/Data/MonsterDataComponent.h"
@@ -42,6 +43,7 @@
 AMonsterCharacter::AMonsterCharacter()
 {
 	LootDropComp = CreateDefaultSubobject<ULootDropComponent>(TEXT("LootDropComp"));
+	TelegraphComp = CreateDefaultSubobject<UMonsterTelegraphComponent>(TEXT("TelegraphComp"));
 
 	// 默认由 UpdateFacingAndPendingAttack 驱动。只会向前跑的怪物可在蓝图开启“朝向移动方向”。
 	bUseControllerRotationYaw = false;
@@ -162,9 +164,13 @@ bool AMonsterCharacter::IsInAttackOpening() const
 
 void AMonsterCharacter::InterruptAttack()
 {
-	if (bUninterruptibleAttack)
+	if (bUninterruptibleAttack || IsInSuperArmorMove())
 	{
 		return;
+	}
+	if (TelegraphComp)
+	{
+		TelegraphComp->ClearTelegraph();
 	}
 	CancelPendingAttack();
 	USkeletalMeshComponent* MeshComp = GetMesh();
@@ -617,6 +623,15 @@ int32 AMonsterCharacter::PickAttackMove(float Distance, bool bCounter, bool bRan
 		return -1;
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
+	// 若此前因距离或硬控延后了血线必出霸体招，恢复后按当前距离严格选招（保证通过 TryAttack 的 MinRange/MaxRange 判定）
+	if (TelegraphComp && TelegraphComp->HasPendingThresholdMove())
+	{
+		const int32 ForcedIdx = TelegraphComp->PickPendingThresholdMove(Distance);
+		if (ForcedIdx >= 0)
+		{
+			return ForcedIdx;
+		}
+	}
 	TArray<int32, TInlineAllocator<8>> All;
 	TArray<int32, TInlineAllocator<8>> Counters;
 	for (int32 i = 0; i < AttackMoves.Num(); ++i)
@@ -692,10 +707,47 @@ bool AMonsterCharacter::StartAttackMove(int32 MoveIndex, AActor* Target)
 	LungeDone = 0.0f;
 	bInAttackRound = true;
 	bAttackRoundFinished = false;
-	bActiveMoveSuperArmor = Move.bSuperArmor || (WantsCounter() && bCounterSuperArmor);
+	const bool bFromCounterSuperArmor = WantsCounter() && bCounterSuperArmor;
+	bActiveMoveSuperArmor = Move.bSuperArmor || bFromCounterSuperArmor;
+	bActiveMoveInWindup = false;
+	ActiveMoveBasePlayRate = 1.0f;
+	ActiveMoveWindupDuration = 0.0f;
+
+	float WindupDur = Move.WindupDuration;
+	float WindupRate = Move.WindupPlayRate;
+	if (TelegraphComp)
+	{
+		TelegraphComp->NotifyMoveStarted(Move, bFromCounterSuperArmor, bActiveMoveSuperArmor, WindupDur, WindupRate);
+	}
+
+	if (AnimInst && ActiveMoveMontage.IsValid())
+	{
+		UAnimMontage* StartedMontage = ActiveMoveMontage.Get();
+		ActiveMoveBasePlayRate = FMath::Max(0.1f, AnimInst->Montage_GetPlayRate(StartedMontage));
+		if (WindupDur > 0.0f && WindupRate < 0.99f)
+		{
+			ActiveMoveWindupDuration = WindupDur;
+			bActiveMoveInWindup = true;
+			AnimInst->Montage_SetPlayRate(StartedMontage, ActiveMoveBasePlayRate * FMath::Clamp(WindupRate, 0.1f, 1.0f));
+		}
+	}
+
 	ClearCounter();
 	CancelPendingAttack();
 	return true;
+}
+
+void AMonsterCharacter::ResetHitReactForCounter()
+{
+	if (USkeletalMeshComponent* SkelMesh = GetMesh())
+	{
+		if (UAnimInstance* AnimInst = SkelMesh->GetAnimInstance())
+		{
+			if (HitMontage) AnimInst->Montage_Stop(0.08f, HitMontage);
+			if (HitMontageBack) AnimInst->Montage_Stop(0.08f, HitMontageBack);
+		}
+	}
+	HitReactTimes.Reset();
 }
 
 bool AMonsterCharacter::ConsumeAttackRoundFinished()
@@ -851,6 +903,12 @@ void AMonsterCharacter::TickTactics(float DeltaTime)
 	if (!IsAlive())
 	{
 		ActiveMoveIndex = -1;
+		bActiveMoveSuperArmor = false;
+		bActiveMoveInWindup = false;
+		if (TelegraphComp)
+		{
+			TelegraphComp->ClearTelegraph();
+		}
 		DodgeMontagePlaying.Reset();
 		return;
 	}
@@ -887,12 +945,25 @@ void AMonsterCharacter::TickTactics(float DeltaTime)
 		// 招式动作结束（或被打断）：这一轮进攻结束
 		ActiveMoveIndex = -1;
 		bActiveMoveSuperArmor = false;
+		bActiveMoveInWindup = false;
 		if (bInAttackRound)
 		{
 			bInAttackRound = false;
 			bAttackRoundFinished = true;
 		}
 		return;
+	}
+	// 蓄力前摇结束：恢复正常播速干脆劈落
+	if (bActiveMoveInWindup && Pos >= ActiveMoveWindupDuration)
+	{
+		bActiveMoveInWindup = false;
+		if (USkeletalMeshComponent* SkelMesh = GetMesh())
+		{
+			if (UAnimInstance* AnimInst = SkelMesh->GetAnimInstance())
+			{
+				AnimInst->Montage_SetPlayRate(MM, ActiveMoveBasePlayRate);
+			}
+		}
 	}
 	const FMonsterAttackMove& Move = AttackMoves[ActiveMoveIndex];
 	AActor* Target = ActiveMoveTarget.Get();
@@ -943,12 +1014,22 @@ void AMonsterCharacter::TickTactics(float DeltaTime)
 
 void AMonsterCharacter::SelfOnHurt(float Damage, FVector HitLocation, bool bHitReact)
 {
+	if (TelegraphComp && TelegraphComp->HandleOwnerHurt(Damage))
+	{
+		// 已跨过随机血线并立刻硬顶发动不可打断闪光攻击，跳过本次受击硬直动作
+		Super::SelfOnHurt(Damage, HitLocation, false);
+		return;
+	}
 	PlayMonsterHurtFeedback(bHitReact);
 	Super::SelfOnHurt(Damage, HitLocation, bHitReact);
 }
 
 void AMonsterCharacter::SelfOnDead()
 {
+	if (TelegraphComp)
+	{
+		TelegraphComp->ClearTelegraph();
+	}
 	PlayMonsterDeathFeedback();
 	Super::SelfOnDead();
 

@@ -50,7 +50,7 @@ public:
 	/** 护甲公式的 K：4 + 7 × 区域等级 */
 	static float GetArmorK(int32 EncounterLevel);
 
-	/** 输出倍率下限：体力区倍率 × 中毒倍率 不低于这个值（防恶性循环） */
+	/** 输出倍率下限：减益叠加后的输出倍率不低于这个值（防恶性循环） */
 	static constexpr float MinOutputMultiplier = 0.5f;
 
 	/**  伤害流程总入口，包含 预处理 基础伤害 后处理等 全套计算的流水线。普通的持续性buff放这个后面添加

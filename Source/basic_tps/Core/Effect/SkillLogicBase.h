@@ -69,10 +69,6 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cast", meta = (DisplayName = "按武器类型替换技能逻辑"))
 	TMap<int32, TSubclassOf<USkillLogicBase>> WeaponTypeSkillLogicOverrides;
 
-	/** 大于 0 时覆盖本次施法的体力消耗（用于区分单手/双手武器普攻耗体等） */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cast", meta = (DisplayName = "体力消耗覆写", ClampMin = "0"))
-	int32 StaminaCostOverride = 0;
-
 	/** 为真时跳过该技能专属符文加成（仍保留按标签生效的首饰通用战纹） */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cast", meta = (DisplayName = "忽略技能专属符文"))
 	bool bIgnoreSkillRunes = false;

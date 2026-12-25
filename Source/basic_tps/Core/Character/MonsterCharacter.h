@@ -11,6 +11,7 @@ class UAnimMontage;
 class UBlueprint;
 class ULootDropComponent;
 class UMonsterDataComponent;
+class UMonsterTelegraphComponent;
 class USoundBase;
 
 /** 小怪的一招（招式表一行）。伤害、蒙太奇、命中判定都在技能表 + 技能逻辑蓝图里，这里只管 AI 怎么用它 */
@@ -74,9 +75,21 @@ struct FMonsterAttackMove
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move", meta = (DisplayName = "远程招"))
 	bool bRanged = false;
 
-	/** 出招全程霸体（被打不播受击动作） */
+	/** 出招全程霸体（被打不播受击动作，且不可被打断） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move", meta = (DisplayName = "霸体"))
 	bool bSuperArmor = false;
+
+	/** 霸体出招时是否触发武器尖端短特效与提示音预警（默认开启；Boss 常规连砍可关闭） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Telegraph", meta = (DisplayName = "霸体预警提示"))
+	bool bTelegraphOnSuperArmor = true;
+
+	/** 起手蓄力前摇区段（蒙太奇原始秒数，0 = 不放慢）；该区段内按 WindupPlayRate 放慢以留出反应窗口，结束后恢复正常播速劈落 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Telegraph", meta = (DisplayName = "蓄力前摇时长（秒）", ClampMin = "0.0"))
+	float WindupDuration = 0.0f;
+
+	/** 起手蓄力区段的播放倍率（如 0.45 表示前摇蓄力顿挫，随后恢复全速挥落） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Move|Telegraph", meta = (DisplayName = "蓄力前摇播速", ClampMin = "0.1", ClampMax = "1.0"))
+	float WindupPlayRate = 0.45f;
 };
 
 UENUM(BlueprintType)
@@ -109,6 +122,10 @@ public:
 	/** 怪物掉落组件：打开怪物蓝图在右侧 Loot 分类下直接选 LootProfileId 或加必掉项即可 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Loot")
 	TObjectPtr<ULootDropComponent> LootDropComp = nullptr;
+
+	/** 怪物不可打断攻击预警与过血线反击独立组件（表现蓝图与阈值均在组件上配置） */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Monster|Telegraph")
+	TObjectPtr<UMonsterTelegraphComponent> TelegraphComp = nullptr;
 
 	// ---- 通用怪物配置（供 BP_MonsterBase 及其所有子类直接填表，无需重复写蓝图逻辑） ----
 
@@ -400,7 +417,9 @@ public:
 	/** 刚被打、刚格挡或刚闪避：想马上还手（AI 会无视进攻名额上限） */
 	bool WantsCounter() const;
 	void ClearCounter() { CounterUntil = -1.0; bCounterSuperArmor = false; }
-	void RequestCounter(float Seconds) { if (GetWorld()) { CounterUntil = GetWorld()->GetTimeSeconds() + Seconds; bCounterSuperArmor = false; } }
+	void RequestCounter(float Seconds, bool bSuperArmor = false) { if (GetWorld()) { CounterUntil = GetWorld()->GetTimeSeconds() + Seconds; bCounterSuperArmor = bSuperArmor; } }
+	bool IsInSuperArmorMove() const { return AttackMoves.IsValidIndex(ActiveMoveIndex) && bActiveMoveSuperArmor; }
+	void ResetHitReactForCounter();
 
 	void ClearAttackTarget();
 
@@ -543,6 +562,9 @@ private:
 	double CounterUntil = -1.0;
 	bool bCounterSuperArmor = false;
 	bool bActiveMoveSuperArmor = false;
+	bool bActiveMoveInWindup = false;
+	float ActiveMoveBasePlayRate = 1.0f;
+	float ActiveMoveWindupDuration = 0.0f;
 
 public:
 	virtual void Tick(float DeltaTime) override;

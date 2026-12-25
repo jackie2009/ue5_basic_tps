@@ -45,7 +45,7 @@ public:
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Poison", meta = (ClampMin = "0.1"))
 	float PoisonDuration = 5.0f;
 
-	/** 中毒 Buff 的值：输出降低 %（体力恢复降低由 Buff 蓝图自己处理） */
+	/** 中毒 Buff 的值：输出降低 % */
 	UPROPERTY(config, EditAnywhere, BlueprintReadOnly, Category = "Poison", meta = (ClampMin = "0", ClampMax = "100"))
 	int32 PoisonOutputReduce = 20;
 
