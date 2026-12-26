@@ -71,14 +71,16 @@ void AShopNpcActor::RefreshLabel(bool bInRange)
 	if (!Label || LastInRange == State) return;
 	LastInRange = State;
 	const FString Name = GetShownName().ToString();
-	Label->SetLabelData(bInRange ? FString::Printf(TEXT("%s   [F] 交易"), *Name) : Name, LabelColor, 18);
+	const TCHAR* Prompt = bUseTalkMenu ? TEXT("交谈") : TEXT("交易");
+	Label->SetLabelData(bInRange ? FString::Printf(TEXT("%s   [F] %s"), *Name, Prompt) : Name, LabelColor, 18);
 	Label->SetHighlight(bInRange ? 1.f : 0.f);
 }
 
 void AShopNpcActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	RefreshLabel(FindNearestInRange(GetWorld()) == this);
+	const APlayerController* PC = bUseTalkMenu ? UGameplayStatics::GetPlayerController(this, 0) : nullptr;
+	RefreshLabel((!PC || !PC->bShowMouseCursor) && FindNearestInRange(GetWorld()) == this);
 }
 
 AShopNpcActor* AShopNpcActor::FindNearestInRange(const UWorld* World)
@@ -101,11 +103,16 @@ AShopNpcActor* AShopNpcActor::FindNearestInRange(const UWorld* World)
 	return Best;
 }
 
-bool AShopNpcActor::TryInteract(UWorld* World)
+static UItemSystemUISubsystem* GetMerchantUI(UWorld* World)
 {
 	APlayerController* PC = World ? UGameplayStatics::GetPlayerController(World, 0) : nullptr;
 	ULocalPlayer* LP = PC ? PC->GetLocalPlayer() : nullptr;
-	UItemSystemUISubsystem* UI = LP ? LP->GetSubsystem<UItemSystemUISubsystem>() : nullptr;
+	return LP ? LP->GetSubsystem<UItemSystemUISubsystem>() : nullptr;
+}
+
+bool AShopNpcActor::TryInteract(UWorld* World)
+{
+	UItemSystemUISubsystem* UI = GetMerchantUI(World);
 	if (!UI) return false;
 	if (UI->IsShopOpen())
 	{
@@ -113,7 +120,15 @@ bool AShopNpcActor::TryInteract(UWorld* World)
 		return true;
 	}
 	AShopNpcActor* Npc = FindNearestInRange(World);
-	if (!Npc) return false;
+	if (!Npc || Npc->bUseTalkMenu) return false;
 	UI->OpenShop(Npc->ShopType, Npc);
 	return true;
+}
+
+void AShopNpcActor::OpenTrade()
+{
+	UWorld* World = GetWorld();
+	if (FindNearestInRange(World) != this) return;
+	UItemSystemUISubsystem* UI = GetMerchantUI(World);
+	if (UI && !UI->IsShopOpen()) UI->OpenShop(ShopType, this);
 }

@@ -11,8 +11,7 @@ class UWidgetComponent;
 class ULootLabelWidget;
 
 /**
- * 营地商人：走近按 F 打开交易界面（背包界面的左边换成商人的货）。
- * 形象先用默认 Cube 占位（Body），以后在蓝图子类里换模型即可。头顶名牌靠近时高亮并提示“F 交易”。
+ * 营地商人。默认直接交易，启用交谈菜单时由关卡蓝图处理交互并选择何时开店。
  */
 UCLASS(Blueprintable)
 class BASIC_TPS_API AShopNpcActor : public AActor
@@ -24,6 +23,14 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop")
 	EShopType ShopType = EShopType::Blacksmith;
+
+	/** 让交互键继续传给玩家蓝图。拾取物品和关闭已打开的商店仍优先处理。 */
+	UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category = "Shop")
+	bool bUseTalkMenu = false;
+
+	/** 从交谈菜单打开本商人的商店。玩家走远或已换到另一位商人时不打开。 */
+	UFUNCTION(BlueprintCallable, Category = "Shop")
+	void OpenTrade();
 
 	/** 头顶名字（空 = 按商人种类） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop")
