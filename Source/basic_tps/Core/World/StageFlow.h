@@ -70,11 +70,35 @@ public:
 	/** 本次游戏记录的血瓶数；还没记录过返回 -1（编辑器存档用） */
 	int32 GetSavedPotionCharges() const { return SavedPotionCharges; }
 
+	/** 当前关卡正在追踪的目标序号（0 = 未接取或已完结；1..N = 对应 Hunt_N）。 */
+	UFUNCTION(BlueprintPure, Category = "StageFlow|Hunt", meta = (WorldContext = "WorldContext"))
+	static int32 GetActiveHuntOrder(const UObject* WorldContext);
+
+	/** 由营地对话触发/推进当前关卡的追踪目标（Order <= 0 清除追踪；已永久完结的关卡不再激活）。 */
+	UFUNCTION(BlueprintCallable, Category = "StageFlow|Hunt", meta = (WorldContext = "WorldContext"))
+	static void SetActiveHuntOrder(const UObject* WorldContext, int32 Order);
+
+	/** 当前关卡主线是否已全部完结（多次刷图不再触发任务提醒）。 */
+	UFUNCTION(BlueprintPure, Category = "StageFlow|Hunt", meta = (WorldContext = "WorldContext"))
+	static bool IsLevelHuntQuestCompleted(const UObject* WorldContext);
+
+	/** 标记当前关卡主线永久完结并关闭任务追踪，同时触发存档。 */
+	UFUNCTION(BlueprintCallable, Category = "StageFlow|Hunt", meta = (WorldContext = "WorldContext"))
+	static void CompleteLevelHuntQuest(const UObject* WorldContext);
+
+	/** 存档读写：已永久完结主线的关卡列表。 */
+	TArray<FName> GetCompletedQuestLevels() const { return CompletedQuestLevels.Array(); }
+	void RestoreCompletedQuestLevels(const TArray<FName>& Levels);
+
 private:
+	static FName ResolveLevelKey(const UObject* WorldContext);
 	void HandlePreLoadMap(const FString& MapName);
 
-	// 同一局回营时保留各地图已击败的目标。会话结束后与场景一起重置。
+	// 同一局回营时保留各地图已击败的目标与已接取的追踪序号。会话结束后重置。
 	TMap<FName, TSet<FName>> ClearedHunts;
+	TMap<FName, int32> ActiveHuntOrders;
+	// 跨局持久：已完结主线的关卡（多次刷图不再出现任务，直接看地图）。
+	TSet<FName> CompletedQuestLevels;
 	FDelegateHandle HuntWorldHandle;
 	FHeroVitalsCarry Pending;
 	int32 SavedPotionCharges = -1;

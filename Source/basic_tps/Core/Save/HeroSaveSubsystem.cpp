@@ -162,11 +162,12 @@ void UHeroSaveSubsystem::ApplySave(ULocalPlayer* LocalPlayer, const UHeroSaveGam
 			ItemSub->SetCarryOver(LastItems);
 		}
 	}
-	if (Save->PotionCharges >= 0)
+	if (UStageFlowSubsystem* Flow = GetGameInstance()->GetSubsystem<UStageFlowSubsystem>())
 	{
-		LastPotionCharges = Save->PotionCharges;
-		if (UStageFlowSubsystem* Flow = GetGameInstance()->GetSubsystem<UStageFlowSubsystem>())
+		Flow->RestoreCompletedQuestLevels(Save->CompletedQuestLevels);
+		if (Save->PotionCharges >= 0)
 		{
+			LastPotionCharges = Save->PotionCharges;
 			Flow->SavePotionCharges(Save->PotionCharges);
 		}
 	}
@@ -229,6 +230,7 @@ bool UHeroSaveSubsystem::SaveNow()
 		{
 			LastPotionCharges = Flow->GetSavedPotionCharges();
 		}
+		Save->CompletedQuestLevels = Flow->GetCompletedQuestLevels();
 	}
 	Save->PotionCharges = LastPotionCharges;
 

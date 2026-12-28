@@ -4,6 +4,7 @@
 #include "basic_tps/Core/Character/HeroCharacter.h"
 #include "basic_tps/Core/Character/MonsterCharacter.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
+#include "basic_tps/Core/Save/HeroSaveSubsystem.h"
 #include "basic_tps/Core/TableData/MapBaseVo.h"
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 #include "Engine/GameInstance.h"
@@ -165,6 +166,8 @@ void UStageFlowSubsystem::Deinitialize()
 {
 	FWorldDelegates::OnWorldInitializedActors.Remove(HuntWorldHandle);
 	ClearedHunts.Reset();
+	ActiveHuntOrders.Reset();
+	CompletedQuestLevels.Reset();
 	FCoreUObjectDelegates::PreLoadMap.Remove(PreLoadMapHandle);
 	PreLoadMapHandle.Reset();
 	Pending = FHeroVitalsCarry();
@@ -203,4 +206,79 @@ bool UStageFlowSubsystem::TakeHeroVitals(FHeroVitalsCarry& Out)
 	Out = Pending;
 	Pending = FHeroVitalsCarry();
 	return Out.bValid;
+}
+
+FName UStageFlowSubsystem::ResolveLevelKey(const UObject* WorldContext)
+{
+	if (!WorldContext) return NAME_None;
+	const FString LevelName = UGameplayStatics::GetCurrentLevelName(WorldContext, true);
+	return LevelName.IsEmpty() ? NAME_None : FName(*LevelName);
+}
+
+int32 UStageFlowSubsystem::GetActiveHuntOrder(const UObject* WorldContext)
+{
+	const UStageFlowSubsystem* Flow = Get(WorldContext);
+	const FName Key = ResolveLevelKey(WorldContext);
+	if (!Flow || Key.IsNone() || Flow->CompletedQuestLevels.Contains(Key))
+	{
+		return 0;
+	}
+	return Flow->ActiveHuntOrders.FindRef(Key);
+}
+
+void UStageFlowSubsystem::SetActiveHuntOrder(const UObject* WorldContext, int32 Order)
+{
+	UStageFlowSubsystem* Flow = Get(WorldContext);
+	const FName Key = ResolveLevelKey(WorldContext);
+	if (!Flow || Key.IsNone() || Flow->CompletedQuestLevels.Contains(Key))
+	{
+		return;
+	}
+	if (Order <= 0)
+	{
+		Flow->ActiveHuntOrders.Remove(Key);
+	}
+	else
+	{
+		Flow->ActiveHuntOrders.Add(Key, Order);
+	}
+}
+
+bool UStageFlowSubsystem::IsLevelHuntQuestCompleted(const UObject* WorldContext)
+{
+	const UStageFlowSubsystem* Flow = Get(WorldContext);
+	const FName Key = ResolveLevelKey(WorldContext);
+	return Flow && !Key.IsNone() && Flow->CompletedQuestLevels.Contains(Key);
+}
+
+void UStageFlowSubsystem::CompleteLevelHuntQuest(const UObject* WorldContext)
+{
+	UStageFlowSubsystem* Flow = Get(WorldContext);
+	const FName Key = ResolveLevelKey(WorldContext);
+	if (!Flow || Key.IsNone())
+	{
+		return;
+	}
+	Flow->CompletedQuestLevels.Add(Key);
+	Flow->ActiveHuntOrders.Remove(Key);
+	if (UGameInstance* GI = Flow->GetGameInstance())
+	{
+		if (UHeroSaveSubsystem* SaveSub = GI->GetSubsystem<UHeroSaveSubsystem>())
+		{
+			SaveSub->SaveNow();
+		}
+	}
+}
+
+void UStageFlowSubsystem::RestoreCompletedQuestLevels(const TArray<FName>& Levels)
+{
+	CompletedQuestLevels.Reset();
+	for (const FName& LevelKey : Levels)
+	{
+		if (!LevelKey.IsNone())
+		{
+			CompletedQuestLevels.Add(LevelKey);
+			ActiveHuntOrders.Remove(LevelKey);
+		}
+	}
 }

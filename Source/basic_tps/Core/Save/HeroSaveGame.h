@@ -70,4 +70,8 @@ public:
 	/** -1 = 没记录过（按满瓶） */
 	UPROPERTY()
 	int32 PotionCharges = -1;
+
+	/** 已完结主线任务的关卡（多次刷图不再触发任务） */
+	UPROPERTY()
+	TArray<FName> CompletedQuestLevels;
 };

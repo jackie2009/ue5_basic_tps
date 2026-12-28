@@ -216,6 +216,12 @@ private:
 	TObjectPtr<UImage> MinimapExit;
 
 	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> MinimapCamp;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> MinimapBoss;
+
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UImage> MinimapFog;
 
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -232,6 +238,12 @@ private:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UImage> LevelMapExit;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> LevelMapCamp;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> LevelMapBoss;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UImage> LevelMapFog;
@@ -275,6 +287,7 @@ private:
 
 	TMap<int32, TWeakObjectPtr<USplineComponent>> HuntTrails;
 	TMap<int32, TWeakObjectPtr<AActor>> HuntTargets;
+	TWeakObjectPtr<AActor> CampLandmark;
 	int32 LastHuntStep = INDEX_NONE;
 	int32 LastHuntMeters = INDEX_NONE;
 	TWeakObjectPtr<ALevelMinimap> LevelMinimap;
@@ -283,6 +296,7 @@ private:
 	FDelegateHandle MapLevelHandle;
 	void TrackMapPoint(AActor* Actor);
 	void UpdateMapPoints(UImage* Entrance, UImage* Exit, const FBox2d& Region, const FVector2D& Size);
+	void UpdatePermanentMapLandmarks(UImage* CampIcon, UImage* BossTemplate, const FBox2d& Region, const FVector2D& Size, bool bFullMap, int32 ActiveHuntingOrder);
 	void UpdateMinimap(const AHeroCharacter* Hero);
 
 	UPROPERTY(meta = (BindWidgetOptional))
