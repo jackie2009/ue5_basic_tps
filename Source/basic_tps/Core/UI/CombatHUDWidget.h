@@ -42,7 +42,7 @@ public:
 	TSubclassOf<UCombatHUDSkillSlotWidget> SkillSlotWidgetClass;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
-	FText DodgeHintText = NSLOCTEXT("CombatHUD", "DodgeHint", "闪避");
+	FText DodgeHintText = NSLOCTEXT("CombatHUD", "DodgeHint", "闪避 / 冲刺");
 
 	/** 闪避按键提示 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
@@ -202,6 +202,10 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> PotionHotkeyText = nullptr;
 
+	// 人物身旁绿色体力圈（满体力自动隐藏，由 WBP_CombatCharater 指定材质 M_HUD_StaminaRing）
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> StaminaRingImage = nullptr;
+
 private:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UCanvasPanel> MinimapPanel;
@@ -316,6 +320,7 @@ private:
 	void UpdateExpBar(float DeltaTime);
 	void UpdateLevelUpBanner(float DeltaTime);
 	void UpdatePotionSlot(AHeroCharacter* InHero);
+	void UpdateStaminaRing(AHeroCharacter* InHero, float DeltaTime);
 	void UpdateSkillSlotCooldowns(AHeroCharacter* InHero, float DeltaTime);
 	void ApplyDesignTimePreview();
 
@@ -335,6 +340,8 @@ private:
 	TArray<float> RageActivationFlashTimers;
 
 	int32 PotionShownCharges = -1;
+	float StaminaRingOpacity = 0.0f;
+	float StaminaFullHoldTimer = 0.0f;
 	float ExpShownPercent = 0.0f;
 	float ExpLeadPercent = 0.0f;
 	float ExpCatchupDelay = 0.0f;

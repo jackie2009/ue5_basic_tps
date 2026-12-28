@@ -13,9 +13,11 @@
 #include "basic_tps/Core/World/LevelMinimap.h"
 #include "basic_tps/Core/World/PortalActor.h"
 #include "basic_tps/Core/World/StageFlow.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
@@ -35,6 +37,7 @@
 
 #include "basic_tps/Core/Character/CombatCharacter.h"
 #include "basic_tps/Core/Character/HeroCharacter.h"
+#include "basic_tps/Core/Character/HeroStaminaComponent.h"
 #include "basic_tps/Core/Character/MonsterCharacter.h"
 #include "basic_tps/Core/Character/SkillComponent.h"
 #include "basic_tps/Core/CharacterLevel/CharacterLevelSubsystem.h"
@@ -114,6 +117,13 @@ void UCombatHUDWidget::NativeConstruct()
 		LevelUpBannerBorder->SetVisibility(ESlateVisibility::Collapsed);
 		LevelUpBannerBorder->SetRenderOpacity(0.0f);
 	}
+	if (IsValid(StaminaRingImage))
+	{
+		StaminaRingImage->SetVisibility(ESlateVisibility::Collapsed);
+		StaminaRingImage->SetRenderOpacity(0.0f);
+	}
+	StaminaRingOpacity = 0.0f;
+	StaminaFullHoldTimer = 0.0f;
 	LevelUpBannerElapsed = -1.0f;
 
 	if (ULocalPlayer* LP = GetOwningLocalPlayer())
@@ -166,6 +176,7 @@ void UCombatHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	UpdateExpBar(InDeltaTime);
 	UpdateLevelUpBanner(InDeltaTime);
 	UpdatePotionSlot(Hero);
+	UpdateStaminaRing(Hero, InDeltaTime);
 	UpdateSkillSlotCooldowns(Hero, InDeltaTime);
 	UpdateMinimap(Hero);
 }
@@ -1075,6 +1086,79 @@ void UCombatHUDWidget::UpdateLevelUpBanner(float DeltaTime)
 	LevelUpBannerBorder->SetRenderOpacity(Alpha);
 }
 
+void UCombatHUDWidget::UpdateStaminaRing(AHeroCharacter* InHero, float DeltaTime)
+{
+	if (!IsValid(StaminaRingImage))
+	{
+		return;
+	}
+	const UHeroStaminaComponent* Stamina = IsValid(InHero) ? InHero->StaminaComp.Get() : nullptr;
+	if (!Stamina || !InHero->IsAlive())
+	{
+		StaminaRingOpacity = 0.0f;
+		StaminaFullHoldTimer = 0.0f;
+		StaminaRingImage->SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+
+	const bool bIsFull = Stamina->IsFull();
+	constexpr float FullHoldSec = 0.35f;
+	if (!bIsFull)
+	{
+		StaminaFullHoldTimer = 0.0f;
+		StaminaRingOpacity = FMath::FInterpTo(StaminaRingOpacity, 1.0f, DeltaTime, 16.0f);
+	}
+	else if (StaminaRingOpacity > KINDA_SMALL_NUMBER)
+	{
+		StaminaFullHoldTimer += DeltaTime;
+		if (StaminaFullHoldTimer >= FullHoldSec)
+		{
+			StaminaRingOpacity = FMath::Max(0.0f, StaminaRingOpacity - DeltaTime * 3.6f);
+		}
+	}
+
+	if (StaminaRingOpacity <= 0.01f)
+	{
+		StaminaRingOpacity = 0.0f;
+		StaminaRingImage->SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+
+	APlayerController* PC = GetOwningPlayer();
+	if (!PC)
+	{
+		StaminaRingImage->SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+
+	FVector CamLoc = FVector::ZeroVector;
+	FRotator CamRot = FRotator::ZeroRotator;
+	PC->GetPlayerViewPoint(CamLoc, CamRot);
+	const FVector CamRight = FRotationMatrix(CamRot).GetScaledAxis(EAxis::Y);
+	const FVector WorldAnchor = InHero->GetActorLocation() + CamRight * 64.0f + FVector(0.0f, 0.0f, 54.0f);
+
+	FVector2D ScreenPos = FVector2D::ZeroVector;
+	if (!UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, WorldAnchor, ScreenPos, false))
+	{
+		StaminaRingImage->SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+
+	if (UCanvasPanelSlot* RingSlot = Cast<UCanvasPanelSlot>(StaminaRingImage->Slot))
+	{
+		RingSlot->SetPosition(ScreenPos);
+	}
+	if (UMaterialInstanceDynamic* RingMat = StaminaRingImage->GetDynamicMaterial())
+	{
+		const float Pct = Stamina->GetStaminaPercent();
+		RingMat->SetScalarParameterValue(TEXT("Percent"), Pct);
+		const float WarnVal = Stamina->IsExhausted() ? 1.0f : (Pct < 0.22f ? 0.55f : 0.0f);
+		RingMat->SetScalarParameterValue(TEXT("Exhausted"), WarnVal);
+	}
+	StaminaRingImage->SetRenderOpacity(StaminaRingOpacity);
+	StaminaRingImage->SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
 void UCombatHUDWidget::ApplyDesignTimePreview()
 {
 	if (IsValid(EnemyBarContainer))
@@ -1193,10 +1277,11 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 	}
 	if (IsValid(HintDodgeRow))
 	{
-		// 攻击中的技能锁会阻止跳跃，但仍可闪避取消攻击。
+		// 攻击中的技能锁会阻止跳跃，但仍可闪避取消攻击（需足够体力）。
 		const UAnimInstance* Anim = InHero->GetMesh()->GetAnimInstance();
 		const bool bDrinking = Anim && InHero->DrinkMontage && Anim->Montage_IsPlaying(InHero->DrinkMontage);
-		const bool bCanSidestep = InHero->CanHeroAttack() && !bDrinking
+		const bool bHasStamina = !InHero->StaminaComp || InHero->StaminaComp->CanDodge();
+		const bool bCanSidestep = InHero->CanHeroAttack() && !bDrinking && bHasStamina
 			&& InHero->GetCharacterMovement()->IsMovingOnGround();
 		HintDodgeRow->SetRenderOpacity(bCanSidestep ? 1.0f : 0.56f);
 	}

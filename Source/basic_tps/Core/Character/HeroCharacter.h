@@ -15,6 +15,7 @@ class UAnimMontage;
 class UCharacterLevelSubsystem;
 class USkillVisualDataAsset;
 class UHeroDataComponent;
+class UHeroStaminaComponent;
 class UTargetOutlineComponent;
 class USkillLogicBase;
 class UEquipmentComponent;
@@ -37,6 +38,10 @@ public:
 	AHeroCharacter();
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat|Targeting")
 	TObjectPtr<UTargetOutlineComponent> TargetOutlineComp;
+
+	/** 轻量体力与 Shift 短按闪避 / 长按冲刺组件 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat|Stamina")
+	TObjectPtr<UHeroStaminaComponent> StaminaComp;
 
 protected:
 	// Called when the game starts or when spawned
@@ -93,9 +98,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat|Sprint")
 	bool IsSprinting() const;
 
-	/** 移速倍率（加速跑），蓝图 Move 乘到 MaxWalkSpeed 上（旧名 GetGuardMoveSpeedScale，有函数重定向） */
+	/** 移速倍率（冲刺），蓝图 Move 乘到 MaxWalkSpeed 上（旧名 GetGuardMoveSpeedScale，有函数重定向） */
 	UFUNCTION(BlueprintPure, Category = "Combat|Sprint")
-	float GetMoveSpeedScale() const { return IsSprinting() ? SprintSpeedScale : 1.0f; }
+	float GetMoveSpeedScale() const;
+
+	UFUNCTION(BlueprintPure, Category = "Combat|Potion")
+	bool IsDrinkingPotion() const { return bDrinking; }
 
 	// ==================== 英雄专属：怒气系统（敌人无怒气） ====================
 
@@ -341,15 +349,12 @@ private:
 	float MomentumCarryDuration = 0.0f;
 
 	void HandlePotionInput() { TryDrinkPotion(); }
-	void HandleSprintPressed() { bSprintHeld = true; }
-	void HandleSprintReleased() { bSprintHeld = false; }
 	void HandleJumpPressed() { Jump(); }
 	void HandleJumpReleased() { StopJumping(); }
 	bool bLeapJump = false;
 	float SavedBrakingDecelFalling = 0.0f;
 	bool bSavedSeparateBrakingFriction = false;
 	void TickPotion(float DeltaTime);
-	bool bSprintHeld = false;
 	double PotionReadyTime = 0.0;
 	bool bDrinking = false;
 	bool bSipped = false;

@@ -28,6 +28,7 @@
 #include "InputAction.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
+#include "basic_tps/Core/Character/HeroStaminaComponent.h"
 #include "basic_tps/Core/Character/MonsterCharacter.h"
 #include "basic_tps/Core/Effect/SkillLogicBase.h"
 #include "Animation/Skeleton.h"
@@ -39,6 +40,8 @@ AHeroCharacter::AHeroCharacter()
 	TargetOutlineComp = CreateDefaultSubobject<UTargetOutlineComponent>(TEXT("TargetOutline"));
 	TargetOutlineComp->bShowOutline = false;
 	TargetOutlineComp->AddTickPrerequisiteComponent(TargetingComp);
+
+	StaminaComp = CreateDefaultSubobject<UHeroStaminaComponent>(TEXT("StaminaComp"));
 
 	EquippedSkillSlots = { 0, 0, 0, 0 };
 }
@@ -713,14 +716,10 @@ void AHeroCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompo
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 
-	// 蓝图没配就按默认路径找（按键映射在 IMC_Default：空格 / 手柄 A = IA_Jump，左 Shift = IA_Sprint，C = IA_Potion）
+	// 蓝图没配就按默认路径找（按键映射在 IMC_Default：空格 / 手柄 A = IA_Jump，C = IA_Potion；Shift 闪避/冲刺由 BP_Hero 接管）
 	if (!JumpInputAction)
 	{
 		JumpInputAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/Actions/IA_Jump.IA_Jump"));
-	}
-	if (!SprintInputAction)
-	{
-		SprintInputAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/Actions/IA_Sprint.IA_Sprint"));
 	}
 	if (!PotionInputAction)
 	{
@@ -733,12 +732,6 @@ void AHeroCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompo
 			EIC->BindAction(JumpInputAction.Get(), ETriggerEvent::Started, this, &AHeroCharacter::HandleJumpPressed);
 			EIC->BindAction(JumpInputAction.Get(), ETriggerEvent::Completed, this, &AHeroCharacter::HandleJumpReleased);
 			EIC->BindAction(JumpInputAction.Get(), ETriggerEvent::Canceled, this, &AHeroCharacter::HandleJumpReleased);
-		}
-		if (SprintInputAction)
-		{
-			EIC->BindAction(SprintInputAction.Get(), ETriggerEvent::Started, this, &AHeroCharacter::HandleSprintPressed);
-			EIC->BindAction(SprintInputAction.Get(), ETriggerEvent::Completed, this, &AHeroCharacter::HandleSprintReleased);
-			EIC->BindAction(SprintInputAction.Get(), ETriggerEvent::Canceled, this, &AHeroCharacter::HandleSprintReleased);
 		}
 		if (PotionInputAction)
 		{
@@ -802,18 +795,12 @@ bool AHeroCharacter::SetSkeletonSlotGroup(USkeleton* Skeleton, FName SlotName, F
 
 bool AHeroCharacter::IsSprinting() const
 {
-	if (!bSprintHeld || !IsAlive() || bDrinking)
-	{
-		return false;
-	}
-	// 站着按 Shift 不算跑
-	if (GetVelocity().SizeSquared2D() < 50.0f * 50.0f)
-	{
-		return false;
-	}
-	// 出招 / 硬直中不加速
-	return !(CharacterDataComp && (CharacterDataComp->ActionTags.HasTag(FCombatTags::State_LockSkill)
-		|| CharacterDataComp->ActionTags.HasTag(FCombatTags::State_LockMove)));
+	return StaminaComp && StaminaComp->IsSprinting();
+}
+
+float AHeroCharacter::GetMoveSpeedScale() const
+{
+	return StaminaComp ? StaminaComp->GetMoveSpeedScale() : 1.0f;
 }
 
 // 格挡使用独立的左臂插槽。只看最新蒙太奇会漏掉同时播放的出招和硬直。
