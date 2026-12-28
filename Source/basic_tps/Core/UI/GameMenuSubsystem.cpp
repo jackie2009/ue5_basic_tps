@@ -93,6 +93,21 @@ void UGameMenuSubsystem::PlayerControllerChanged(APlayerController* NewPlayerCon
 {
 	Super::PlayerControllerChanged(NewPlayerController);
 	OpenLevelMap.Reset();
+	if (NewPlayerController)
+	{
+		UDemoMenuWidget::ApplyMouseSensitivity(NewPlayerController);
+		if (UWorld* World = NewPlayerController->GetWorld())
+		{
+			TWeakObjectPtr<APlayerController> WeakPC = NewPlayerController;
+			World->OnWorldBeginPlay.AddLambda([WeakPC]()
+			{
+				if (APlayerController* PC = WeakPC.Get())
+				{
+					UDemoMenuWidget::ApplyMouseSensitivity(PC);
+				}
+			});
+		}
+	}
 	const UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::GetFromWorld(NewPlayerController);
 	if (NewPlayerController && Tables && Tables->IsMenuWorld(NewPlayerController))
 	{
