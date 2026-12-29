@@ -22,6 +22,8 @@ TwistedTrees
 AnchientRuins
 Skeleton_Guard
 Reaper
+Sword_and_shield
+ARPG_Warrior
 # RocksBoulders
 # Foliage_Sets
 # OldMines
