@@ -107,9 +107,9 @@ public:
 
 	// ==================== 英雄专属：怒气系统（敌人无怒气） ====================
 
-	/** 最大怒气点数（对应 HUD 怒气格上限，默认 3 点、最多 5 点；攒满后再获得的怒气直接浪费） */
+	/** 最大怒气点数（对应 HUD 怒气格上限，默认及上限均为 5 点；攒满后再获得的怒气直接浪费） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Rage", meta = (ClampMin = "1", ClampMax = "5"))
-	int32 MaxRageCharges = 3;
+	int32 MaxRageCharges = 5;
 
 	/** 当前精确怒气值（整数部分为已激活可用点数，小数部分为下一格积累进度，如 2.4 = 2 点可用 + 第 3 格积累 40%） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Rage", meta = (ClampMin = "0.0"))

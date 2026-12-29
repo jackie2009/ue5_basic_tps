@@ -19,7 +19,6 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/HorizontalBox.h"
-#include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/PanelWidget.h"
@@ -28,8 +27,6 @@
 #include "Components/SplineComponent.h"
 #include "Components/TextBlock.h"
 #include "Components/WidgetSwitcher.h"
-#include "Components/VerticalBox.h"
-#include "Components/VerticalBoxSlot.h"
 #include "Engine/LocalPlayer.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -54,10 +51,7 @@
 namespace CombatHUDRuntimeStyle
 {
 	constexpr int32 SkillHintPointCount = 3;
-	constexpr float SkillSlotGap = 6.0f;
 	constexpr int32 MaxRagePips = 5;
-	constexpr float RagePipGapX = 5.0f;
-	constexpr float RageFlamePadY = 2.5f;
 
 	constexpr float ExpCatchupDelay = 0.12f;
 	constexpr float ExpCatchupSpeed = 7.0f;
@@ -177,7 +171,6 @@ void UCombatHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	UpdateLevelUpBanner(InDeltaTime);
 	UpdatePotionSlot(Hero);
 	UpdateStaminaRing(Hero, InDeltaTime);
-	UpdateSkillSlotCooldowns(Hero, InDeltaTime);
 	UpdateMinimap(Hero);
 }
 
@@ -696,13 +689,7 @@ void UCombatHUDWidget::SyncHintKeyLabels()
 void UCombatHUDWidget::RebuildSkillStripWidgets()
 {
 	SkillSlotWidgets.Reset();
-	if (!IsValid(SkillStripBox))
-	{
-		return;
-	}
-	SkillStripBox->ClearChildren();
-
-	if (!SkillSlotWidgetClass)
+	if (!SkillDiamonds)
 	{
 		return;
 	}
@@ -710,95 +697,47 @@ void UCombatHUDWidget::RebuildSkillStripWidgets()
 	const USkillSystemSettings* SkillSettings = GetDefault<USkillSystemSettings>();
 	const USkillSystemConfigDataAsset* SkillConfig = (SkillSettings && !SkillSettings->SkillConfigAsset.IsNull())
 		? SkillSettings->SkillConfigAsset.LoadSynchronous() : nullptr;
-	const int32 SlotCount = (SkillConfig && SkillConfig->GetSlotCount() > 0) ? SkillConfig->GetSlotCount() : 4;
-
-	for (int32 SlotIdx = 0; SlotIdx < SlotCount; ++SlotIdx)
+	// UMG 子控件顺序与 SlotCatalogs 一致，画布内的位置与按键无关。
+	for (int32 SlotIdx = 0; SlotIdx < SkillDiamonds->GetChildrenCount(); ++SlotIdx)
 	{
-		UCombatHUDSkillSlotWidget* SlotWidget = CreateWidget<UCombatHUDSkillSlotWidget>(this, SkillSlotWidgetClass);
-		if (!SlotWidget)
-		{
-			continue;
-		}
-
-		FString KeyCap;
-		if (SkillConfig && SkillConfig->SlotCatalogs.IsValidIndex(SlotIdx))
-		{
-			KeyCap = SkillConfig->SlotCatalogs[SlotIdx].KeyCapLabel.ToString();
-		}
-		SlotWidget->SetKeyLabel(KeyCap);
-		SlotWidget->SetVisibility(ESlateVisibility::Collapsed);
-
-		if (UHorizontalBoxSlot* FrameSlot = SkillStripBox->AddChildToHorizontalBox(SlotWidget))
-		{
-			FrameSlot->SetPadding(FMargin(CombatHUDRuntimeStyle::SkillSlotGap * 0.5f, 0.0f));
-			FrameSlot->SetVerticalAlignment(VAlign_Center);
-		}
+		auto* SlotWidget = Cast<UCombatHUDSkillSlotWidget>(SkillDiamonds->GetChildAt(SlotIdx));
 		SkillSlotWidgets.Add(SlotWidget);
+		if (SlotWidget && SkillConfig && SkillConfig->SlotCatalogs.IsValidIndex(SlotIdx))
+		{
+			SlotWidget->SetKeyLabel(SkillConfig->SlotCatalogs[SlotIdx].KeyCapLabel.ToString());
+		}
 	}
 }
 
 void UCombatHUDWidget::RebuildRageFlameWidgets(int32 MaxCount)
 {
-	if (!IsValid(RageFlamesBox))
+	if (!RageDiamonds)
 	{
 		return;
 	}
 
-	const int32 ClampedMax = FMath::Clamp(MaxCount, 1, CombatHUDRuntimeStyle::MaxRagePips);
-	if (ClampedMax == LastAppliedMaxRage && RagePipWidgets.Num() == ClampedMax)
+	const int32 PipCount = FMath::Clamp(MaxCount, 0, RageDiamonds->GetChildrenCount());
+	if (PipCount == LastAppliedMaxRage)
 	{
 		return;
 	}
-
-	RageFlamesBox->ClearChildren();
-	RagePipWidgets.Reset();
-	RageActivationFlashTimers.Init(0.0f, ClampedMax);
-	LastAppliedMaxRage = ClampedMax;
+	LastAppliedMaxRage = PipCount;
 	LastAppliedFullRage = -1;
 	LastAppliedChargingProgress = -1.0f;
-
-	if (!RagePipWidgetClass)
+	PreviousActivatedRageForFlash = -1;
+	RageActivationFlashTimers.Init(0.0f, PipCount);
+	RagePipWidgets.Reset();
+	for (int32 Idx = 0; Idx < RageDiamonds->GetChildrenCount(); ++Idx)
 	{
-		return;
-	}
-
-	RagePipWidgets.SetNumZeroed(ClampedMax);
-	if (UVerticalBox* VBox = Cast<UVerticalBox>(RageFlamesBox))
-	{
-		// 竖排从下往上充能：顶部先加高序号格子，底部是第 0 格
-		for (int32 Idx = ClampedMax - 1; Idx >= 0; --Idx)
+		auto* Pip = Cast<UCombatHUDRagePipWidget>(RageDiamonds->GetChildAt(Idx));
+		if (Pip)
 		{
-			UCombatHUDRagePipWidget* Pip = CreateWidget<UCombatHUDRagePipWidget>(this, RagePipWidgetClass);
-			if (!Pip)
-			{
-				continue;
-			}
-			if (UVerticalBoxSlot* FlameVSlot = VBox->AddChildToVerticalBox(Pip))
-			{
-				FlameVSlot->SetPadding(FMargin(0.0f, CombatHUDRuntimeStyle::RageFlamePadY));
-				FlameVSlot->SetHorizontalAlignment(HAlign_Center);
-				FlameVSlot->SetVerticalAlignment(VAlign_Center);
-			}
-			RagePipWidgets[Idx] = Pip;
+			Pip->SetVisibility(Idx < PipCount ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+			Pip->ApplyActivationFlash(0.0f);
 		}
-	}
-	else if (UHorizontalBox* HBox = Cast<UHorizontalBox>(RageFlamesBox))
-	{
-		for (int32 Idx = 0; Idx < ClampedMax; ++Idx)
+		if (Idx < PipCount)
 		{
-			UCombatHUDRagePipWidget* Pip = CreateWidget<UCombatHUDRagePipWidget>(this, RagePipWidgetClass);
-			if (!Pip)
-			{
-				continue;
-			}
-			if (UHorizontalBoxSlot* FlameHSlot = HBox->AddChildToHorizontalBox(Pip))
-			{
-				const float LeftGap = (Idx > 0) ? CombatHUDRuntimeStyle::RagePipGapX : 0.0f;
-				FlameHSlot->SetPadding(FMargin(LeftGap, 0.0f, 0.0f, 0.0f));
-				FlameHSlot->SetHorizontalAlignment(HAlign_Center);
-				FlameHSlot->SetVerticalAlignment(VAlign_Center);
-			}
-			RagePipWidgets[Idx] = Pip;
+			RagePipWidgets.Add(Pip);
 		}
 	}
 }
@@ -842,8 +781,12 @@ void UCombatHUDWidget::UpdateRageFlameDisplay(float CurrentRageValue, int32 MaxC
 		}
 		const bool bActivated = (i < FullCharges);
 		const bool bCharging = (!bActivated && i == FullCharges && ChargingFrac > 1e-3f);
-		const bool bPlayingFlash = RageActivationFlashTimers.IsValidIndex(i) && RageActivationFlashTimers[i] > 0.0f;
-		Pip->SetPipState(bActivated, bCharging, ChargingFrac, bPlayingFlash);
+		if (!bActivated && RageActivationFlashTimers[i] > 0.0f)
+		{
+			RageActivationFlashTimers[i] = 0.0f;
+			Pip->ApplyActivationFlash(0.0f);
+		}
+		Pip->SetPipState(bActivated, bCharging, ChargingFrac);
 	}
 }
 
@@ -1182,19 +1125,13 @@ void UCombatHUDWidget::ApplyDesignTimePreview()
 	const USkillSystemConfigDataAsset* SkillConfig = (SkillSettings && !SkillSettings->SkillConfigAsset.IsNull())
 		? SkillSettings->SkillConfigAsset.LoadSynchronous() : nullptr;
 
-	for (int32 SlotIdx = 0; SlotIdx < SkillSlotWidgets.Num(); ++SlotIdx)
+	for (int32 SlotIdx = 0; SkillConfig && SlotIdx < SkillSlotWidgets.Num(); ++SlotIdx)
 	{
-		if (UCombatHUDSkillSlotWidget* SlotWidget = SkillSlotWidgets[SlotIdx])
+		const FSkillSlotCatalog* Catalog = SkillConfig->FindSlotCatalog(SlotIdx);
+		if (SkillSlotWidgets[SlotIdx] && Catalog && !Catalog->Skills.IsEmpty())
 		{
-			FString KeyCap;
-			if (SkillConfig && SkillConfig->SlotCatalogs.IsValidIndex(SlotIdx))
-			{
-				KeyCap = SkillConfig->SlotCatalogs[SlotIdx].KeyCapLabel.ToString();
-			}
-			const int32 PreviewRageCost = (SlotIdx == 0) ? 2 : 0;
-			const float PreviewCurRage = 1.6f;
-			const float PreviewCd = (SlotIdx == 1) ? 0.4f : 1.0f;
-			SlotWidget->SetDesignTimePreview(KeyCap, FString::Printf(TEXT("技能槽 %d"), SlotIdx + 1), PreviewCd, PreviewRageCost, PreviewCurRage);
+			SkillSlotWidgets[SlotIdx]->RefreshSlotDisplay(Catalog->Skills[0].Icon, true, true);
+			SkillSlotWidgets[SlotIdx]->UpdateResourceVisual(0, 0.0f, 0.0f, 0.0f);
 		}
 	}
 
@@ -1243,10 +1180,11 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 		PlayerHealthFillBar->SetPercent(HPPercent);
 	}
 
-	// 2. 横向怒气格（最多 5 格，位于血条上方）
-	UpdateRageFlameDisplay(InHero->GetCurrentRage(), InHero->GetMaxRageCharges());
+	// 2. 血条下方的怒气晶格
+	const float CurrentRageValue = InHero->GetCurrentRage();
+	UpdateRageFlameDisplay(CurrentRageValue, InHero->GetMaxRageCharges());
 
-	// 3. 底部技能名条与右上角动态提示
+	// 3. 左下角技能图标与右上角动态提示
 	const USkillProgressionSubsystem* SkillSub = USkillProgressionSubsystem::GetForActor(InHero);
 	for (int32 SlotIdx = 0; SlotIdx < SkillSlotWidgets.Num(); ++SlotIdx)
 	{
@@ -1257,14 +1195,16 @@ void UCombatHUDWidget::RefreshHUDFromHero(AHeroCharacter* InHero)
 		}
 
 		const int32 EquippedID = InHero->GetEquippedSkillID(SlotIdx);
-		const FString Name = InHero->GetEquippedSkillDisplayName(SlotIdx);
-		const FString RuneName = SkillSub ? SkillSub->GetEquippedSlotRuneDisplayName(SlotIdx) : FString();
-		const bool bVisible = (EquippedID > 0 && !Name.IsEmpty());
-
-		const bool bSlotUsable = (EquippedID > 0)
-			&& InHero->HasEnoughRage(InHero->GetSkillRageCostByID(EquippedID))
-			&& (!IsValid(InHero->SkillComp) || (InHero->SkillComp->IsSkillReady(EquippedID) && InHero->SkillComp->CanCastSkillNow(EquippedID)));
-		SlotWidget->RefreshSlotDisplay(Name, bVisible, bSlotUsable, RuneName);
+		const bool bEquipped = EquippedID > 0;
+		const int32 RageCost = bEquipped ? InHero->GetSkillRageCostByID(EquippedID) : 0;
+		const USkillComponent* Skills = bEquipped ? InHero->SkillComp.Get() : nullptr;
+		const float Cooldown = Skills ? Skills->GetSkillCooldownFraction(EquippedID) : 0.0f;
+		int32 Charges = 0;
+		const float Seconds = Cooldown > 0.0f ? Skills->GetSkillCDDetails(EquippedID, Charges) : 0.0f;
+		const bool bUsable = bEquipped && InHero->HasEnoughRage(RageCost)
+			&& (!Skills || (Skills->IsSkillReady(EquippedID) && Skills->CanCastSkillNow(EquippedID)));
+		SlotWidget->RefreshSlotDisplay(SkillSub ? SkillSub->GetEquippedSkillIcon(SlotIdx) : TSoftObjectPtr<UTexture2D>(), bEquipped, bUsable);
+		SlotWidget->UpdateResourceVisual(RageCost, CurrentRageValue, Cooldown, Seconds);
 	}
 
 	if (IsValid(HintDodgeLabelText))
@@ -1387,30 +1327,10 @@ void UCombatHUDWidget::UpdatePotionSlot(AHeroCharacter* InHero)
 	}
 }
 
-void UCombatHUDWidget::UpdateSkillSlotCooldowns(AHeroCharacter* InHero, float DeltaTime)
-{
-	const float CurrentRageValue = IsValid(InHero) ? InHero->GetCurrentRage() : 0.0f;
-	for (int32 SlotIdx = 0; SlotIdx < SkillSlotWidgets.Num(); ++SlotIdx)
-	{
-		UCombatHUDSkillSlotWidget* SlotWidget = SkillSlotWidgets[SlotIdx];
-		if (!IsValid(SlotWidget))
-		{
-			continue;
-		}
-		const int32 SkillID = IsValid(InHero) ? InHero->GetEquippedSkillID(SlotIdx) : 0;
-		const int32 RageCost = (SkillID > 0 && IsValid(InHero)) ? InHero->GetSkillRageCostByID(SkillID) : 0;
-		const float Cd = (SkillID > 0 && IsValid(InHero->SkillComp))
-			? InHero->SkillComp->GetSkillCooldownFraction(SkillID)
-			: 0.0f;
-		SlotWidget->UpdateResourceVisual(RageCost, CurrentRageValue, Cd, SkillID > 0, DeltaTime);
-	}
-}
-
 FString UCombatHUDWidget::GetHintSkillSlotText(int32 SlotIndex) const
 {
-	return (SkillSlotWidgets.IsValidIndex(SlotIndex) && IsValid(SkillSlotWidgets[SlotIndex]))
-		? SkillSlotWidgets[SlotIndex]->GetDisplayedLabelText()
-		: FString();
+	const AHeroCharacter* Hero = ResolveHeroCharacter();
+	return Hero && SkillSlotWidgets.IsValidIndex(SlotIndex) ? Hero->GetEquippedSkillDisplayName(SlotIndex) : FString();
 }
 
 FString UCombatHUDWidget::GetHintDodgeText() const

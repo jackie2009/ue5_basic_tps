@@ -33,14 +33,6 @@ class BASIC_TPS_API UCombatHUDWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/** 动态怒气火焰格子蓝图类（在 WBP_CombatCharater 指定 WBP_HUD_RagePip） */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD")
-	TSubclassOf<UCombatHUDRagePipWidget> RagePipWidgetClass;
-
-	/** 动态技能槽位条蓝图类（在 WBP_CombatCharater 指定 WBP_HUD_SkillSlot） */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "HUD")
-	TSubclassOf<UCombatHUDSkillSlotWidget> SkillSlotWidgetClass;
-
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
 	FText DodgeHintText = NSLOCTEXT("CombatHUD", "DodgeHint", "闪避");
 
@@ -59,7 +51,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "HUD")
 	void RefreshHUDFromHero(AHeroCharacter* InHero);
 
-	/** 读取底部技能槽显示文本（按技能槽位数组下标 0, 1, 2, ... 查询） */
+	/** 读取技能槽对应的技能名（按技能槽位数组下标 0, 1, 2, ... 查询） */
 	UFUNCTION(BlueprintPure, Category = "HUD|Hints")
 	FString GetHintSkillSlotText(int32 SlotIndex) const;
 
@@ -149,11 +141,11 @@ protected:
 	TObjectPtr<UProgressBar> PlayerHealthFillBar = nullptr;
 
 	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UPanelWidget> RageFlamesBox = nullptr;
+	TObjectPtr<UPanelWidget> RageDiamonds = nullptr;
 
-	// 底部技能栏容器与技能经验条
+	// 左下角技能组和经验条
 	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UHorizontalBox> SkillStripBox = nullptr;
+	TObjectPtr<UPanelWidget> SkillDiamonds = nullptr;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UCanvasPanel> ExpBarContainer = nullptr;
@@ -321,7 +313,6 @@ private:
 	void UpdateLevelUpBanner(float DeltaTime);
 	void UpdatePotionSlot(AHeroCharacter* InHero);
 	void UpdateStaminaRing(AHeroCharacter* InHero, float DeltaTime);
-	void UpdateSkillSlotCooldowns(AHeroCharacter* InHero, float DeltaTime);
 	void ApplyDesignTimePreview();
 
 	UFUNCTION()
