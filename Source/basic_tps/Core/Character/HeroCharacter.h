@@ -16,6 +16,7 @@ class UCharacterLevelSubsystem;
 class USkillVisualDataAsset;
 class UHeroDataComponent;
 class UHeroStaminaComponent;
+class UFoliageOcclusionComponent;
 class UTargetOutlineComponent;
 class USkillLogicBase;
 class UEquipmentComponent;
@@ -42,6 +43,10 @@ public:
 	/** 轻量体力与 Shift 短按闪避 / 长按冲刺组件 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat|Stamina")
 	TObjectPtr<UHeroStaminaComponent> StaminaComp;
+
+	/** 树叶/植被视线通道镂空组件（每帧同步相机与角色胸口位置到 MPC） */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Presentation|Camera")
+	TObjectPtr<UFoliageOcclusionComponent> FoliageOcclusionComp;
 
 protected:
 	// Called when the game starts or when spawned

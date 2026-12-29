@@ -8,6 +8,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "basic_tps/Core/Targeting/CombatTargetingComponent.h"
 #include "basic_tps/Core/Presentation/TargetOutlineComponent.h"
+#include "basic_tps/Core/Presentation/FoliageOcclusionComponent.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/Data/HeroDataComponent.h"
 #include "basic_tps/Core/NotifyState/ANS_CombatActionLock.h"
@@ -42,6 +43,7 @@ AHeroCharacter::AHeroCharacter()
 	TargetOutlineComp->AddTickPrerequisiteComponent(TargetingComp);
 
 	StaminaComp = CreateDefaultSubobject<UHeroStaminaComponent>(TEXT("StaminaComp"));
+	FoliageOcclusionComp = CreateDefaultSubobject<UFoliageOcclusionComponent>(TEXT("FoliageOcclusionComp"));
 
 	EquippedSkillSlots = { 0, 0, 0, 0 };
 }
