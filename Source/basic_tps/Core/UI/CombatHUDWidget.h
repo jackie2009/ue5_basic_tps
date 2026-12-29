@@ -42,18 +42,18 @@ public:
 	TSubclassOf<UCombatHUDSkillSlotWidget> SkillSlotWidgetClass;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
-	FText DodgeHintText = NSLOCTEXT("CombatHUD", "DodgeHint", "闪避 / 冲刺");
+	FText DodgeHintText = NSLOCTEXT("CombatHUD", "DodgeHint", "闪避");
 
 	/** 闪避按键提示 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
-	FText DodgeKeyText = NSLOCTEXT("CombatHUD", "DodgeKey", "Shift");
+	FText DodgeKeyText = NSLOCTEXT("CombatHUD", "DodgeKey", "Space");
 
-	/** 跳跃那一行（空格） */
+	/** 跳跃提示 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
 	FText JumpHintText = NSLOCTEXT("CombatHUD", "JumpHint", "跳跃");
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD|Hints")
-	FText JumpKeyText = NSLOCTEXT("CombatHUD", "JumpKey", "Space");
+	FText JumpKeyText = NSLOCTEXT("CombatHUD", "JumpKey", "LCtrl");
 
 	/** 手动刷新整个 HUD 状态（便于测试或即时同步） */
 	UFUNCTION(BlueprintCallable, Category = "HUD")
