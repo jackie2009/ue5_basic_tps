@@ -1,5 +1,6 @@
 #include "basic_tps/Core/Loot/LootWorldSubsystem.h"
 #include "basic_tps/Core/Shop/ShopNpcActor.h"
+#include "basic_tps/Core/World/CampfireRestActor.h"
 
 #include "Data/ItemDatabaseSubsystem.h"
 #include "Engine/Engine.h"
@@ -112,12 +113,16 @@ bool ULootWorldSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 			return false;
 		}
 	}
-	// 先捡地上的东西；附近没东西捡再找营地商人（交易界面开着时 F 关掉它）
+	// 先捡地上的东西；附近没东西捡再找营地商人（交易界面开着时 F 关掉它），最后尝试营地篝火休整
 	if (TryPickupNearestForPlayer(PickupRadius))
 	{
 		return true;
 	}
-	return AShopNpcActor::TryInteract(GetWorld());
+	if (AShopNpcActor::TryInteract(GetWorld()))
+	{
+		return true;
+	}
+	return ACampfireRestActor::TryInteract(GetWorld());
 }
 
 ALootPickupActor* ULootWorldSubsystem::FindNearestPickupForPlayer(float MaxDistance)

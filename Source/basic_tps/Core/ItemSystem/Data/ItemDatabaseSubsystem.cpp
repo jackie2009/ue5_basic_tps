@@ -3,6 +3,7 @@
 #include "Dom/JsonObject.h"
 #include "basic_tps/Core/SkillSystem/SkillSystemConfigDataAsset.h"
 #include "basic_tps/Core/Effect/SkillLogicBase.h"
+#include "basic_tps/Core/Shop/ShopSettings.h"
 #include "basic_tps/Core/SkillSystem/SkillSystemSettings.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
@@ -669,7 +670,16 @@ bool UItemDatabaseSubsystem::BuildItemTooltip(const FItemInstance& Item, FItemTo
 		Sub.Add(Row->PhysType == static_cast<int32>(EWeaponPhysType::Blunt) ? TEXT("钝器") : TEXT("锐器"));
 	}
 	if (Row->Level > 0) Sub.Add(FString::Printf(TEXT("等级 %d"), Row->Level));
-	Out.Subtitle = FString::Join(Sub, TEXT(" · "));
+	const UShopSettings* ShopCfg = GetDefault<UShopSettings>();
+	if (!Row->IsEquipment() && ShopCfg && Item.BaseID == ShopCfg->HearthstoneItemID)
+	{
+		Out.Subtitle = TEXT("消耗品 · 背包中右键使用");
+		Out.BaseLines.Add(FString::Printf(TEXT("剩余次数  %d / %d"), FMath::Max(1, Item.Count), FMath::Max(1, ShopCfg->HearthstoneMaxUses)));
+	}
+	else
+	{
+		Out.Subtitle = FString::Join(Sub, TEXT(" · "));
+	}
 
 	if (Row->Dc2 > 0) Out.BaseLines.Add(FString::Printf(TEXT("攻击 %d-%d"), Row->Dc, Row->Dc2));
 	if (Row->Ac > 0) Out.BaseLines.Add(FString::Printf(TEXT("防御 %d"), Row->Ac));

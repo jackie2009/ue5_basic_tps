@@ -11,7 +11,6 @@
 #include "Misc/ConfigCacheIni.h"
 #include "Scalability.h"
 #include "SessionStats.h"
-#include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
 
 namespace DemoUserSettingsConfig
 {
@@ -113,10 +112,6 @@ void UDemoMenuWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
 	ContinueButton->OnClicked.AddDynamic(this, &UDemoMenuWidget::HandleContinue);
-	if (ReturnToCampButton)
-	{
-		ReturnToCampButton->OnClicked.AddDynamic(this, &UDemoMenuWidget::HandleReturnToCamp);
-	}
 	QuitButton->OnClicked.AddDynamic(this, &UDemoMenuWidget::HandleQuit);
 	PreviousQualityButton->OnClicked.AddDynamic(this, &UDemoMenuWidget::PreviousQuality);
 	NextQualityButton->OnClicked.AddDynamic(this, &UDemoMenuWidget::NextQuality);
@@ -144,12 +139,6 @@ void UDemoMenuWidget::NativeOnInitialized()
 void UDemoMenuWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	if (ReturnToCampButton)
-	{
-		const UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::GetFromWorld(this);
-		const bool bInCamp = Tables && Tables->IsCampWorld(this);
-		ReturnToCampButton->SetIsEnabled(!bInCamp);
-	}
 	UpdateQuality(0);
 	UpdateDisplayMode(0);
 	RefreshMouseSensitivityUI();
@@ -164,11 +153,6 @@ void UDemoMenuWidget::NativeDestruct()
 void UDemoMenuWidget::HandleContinue()
 {
 	OnContinue.ExecuteIfBound();
-}
-
-void UDemoMenuWidget::HandleReturnToCamp()
-{
-	OnReturnToCamp.ExecuteIfBound();
 }
 
 void UDemoMenuWidget::HandleQuit()

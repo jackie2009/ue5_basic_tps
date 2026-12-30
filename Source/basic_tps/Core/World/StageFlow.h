@@ -90,8 +90,21 @@ public:
 	TArray<FName> GetCompletedQuestLevels() const { return CompletedQuestLevels.Array(); }
 	void RestoreCompletedQuestLevels(const TArray<FName>& Levels);
 
+	/** 营地篝火休整：原地回复满血与满体力、存档并刷新本关野外所有怪物与首领。 */
+	UFUNCTION(BlueprintCallable, Category = "StageFlow", meta = (WorldContext = "WorldContext"))
+	static bool RestAtCampfire(const UObject* WorldContext);
+
+	/** 传送回营地（不回复生命、不刷新已击杀怪物，供回城石使用）。 */
+	UFUNCTION(BlueprintCallable, Category = "StageFlow", meta = (WorldContext = "WorldContext"))
+	static bool ReturnToCampNoHeal(const UObject* WorldContext);
+
+	/** 玩家当前是否已位于营地范围内（避免在营地内误耗回城石）。 */
+	UFUNCTION(BlueprintPure, Category = "StageFlow", meta = (WorldContext = "WorldContext"))
+	static bool IsHeroNearCamp(const UObject* WorldContext, float RadiusCm = 850.0f);
+
 private:
 	static FName ResolveLevelKey(const UObject* WorldContext);
+	static bool ResolveCampReturnTransform(UWorld* World, FVector& OutLocation, FRotator& OutRotation);
 	void HandlePreLoadMap(const FString& MapName);
 
 	// 同一局回营时保留各地图已击败的目标与已接取的追踪序号。会话结束后重置。
@@ -99,8 +112,18 @@ private:
 	TMap<FName, int32> ActiveHuntOrders;
 	// 跨局持久：已完结主线的关卡（多次刷图不再出现任务，直接看地图）。
 	TSet<FName> CompletedQuestLevels;
-	FDelegateHandle HuntWorldHandle;
+	FDelegateHandle WorldInitializedHandle;
 	FHeroVitalsCarry Pending;
+	// 仅用于篝火触发的这一次重载，不写入存档，也不改变正常出生点。
+	struct FCampfirePose
+	{
+		FName Level;
+		FVector Location;
+		FRotator Facing;
+		FRotator View;
+	};
+	TOptional<FCampfirePose> PendingCampfirePose;
 	int32 SavedPotionCharges = -1;
+	bool bTransitionPending = false;
 	FDelegateHandle PreLoadMapHandle;
 };

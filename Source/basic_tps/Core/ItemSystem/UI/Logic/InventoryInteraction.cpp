@@ -1,8 +1,17 @@
 #include "Logic/InventoryInteraction.h"
 
 #include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
 #include "Equipment/EquipmentComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "Inventory/InventoryGridComponent.h"
+#include "Subsystem/ItemSystemUISubsystem.h"
+#include "basic_tps/Core/Character/HeroCharacter.h"
+#include "basic_tps/Core/Save/HeroSaveSubsystem.h"
+#include "basic_tps/Core/Shop/ShopSubsystem.h"
+#include "basic_tps/Core/World/StageFlow.h"
 
 namespace InventoryInteractionInternal
 {
@@ -114,7 +123,66 @@ void UInventoryInteraction::HandleBagRightClick(int32 ClickedCell)
 	int32 Anchor = -1;
 	if (!Bag->FindItemAtCell(ClickedCell, Item, Anchor)) return;
 	const EEquipSlot TargetSlot = Equipment->ResolveSlot(Item);
-	if (TargetSlot == EEquipSlot::None) return;
+	if (TargetSlot == EEquipSlot::None)
+	{
+		// 消耗品右键使用：回城石（不回血、不刷新怪物，扣减 1 次，归零删除）
+		const UShopSubsystem* Shop = UShopSubsystem::Get(Bag);
+		if (!Shop || !Shop->IsHearthstoneItem(Item.BaseID)) return;
+
+		APlayerController* PC = Cast<APlayerController>(Bag->GetOwner());
+		if (!PC && Bag->GetWorld())
+		{
+			PC = Bag->GetWorld()->GetFirstPlayerController();
+		}
+		const AHeroCharacter* Hero = PC ? Cast<AHeroCharacter>(PC->GetPawn()) : nullptr;
+		if (!Hero || !Hero->IsAlive()) return;
+
+		if (UStageFlowSubsystem::IsHeroNearCamp(Bag))
+		{
+			if (GEngine)
+			{
+				GEngine->AddOnScreenDebugMessage(-1, 2.5f, FColor(230, 195, 115), TEXT("已在营地附近，无需消耗回城石"));
+			}
+			return;
+		}
+
+		if (!UStageFlowSubsystem::ReturnToCampNoHeal(Bag))
+		{
+			return;
+		}
+
+		FItemInstance Consumed;
+		int32 ConsumedAnchor = -1;
+		if (Bag->PickUpAtCell(Anchor, Consumed, ConsumedAnchor))
+		{
+			Consumed.Count = FMath::Max(0, Consumed.Count - 1);
+			if (Consumed.Count > 0)
+			{
+				FItemInstance DummySwapped;
+				Bag->PlaceAt(Consumed, ConsumedAnchor, DummySwapped);
+			}
+		}
+		SetHovered(FItemInstance());
+
+		if (const UWorld* World = Bag->GetWorld())
+		{
+			if (UGameInstance* GI = World->GetGameInstance())
+			{
+				if (UHeroSaveSubsystem* SaveSub = GI->GetSubsystem<UHeroSaveSubsystem>())
+				{
+					SaveSub->SaveNow();
+				}
+			}
+		}
+		if (ULocalPlayer* LP = PC ? PC->GetLocalPlayer() : nullptr)
+		{
+			if (UItemSystemUISubsystem* InvUI = LP->GetSubsystem<UItemSystemUISubsystem>())
+			{
+				InvUI->CloseInventory();
+			}
+		}
+		return;
+	}
 
 	const EEquipSlot ConflictSlot = Equipment->GetConflictingSlot(Item, TargetSlot);
 	Bag->PickUpAtCell(Anchor, Item, Anchor);

@@ -78,6 +78,7 @@ public:
 	int32 GetMaxShopItemLevel(EShopType Type) const;
 
 	bool IsPotionItem(int32 BaseID) const;
+	bool IsHearthstoneItem(int32 BaseID) const;
 
 	/** 某个商人的货变了（买走、卖进、进货） */
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnShopChanged, EShopType);

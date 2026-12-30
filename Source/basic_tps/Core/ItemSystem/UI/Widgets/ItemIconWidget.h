@@ -7,8 +7,9 @@
 
 class UImage;
 class UBorder;
+class UTextBlock;
 
-/** 单个道具图标（背包格子里的物品、跟随鼠标的物品）。WBP 需要控件：Icon(Image)，可选 Frame(Border)。 */
+/** 单个道具图标（背包格子里的物品、跟随鼠标的物品）。WBP 需要控件：Icon(Image)，可选 Frame(Border)、CountText(TextBlock)。 */
 UCLASS(Abstract)
 class BASIC_TPS_API UItemIconWidget : public UUserWidget
 {
@@ -23,6 +24,9 @@ public:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UBorder> Frame;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> CountText;
 
 protected:
 	virtual void NativeConstruct() override;

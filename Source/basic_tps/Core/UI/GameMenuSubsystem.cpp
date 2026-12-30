@@ -137,10 +137,6 @@ void UGameMenuSubsystem::ShowDemoMenu(bool bIntro)
 	bShowingIntro = bIntro;
 	bPreviousCursor = PC->bShowMouseCursor;
 	Menu->OnContinue.BindUObject(this, &UGameMenuSubsystem::ContinueGame);
-	if (!bIntro)
-	{
-		Menu->OnReturnToCamp.BindUObject(this, &UGameMenuSubsystem::ReturnToCamp);
-	}
 	Menu->SetIsFocusable(true);
 	Menu->AddToViewport(100);
 	FInputModeUIOnly Mode;
@@ -176,27 +172,6 @@ void UGameMenuSubsystem::ContinueGame()
 	{
 		UGameplayStatics::SetGamePaused(PC, false);
 	}
-}
-
-void UGameMenuSubsystem::ReturnToCamp()
-{
-	APlayerController* PC = GetPlayerController();
-	if (!PC || !DemoMenu || bShowingIntro) return;
-	const UTableDataManagerSubsystem* Tables = UTableDataManagerSubsystem::GetFromWorld(PC);
-	const TSoftObjectPtr<UWorld> CampMap = Tables ? Tables->GetDefaultCampLevel() : TSoftObjectPtr<UWorld>();
-	if (CampMap.IsNull())
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[GameMenu] MapBaseVo 未配置默认营地，无法返回营地"));
-		return;
-	}
-	DemoMenu->RemoveFromParent();
-	DemoMenu = nullptr;
-	PC->SetIgnoreLookInput(false);
-	PC->SetIgnoreMoveInput(false);
-	PC->SetShowMouseCursor(bPreviousCursor);
-	PC->SetInputMode(FInputModeGameOnly());
-	UGameplayStatics::SetGamePaused(PC, false);
-	UGameplayStatics::OpenLevelBySoftObjectPtr(PC, CampMap);
 }
 
 APlayerController* UGameMenuSubsystem::GetPlayerController() const

@@ -50,6 +50,16 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Potion", meta = (DisplayName = "药水单价", ClampMin = "0"))
 	int32 PotionPrice = 40;
 
+	/** 药水商人卖的回城石道具（ItemBase.csv 里的回城石行，EquipType 0） */
+	UPROPERTY(Config, EditAnywhere, Category = "Potion", meta = (DisplayName = "回城石道具 ID"))
+	int32 HearthstoneItemID = 90002;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Potion", meta = (DisplayName = "回城石单价", ClampMin = "0"))
+	int32 HearthstonePrice = 80;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Potion", meta = (DisplayName = "回城石可用次数", ClampMin = "1"))
+	int32 HearthstoneMaxUses = 10;
+
 	// ---- 铁匠
 
 	/** 多少秒自动进一次新货（游戏开着就计时，和 Unity 版一样 10 分钟） */

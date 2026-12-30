@@ -113,7 +113,9 @@ void UShopScreenWidget::RefreshInfo()
 	case EShopType::Potion:
 	{
 		const AHeroCharacter* Hero = Cast<AHeroCharacter>(GetOwningPlayerPawn());
-		ShopPanel->SetInfo(Hero ? FString::Printf(TEXT("身上药水 %d / %d    单价 %d 金币"), Hero->PotionCharges, Hero->PotionMaxCharges, S->PotionPrice)
+		ShopPanel->SetInfo(Hero
+			? FString::Printf(TEXT("身上药水 %d / %d（%d 金币）    ·    回城石 %d 次（%d 金币）"),
+				Hero->PotionCharges, Hero->PotionMaxCharges, S->PotionPrice, S->HearthstoneMaxUses, S->HearthstonePrice)
 			: FString());
 		break;
 	}
@@ -351,6 +353,11 @@ void UShopScreenWidget::HandleHoveredChanged(const FItemInstance& Item)
 			{
 				ShowTradeLine(TipTradeNote, FString::Printf(TEXT("身上 %d / %d 瓶"), Hero->PotionCharges, Hero->PotionMaxCharges), ShopScreenStyle::Note);
 			}
+		}
+		else if (Shop->IsHearthstoneItem(Item.BaseID))
+		{
+			const UShopSettings* ShopCfg = GetDefault<UShopSettings>();
+			ShowTradeLine(TipTradeNote, FString::Printf(TEXT("购入背包 · 右键回营（可用 %d 次）"), FMath::Max(1, ShopCfg->HearthstoneMaxUses)), ShopScreenStyle::Note);
 		}
 		return;
 	}

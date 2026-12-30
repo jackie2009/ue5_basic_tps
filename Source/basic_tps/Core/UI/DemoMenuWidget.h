@@ -16,8 +16,6 @@ class BASIC_TPS_API UDemoMenuWidget : public UUserWidget
 
 public:
 	FSimpleDelegate OnContinue;
-	/** 暂停页按钮：返回营地 */
-	FSimpleDelegate OnReturnToCamp;
 
 	/** 读取保存的鼠标灵敏度倍率（默认 1.0，步长 0.1，范围 0.3 ~ 4.0） */
 	static float GetMouseSensitivity();
@@ -45,9 +43,6 @@ private:
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> ContinueButton;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> ReturnToCampButton;
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> QuitButton;
@@ -80,9 +75,6 @@ private:
 
 	UFUNCTION()
 	void HandleContinue();
-
-	UFUNCTION()
-	void HandleReturnToCamp();
 
 	UFUNCTION()
 	void HandleQuit();

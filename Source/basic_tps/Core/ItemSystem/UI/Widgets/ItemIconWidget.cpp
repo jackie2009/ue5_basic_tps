@@ -2,7 +2,9 @@
 
 #include "Components/Border.h"
 #include "Components/Image.h"
+#include "Components/TextBlock.h"
 #include "Data/ItemDatabaseSubsystem.h"
+#include "basic_tps/Core/Shop/ShopSettings.h"
 
 void UItemIconWidget::NativeConstruct()
 {
@@ -35,6 +37,22 @@ void UItemIconWidget::Apply()
 		else
 		{
 			Frame->SetBrushColor(FLinearColor(0.18f, 0.16f, 0.14f, 0.55f));
+		}
+	}
+
+	if (CountText)
+	{
+		const UShopSettings* ShopCfg = GetDefault<UShopSettings>();
+		const bool bIsHearthstone = ShopCfg && Item.IsValid() && Item.BaseID == ShopCfg->HearthstoneItemID;
+		const bool bShowCount = Item.IsValid() && (Item.Count > 1 || (bIsHearthstone && Item.Count > 0));
+		if (bShowCount)
+		{
+			CountText->SetText(FText::AsNumber(Item.Count));
+			CountText->SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
+		else
+		{
+			CountText->SetVisibility(ESlateVisibility::Collapsed);
 		}
 	}
 }

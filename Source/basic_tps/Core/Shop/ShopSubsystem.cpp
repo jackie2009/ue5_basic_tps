@@ -85,6 +85,11 @@ bool UShopSubsystem::IsPotionItem(int32 BaseID) const
 	return BaseID > 0 && BaseID == GetDefault<UShopSettings>()->PotionItemID;
 }
 
+bool UShopSubsystem::IsHearthstoneItem(int32 BaseID) const
+{
+	return BaseID > 0 && BaseID == GetDefault<UShopSettings>()->HearthstoneItemID;
+}
+
 FString UShopSubsystem::GetBuyResultText(EShopBuyResult Result)
 {
 	switch (Result)
@@ -103,6 +108,7 @@ int32 UShopSubsystem::GetItemValue(const FItemInstance& Item) const
 {
 	const UShopSettings* S = GetDefault<UShopSettings>();
 	if (IsPotionItem(Item.BaseID)) return S->PotionPrice;
+	if (IsHearthstoneItem(Item.BaseID)) return S->HearthstonePrice;
 	const UItemDatabaseSubsystem* DB = GetDB();
 	const FItemBaseRow* Row = DB ? DB->Find(Item.BaseID) : nullptr;
 	if (!Row || !Row->IsEquipment()) return 0;
@@ -207,12 +213,20 @@ void UShopSubsystem::EnsureStaticStock(EShopType Type)
 	if (Type == EShopType::Potion)
 	{
 		if (Stock[I].Num() > 0) return;
-		FShopOffer Offer;
-		Offer.Item = DB->CreateInstance(S->PotionItemID);
-		Offer.Price = S->PotionPrice;
-		if (Offer.Item.IsValid())
+		FShopOffer PotionOffer;
+		PotionOffer.Item = DB->CreateInstance(S->PotionItemID);
+		PotionOffer.Price = S->PotionPrice;
+		if (PotionOffer.Item.IsValid())
 		{
-			Stock[I].Add(Offer);
+			Stock[I].Add(PotionOffer);
+		}
+		FShopOffer HearthOffer;
+		HearthOffer.Item = DB->CreateInstance(S->HearthstoneItemID);
+		if (HearthOffer.Item.IsValid())
+		{
+			HearthOffer.Item.Count = FMath::Max(1, S->HearthstoneMaxUses);
+			HearthOffer.Price = S->HearthstonePrice;
+			Stock[I].Add(HearthOffer);
 		}
 	}
 	else if (Type == EShopType::Gamble)
@@ -435,6 +449,19 @@ EShopBuyResult UShopSubsystem::Buy(EShopType Type, const FGuid& InstanceId, APla
 		Hero->SetPotionCharges(Hero->PotionCharges + 1);
 		Bag->AddGold(-Offer.Price);
 		if (OutBought) *OutBought = Offer.Item;
+		return EShopBuyResult::Ok;
+	}
+
+	// 回城石：发一块新的（默认 10 次）放进背包，货架保持无限供应
+	if (!Offer.bBuyback && IsHearthstoneItem(Offer.Item.BaseID))
+	{
+		const UShopSettings* S = GetDefault<UShopSettings>();
+		FItemInstance Stone = DB->CreateInstance(Offer.Item.BaseID);
+		if (!Stone.IsValid()) return EShopBuyResult::Invalid;
+		Stone.Count = FMath::Max(1, S->HearthstoneMaxUses);
+		if (Bag->AddItem(Stone) < 0) return EShopBuyResult::BagFull;
+		Bag->AddGold(-Offer.Price);
+		if (OutBought) *OutBought = Stone;
 		return EShopBuyResult::Ok;
 	}
 
