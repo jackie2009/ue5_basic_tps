@@ -24,9 +24,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stamina", meta = (ClampMin = "10.0"))
 	float MaxStamina = 100.0f;
 
-	/** 单次闪避消耗体力（100 满体力可连续闪避 4 次） */
+	/** 单次闪避消耗体力（100 满体力可连续闪避 3 次） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stamina", meta = (ClampMin = "1.0"))
-	float DodgeStaminaCost = 22.0f;
+	float DodgeStaminaCost = 33.0f;
 
 	/** 冲刺每秒消耗体力（满体力可连续冲刺约 7 秒） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stamina", meta = (ClampMin = "1.0"))
@@ -36,9 +36,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stamina", meta = (ClampMin = "0.0"))
 	float RegenDelay = 0.85f;
 
-	/** 每秒体力回复速度（空体力约 2.6 秒回满） */
+	/** 每秒体力回复速度（不含回复延迟，空体力约 5.3 秒回满） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stamina", meta = (ClampMin = "1.0"))
-	float RegenPerSec = 38.0f;
+	float RegenPerSec = 19.0f;
 
 	/** 体力耗尽后需回复至此数值才解除力竭状态，避免 0 体力反复鬼畜启停 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Stamina", meta = (ClampMin = "0.0"))

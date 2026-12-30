@@ -13,6 +13,7 @@
 #include "basic_tps/Core/Character/SkillComponent.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/Effect/MagicEffect.h"
+#include "basic_tps/Core/Effect/SkillLogicBase.h"
 
 UMonsterTelegraphComponent::UMonsterTelegraphComponent()
 {
@@ -205,6 +206,16 @@ void UMonsterTelegraphComponent::NotifyMoveStarted(
 	if (OutSuperArmor && (Move.bTelegraphOnSuperArmor || bFromCounterSuperArmor || bFromThresholdTelegraph))
 	{
 		TriggerTelegraph();
+
+		// 红光出招统一按标准普攻的 250% 结算。只覆盖本次施放，临时反击不会改变后续普攻。
+		const AMonsterCharacter* Monster = GetMonsterOwner();
+		if (ActiveTelegraphEffect.IsValid() && Monster && Monster->SkillComp)
+		{
+			if (USkillLogicBase* Logic = Monster->SkillComp->ActiveSkillLogic.Get(); IsValid(Logic))
+			{
+				Logic->DamagePercent = 250;
+			}
+		}
 	}
 }
 
