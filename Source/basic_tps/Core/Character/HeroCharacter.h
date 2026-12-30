@@ -16,6 +16,7 @@ class UCharacterLevelSubsystem;
 class USkillVisualDataAsset;
 class UHeroDataComponent;
 class UHeroStaminaComponent;
+class UHeroFacingComponent;
 class UFoliageOcclusionComponent;
 class UTargetOutlineComponent;
 class USkillLogicBase;
@@ -43,6 +44,10 @@ public:
 	/** 轻量体力与 Shift 短按闪避 / 长按冲刺组件 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat|Stamina")
 	TObjectPtr<UHeroStaminaComponent> StaminaComp;
+
+	/** 待机自由环视与非待机相机朝向对齐组件 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat|Facing")
+	TObjectPtr<UHeroFacingComponent> FacingComp;
 
 	/** 树叶/植被视线通道镂空组件（每帧同步相机与角色胸口位置到 MPC） */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Presentation|Camera")
@@ -109,6 +114,8 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Combat|Potion")
 	bool IsDrinkingPotion() const { return bDrinking; }
+
+	const UAnimMontage* GetHeavyHitMontage() const { return HeavyHitMontage.Get(); }
 
 	// ==================== 英雄专属：怒气系统（敌人无怒气） ====================
 

@@ -12,6 +12,7 @@
 #include "CombatCharacter.h"
 #include "CombatComponent.h"
 #include "HeroCharacter.h"
+#include "basic_tps/Core/Character/HeroFacingComponent.h"
 #include "basic_tps/Core/Targeting/CombatTargetingComponent.h"
 #include "basic_tps/Core/Data/CharacterDataComponent.h"
 #include "basic_tps/Core/Effect/MagicEffect.h"
@@ -303,6 +304,10 @@ bool USkillComponent::UseSkill(int32 SkillID, int32 CurrentWeaponType, int32 Res
     InitSkillVfxContext.SkillLogic = SkillLogicData;
     if (HeroAttacker)
     {
+        if (HeroAttacker->FacingComp)
+        {
+            HeroAttacker->FacingComp->NotifyActionTriggered();
+        }
         // 新的一次出招：清掉这个技能逻辑实例的“已判定命中被动”记录（普攻会复用同一个实例）
         UEquipmentComponent::NotifyCastStarted(HeroAttacker, SkillLogicData);
     }

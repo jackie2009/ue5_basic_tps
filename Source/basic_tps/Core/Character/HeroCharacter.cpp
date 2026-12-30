@@ -30,6 +30,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 #include "basic_tps/Core/Character/HeroStaminaComponent.h"
+#include "basic_tps/Core/Character/HeroFacingComponent.h"
 #include "basic_tps/Core/Character/MonsterCharacter.h"
 #include "basic_tps/Core/Effect/SkillLogicBase.h"
 #include "Animation/Skeleton.h"
@@ -43,6 +44,7 @@ AHeroCharacter::AHeroCharacter()
 	TargetOutlineComp->AddTickPrerequisiteComponent(TargetingComp);
 
 	StaminaComp = CreateDefaultSubobject<UHeroStaminaComponent>(TEXT("StaminaComp"));
+	FacingComp = CreateDefaultSubobject<UHeroFacingComponent>(TEXT("FacingComp"));
 	FoliageOcclusionComp = CreateDefaultSubobject<UFoliageOcclusionComponent>(TEXT("FoliageOcclusionComp"));
 
 	EquippedSkillSlots = { 0, 0, 0, 0 };
@@ -256,6 +258,10 @@ bool AHeroCharacter::CanJumpInternal_Implementation() const
 void AHeroCharacter::OnJumped_Implementation()
 {
 	Super::OnJumped_Implementation();
+	if (FacingComp)
+	{
+		FacingComp->NotifyActionTriggered();
+	}
 	if (const auto* Progress = USkillProgressionSubsystem::GetForActor(this))
 	{
 		Progress->ApplyCastBuffs(this, nullptr);
