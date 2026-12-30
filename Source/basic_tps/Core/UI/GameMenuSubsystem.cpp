@@ -17,6 +17,7 @@
 #include "basic_tps/Core/SkillSystem/SkillProgressionSubsystem.h"
 #include "basic_tps/Core/SkillSystem/SkillSystemSettings.h"
 #include "basic_tps/Core/TableData/TableDataManagerSubsystem.h"
+#include "basic_tps/Core/World/LevelMinimap.h"
 
 namespace GameMenuStyle
 {
@@ -326,8 +327,11 @@ bool UGameMenuSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 		{
 			if (!HUD->IsVisible() || HUD->GetOwningPlayer() != PC) continue;
 			UWidget* Mini = HUD->GetWidgetFromName(TEXT("MinimapPanel"));
+			UWidget* Compass = HUD->GetWidgetFromName(TEXT("CompassPanel"));
 			UWidget* Full = HUD->GetWidgetFromName(TEXT("LevelMapOverlay"));
-			if (Mini && Mini->IsVisible() && Full && UGameplayStatics::SetGamePaused(PC, true))
+			const bool bNavVisible = (Mini && Mini->IsVisible()) || (Compass && Compass->IsVisible());
+			const bool bHasLevelMap = UGameplayStatics::GetActorOfClass(PC, ALevelMinimap::StaticClass()) != nullptr;
+			if (bNavVisible && bHasLevelMap && Full && UGameplayStatics::SetGamePaused(PC, true))
 			{
 				PC->FlushPressedKeys();
 				Full->SetVisibility(ESlateVisibility::HitTestInvisible);
