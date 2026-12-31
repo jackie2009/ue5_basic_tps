@@ -14,9 +14,13 @@
 | Reaper | 第一章第三关 Boss。沿用自带动作，另制蒙太奇 | `/Game/Reaper/` |
 | Skeleton_Guard | 第一章第二关 Boss 的模型与武器。骨架增加了兼容骨架设置 | `/Game/Skeleton_Guard/` |
 
-## 剑盾角色脚步音效
+## 角色脚步与闪避音效
 
-`/Game/Combat/Hero/Footsteps/` 下的 `SW_Hero_Boot_01` 至 `SW_Hero_Boot_12` 由以下素材经剪辑、变调、均衡并混入合成低频制成。需要 WAV 时可从 Unreal Editor 导出。
+当前版本的靴步、泥土碎石、皮带衣料和气流由 OpenAI Sound 生成，经分层剪辑、变调、均衡和混音后导入。脚步位于 `/Game/Combat/Hero/Footsteps/`，闪避的蹬地和收脚位于 `/Game/Combat/Hero/Sidestep/`。可从 Unreal Editor 导出 WAV。
+
+### 旧版剑盾脚步素材记录
+
+以下第三方素材曾用于旧版 `SW_Hero_Boot_01` 至 `SW_Hero_Boot_12`，重制后已替换。
 
 | 资源 | 作者 | 许可 | 用途 |
 |---|---|---|---|
