@@ -134,7 +134,14 @@ void AHeroCharacter::GetCharacterStatSections(TArray<FCharacterStatSection>& Out
 		S.Lines.Emplace(TEXT("护甲减伤 1/10/20级"),
 			FString::Printf(TEXT("%.0f%% / %.0f%% / %.0f%%"), ArmorReductionPct(Armor, 1), ArmorReductionPct(Armor, 10), ArmorReductionPct(Armor, 20)),
 			Armor > 0 ? EmNormal : EmZero);
-		AddPct(S.Lines, TEXT("格挡几率"), Attr(AttributeEnum::Block));
+		const int32 RawBlock = Attr(AttributeEnum::Block);
+		const int32 EffectiveBlock = FMath::RoundToInt(GetBlockChance());
+		FString BlockText = FString::Printf(TEXT("%d%%"), EffectiveBlock);
+		if (EffectiveBlock > 0 && RawBlock > EffectiveBlock)
+		{
+			BlockText += FString::Printf(TEXT("（溢出 %d）"), RawBlock - EffectiveBlock);
+		}
+		S.Lines.Emplace(TEXT("格挡几率"), BlockText, EffectiveBlock == 0 ? EmZero : EmNormal);
 
 		const int32 AllResist = Attr(AttributeEnum::AllResist);
 		auto AddResist = [&](const TCHAR* Name, int32 ResistAttr, int32 Element)

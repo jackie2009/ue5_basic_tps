@@ -478,7 +478,7 @@ bool FCombatEquipmentSummary::RunTest(const FString& Parameters)
 	Equipment->Equip(MakeItem(11071, { FIntPoint(7020, 50), FIntPoint(7012, 10) }), EEquipSlot::MainHand, Replaced);
 	// 皮帽 Ac 4，防御强化 +100%，生命 +30
 	Equipment->Equip(MakeItem(12010, { FIntPoint(1021, 100), FIntPoint(1001, 30) }), EEquipSlot::Head, Replaced);
-	// 小圆盾 Ac 2，格挡 12
+	// 小圆盾 Ac 2，格挡 30
 	Equipment->Equip(MakeItem(11110, TArray<FIntPoint>()), EEquipSlot::SubHand, Replaced);
 
 	const FEquipmentStatSummary S = UEquipmentStatsLibrary::Summarize(Equipment);
@@ -490,7 +490,7 @@ bool FCombatEquipmentSummary::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Physical% counted"), S.Get(EItemAffixAttr::PhysicalHarm), 10);
 	TestEqual(TEXT("HP from helm"), S.Get(EItemAffixAttr::HpMax), 30);
 	TestEqual(TEXT("Defence = helm 4x2 + shield 2"), S.Get(EItemAffixAttr::Defence), 10);
-	TestEqual(TEXT("Block from shield"), S.Get(EItemAffixAttr::Block), 12);
+	TestEqual(TEXT("Block from shield"), S.Get(EItemAffixAttr::Block), 30);
 
 	// 应用到英雄：按差值加，重复刷新不会叠加
 	Hero->RefreshEquipmentAttributes();

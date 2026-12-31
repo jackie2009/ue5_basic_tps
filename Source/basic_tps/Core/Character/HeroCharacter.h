@@ -267,9 +267,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Block", meta = (DisplayName = "格挡音效"))
 	TObjectPtr<USoundBase> BlockSound = nullptr;
 
-	/** 格挡几率上限（暗黑2 是 75%） */
+	/** 格挡几率上限（全游戏目标区间 30%～60%） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Block", meta = (DisplayName = "格挡几率上限%", ClampMin = "0.0", ClampMax = "100.0"))
-	float BlockChanceCap = 75.0f;
+	float BlockChanceCap = 60.0f;
 
 	/** 当前格挡几率 %（装了盾牌才有，已按上限截断） */
 	UFUNCTION(BlueprintPure, Category = "Combat|Block")
