@@ -302,11 +302,9 @@ bool UGameMenuSubsystem::HandleKeyDown(const FKey& Key, bool bIsRepeat)
 		{
 			if (!HUD->IsVisible() || HUD->GetOwningPlayer() != PC) continue;
 			UWidget* Mini = HUD->GetWidgetFromName(TEXT("MinimapPanel"));
-			UWidget* Compass = HUD->GetWidgetFromName(TEXT("CompassPanel"));
 			UWidget* Full = HUD->GetWidgetFromName(TEXT("LevelMapOverlay"));
-			const bool bNavVisible = (Mini && Mini->IsVisible()) || (Compass && Compass->IsVisible());
 			const bool bHasLevelMap = UGameplayStatics::GetActorOfClass(PC, ALevelMinimap::StaticClass()) != nullptr;
-			if (bNavVisible && bHasLevelMap && Full && UGameplayStatics::SetGamePaused(PC, true))
+			if (Mini && Mini->IsVisible() && bHasLevelMap && Full && UGameplayStatics::SetGamePaused(PC, true))
 			{
 				PC->FlushPressedKeys();
 				Full->SetVisibility(ESlateVisibility::HitTestInvisible);

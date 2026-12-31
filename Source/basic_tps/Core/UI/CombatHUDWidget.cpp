@@ -182,17 +182,95 @@ namespace
 	const FName HuntTag(TEXT("Hunt"));
 	const FName ClearedTag(TEXT("HuntCleared"));
 
-	FVector2D ClampToMinimapRim(const FVector2D& Pos, double MinEdge, double MaxEdge)
+	// 圆形小地图内有效显示半径与边缘吸附半径（相对画布 0..1 归一化半径，留在古铜细圆环内侧）
+	constexpr double CircularMapViewRadius = 0.425;
+	constexpr double CircularMapRimRadius = 0.402;
+
+	bool IsInsideMapBounds(const FVector2D& Pos, bool bFullMap, double CircleRadius = CircularMapViewRadius)
+	{
+		if (bFullMap)
+		{
+			return Pos.X >= 0.03 && Pos.X <= 0.97 && Pos.Y >= 0.03 && Pos.Y <= 0.97;
+		}
+		const FVector2D Delta = Pos - FVector2D(0.5, 0.5);
+		return Delta.SizeSquared() <= CircleRadius * CircleRadius;
+	}
+
+	FVector2D ClampToMinimapRim(const FVector2D& Pos, double RimRadius)
 	{
 		const FVector2D Center(0.5, 0.5);
 		const FVector2D Delta = Pos - Center;
-		const double HalfSpan = FMath::Min(0.5 - MinEdge, MaxEdge - 0.5);
-		const double MaxAxis = FMath::Max(FMath::Abs(Delta.X), FMath::Abs(Delta.Y));
-		if (MaxAxis <= HalfSpan || MaxAxis < KINDA_SMALL_NUMBER)
+		const double Dist = Delta.Size();
+		if (Dist <= RimRadius || Dist < KINDA_SMALL_NUMBER)
 		{
 			return Pos;
 		}
-		return Center + Delta * (HalfSpan / MaxAxis);
+		return Center + Delta * (RimRadius / Dist);
+	}
+
+	void PlaceMapDistanceLabel(
+		UTextBlock* Label, const FVector2D& AnchorPos, int32 Meters, float Opacity, bool bFullMap,
+		TArray<FVector2D, TInlineAllocator<8>>* PlacedPixelCoords = nullptr)
+	{
+		if (!Label) return;
+		Label->SetText(FText::FromString(FString::Printf(TEXT("%dm"), FMath::Max(0, Meters))));
+		if (UCanvasPanelSlot* LabelSlot = Cast<UCanvasPanelSlot>(Label->Slot))
+		{
+			LabelSlot->SetAnchors(FAnchors(static_cast<float>(AnchorPos.X), static_cast<float>(AnchorPos.Y)));
+			float OffsetX = 0.0f;
+			float OffsetY = bFullMap ? 18.0f : 14.0f;
+			const bool bFlipUp = bFullMap ? (AnchorPos.Y > 0.90) : (AnchorPos.Y > 0.72);
+			if (bFlipUp)
+			{
+				OffsetY = bFullMap ? -18.0f : -14.0f;
+			}
+			if (!bFullMap)
+			{
+				// 圆形小地图贴近左右内环时自动向圆心方向微调，防止距离数字被边框裁切
+				if (AnchorPos.X < 0.24) OffsetX = 6.0f;
+				else if (AnchorPos.X > 0.76) OffsetX = -6.0f;
+			}
+
+			// 若多个同方向的首领在圆环边缘扎堆，垂直错开距离文本避免文字重叠
+			if (PlacedPixelCoords)
+			{
+				const float RefSize = bFullMap ? 600.0f : 212.0f;
+				const float StepY = bFlipUp ? -11.5f : 11.5f;
+				const float MinDx = bFullMap ? 38.0f : 32.0f;
+				const float MinDy = bFullMap ? 13.0f : 11.0f;
+				for (int32 Attempt = 0; Attempt < 4; ++Attempt)
+				{
+					const FVector2D Candidate(
+						static_cast<double>(AnchorPos.X * RefSize + OffsetX),
+						static_cast<double>(AnchorPos.Y * RefSize + OffsetY));
+					bool bOverlaps = false;
+					for (const FVector2D& Existing : *PlacedPixelCoords)
+					{
+						if (FMath::Abs(Candidate.X - Existing.X) < MinDx && FMath::Abs(Candidate.Y - Existing.Y) < MinDy)
+						{
+							bOverlaps = true;
+							break;
+						}
+					}
+					if (!bOverlaps)
+					{
+						PlacedPixelCoords->Add(Candidate);
+						break;
+					}
+					OffsetY += StepY;
+					if (Attempt == 3)
+					{
+						PlacedPixelCoords->Add(FVector2D(
+							static_cast<double>(AnchorPos.X * RefSize + OffsetX),
+							static_cast<double>(AnchorPos.Y * RefSize + OffsetY)));
+					}
+				}
+			}
+
+			LabelSlot->SetPosition(FVector2D(OffsetX, OffsetY));
+		}
+		Label->SetRenderOpacity(Opacity);
+		Label->SetVisibility(ESlateVisibility::HitTestInvisible);
 	}
 
 	// 取离玩家最近的已开放路段。回营或从支路折返都可重新加入路线。
@@ -230,8 +308,8 @@ namespace
 	};
 
 	// 路线图层只包含 UMG 样点及其复本。复用池的方式与出入口标记相同。
-	void ShowHuntTrail(const FHuntView& View, UImage* Dot, UCanvasPanel* GoalIcon, const FTransform& Frame,
-		const FBox2d& Region, const FVector2D& Size, bool bFullMap)
+	void ShowHuntTrail(const FHuntView& View, UImage* Dot, UCanvasPanel* GoalIcon, UTextBlock* GoalDistText,
+		const FVector& HeroLoc, const FTransform& Frame, const FBox2d& Region, const FVector2D& Size, bool bFullMap)
 	{
 		UCanvasPanel* Layer = Dot ? Cast<UCanvasPanel>(Dot->GetParent()) : nullptr;
 		if (!Layer || !GoalIcon) return;
@@ -242,11 +320,19 @@ namespace
 			const FVector P = Frame.InverseTransformPositionNoScale(WorldPoint);
 			return (FVector2D(0.5) + FVector2D(P.Y, -P.X) / Size - Region.Min) / Region.GetSize();
 		};
-		const FBox2d Bounds(FVector2D(0.025), FVector2D(0.975));
 		const FVector2D Mark = Project(View.Goal);
-		const bool bVisible = bActive && Bounds.IsInsideOrOn(Mark);
+		const bool bVisible = bActive && IsInsideMapBounds(Mark, bFullMap);
 		GoalIcon->SetVisibility(bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-		if (bVisible) CastChecked<UCanvasPanelSlot>(GoalIcon->Slot)->SetAnchors(FAnchors(static_cast<float>(Mark.X), static_cast<float>(Mark.Y)));
+		if (bVisible)
+		{
+			CastChecked<UCanvasPanelSlot>(GoalIcon->Slot)->SetAnchors(FAnchors(static_cast<float>(Mark.X), static_cast<float>(Mark.Y)));
+			const int32 GoalMeters = FMath::RoundToInt(static_cast<float>(FVector::Dist2D(HeroLoc, View.Goal)) * 0.01f);
+			PlaceMapDistanceLabel(GoalDistText, Mark, GoalMeters, 0.96f, bFullMap);
+		}
+		else if (GoalDistText)
+		{
+			GoalDistText->SetVisibility(ESlateVisibility::Collapsed);
+		}
 		if (!bActive) return;
 
 		const float Interval = bFullMap ? 480.f : 275.f;
@@ -255,7 +341,7 @@ namespace
 		for (float D = FMath::CeilToFloat(View.Start / Interval) * Interval; D < Limit; D += Interval)
 		{
 			const FVector2D Pos = Project(View.Point(D));
-			if (!Bounds.IsInsideOrOn(Pos)) continue;
+			if (!IsInsideMapBounds(Pos, bFullMap)) continue;
 			UImage* Icon = Cast<UImage>(Layer->GetChildAt(Used++));
 			if (!Icon)
 			{
@@ -293,7 +379,10 @@ void UCombatHUDWidget::TrackMapPoint(AActor* Actor)
 }
 
 void UCombatHUDWidget::UpdatePermanentMapLandmarks(
-	UImage* CampIcon, UImage* BossTemplate, const FBox2d& Region, const FVector2D& Size, bool bFullMap, int32 ActiveHuntingOrder)
+	UImage* CampIcon, UTextBlock* CampDistText,
+	UImage* BossTemplate, UTextBlock* BossDistTemplate,
+	const FVector& HeroLoc, const FBox2d& Region, const FVector2D& Size,
+	bool bFullMap, int32 ActiveHuntingOrder)
 {
 	if (!LevelMinimap.IsValid()) return;
 	const FTransform Frame = LevelMinimap->GetActorTransform();
@@ -303,42 +392,62 @@ void UCombatHUDWidget::UpdatePermanentMapLandmarks(
 		const FVector2D UV = FVector2D(0.5) + FVector2D(LocalPt.Y, -LocalPt.X) / Size;
 		return (UV - Region.Min) / Region.GetSize();
 	};
-	const FBox2d InnerBounds(FVector2D(0.03), FVector2D(0.97));
+
+	TArray<FVector2D, TInlineAllocator<8>> PlacedDistCoords;
 
 	if (CampIcon)
 	{
 		if (const AActor* CampActor = CampLandmark.Get())
 		{
-			const FVector2D RawPos = ProjectToPanel(CampActor->GetActorLocation());
-			const bool bInView = InnerBounds.IsInsideOrOn(RawPos);
+			const FVector CampWorldLoc = CampActor->GetActorLocation();
+			const FVector2D RawPos = ProjectToPanel(CampWorldLoc);
+			const bool bInView = IsInsideMapBounds(RawPos, bFullMap);
 			if (bFullMap && !bInView)
 			{
 				CampIcon->SetVisibility(ESlateVisibility::Collapsed);
+				if (CampDistText) CampDistText->SetVisibility(ESlateVisibility::Collapsed);
 			}
 			else
 			{
-				const FVector2D DrawPos = bInView ? RawPos : ClampToMinimapRim(RawPos, 0.065, 0.935);
+				const FVector2D DrawPos = bInView ? RawPos : ClampToMinimapRim(RawPos, CircularMapRimRadius);
 				CastChecked<UCanvasPanelSlot>(CampIcon->Slot)->SetAnchors(
 					FAnchors(static_cast<float>(DrawPos.X), static_cast<float>(DrawPos.Y)));
-				CampIcon->SetRenderOpacity(bInView ? 1.0f : 0.85f);
+				const float CampOpacity = bInView ? 1.0f : 0.85f;
+				CampIcon->SetRenderOpacity(CampOpacity);
 				CampIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
+
+				const int32 CampMeters = FMath::RoundToInt(static_cast<float>(FVector::Dist2D(HeroLoc, CampWorldLoc)) * 0.01f);
+				if (CampDistText)
+				{
+					if (CampMeters >= 15)
+					{
+						PlaceMapDistanceLabel(CampDistText, DrawPos, CampMeters, CampOpacity, bFullMap, &PlacedDistCoords);
+					}
+					else
+					{
+						CampDistText->SetVisibility(ESlateVisibility::Collapsed);
+					}
+				}
 			}
 		}
 		else
 		{
 			CampIcon->SetVisibility(ESlateVisibility::Collapsed);
+			if (CampDistText) CampDistText->SetVisibility(ESlateVisibility::Collapsed);
 		}
 	}
 
 	if (!BossTemplate) return;
 	UCanvasPanel* BossLayer = Cast<UCanvasPanel>(BossTemplate->GetParent());
 	if (!BossLayer) return;
+	UCanvasPanel* BossDistLayer = BossDistTemplate ? Cast<UCanvasPanel>(BossDistTemplate->GetParent()) : nullptr;
 
 	TArray<int32> Orders;
 	HuntTrails.GetKeys(Orders);
 	Orders.Sort();
 
 	int32 UsedCount = 0;
+	int32 UsedDistCount = 0;
 	for (const int32 BossOrder : Orders)
 	{
 		const USplineComponent* TrailSpline = HuntTrails.FindRef(BossOrder).Get();
@@ -355,7 +464,7 @@ void UCombatHUDWidget::UpdatePermanentMapLandmarks(
 		}
 
 		const FVector2D RawPos = ProjectToPanel(BossWorldLoc);
-		const bool bInView = InnerBounds.IsInsideOrOn(RawPos);
+		const bool bInView = IsInsideMapBounds(RawPos, bFullMap);
 		const bool bActivePinHere = (BossOrder == ActiveHuntingOrder && !bBossCleared && bInView);
 
 		// 正在追踪的活首领在视野内已由 HuntMiniGoal/HuntMapGoal 高亮绘制，避免重叠；
@@ -373,20 +482,45 @@ void UCombatHUDWidget::UpdatePermanentMapLandmarks(
 		}
 		++UsedCount;
 
-		const FVector2D DrawPos = bInView ? RawPos : ClampToMinimapRim(RawPos, 0.065, 0.935);
+		const FVector2D DrawPos = bInView ? RawPos : ClampToMinimapRim(RawPos, CircularMapRimRadius);
 		CastChecked<UCanvasPanelSlot>(BossIcon->Slot)->SetAnchors(
 			FAnchors(static_cast<float>(DrawPos.X), static_cast<float>(DrawPos.Y)));
 		const float IconOpacity = bBossCleared ? 0.38f : (bInView ? 1.0f : (BossOrder == ActiveHuntingOrder ? 0.95f : 0.80f));
 		BossIcon->SetRenderOpacity(IconOpacity);
 		BossIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
+
+		// 存活首领旁附带整数距离（如 145m）；已击败首领不显示距离保持简洁
+		if (!bBossCleared && BossDistTemplate && BossDistLayer)
+		{
+			UTextBlock* DistLabel = Cast<UTextBlock>(BossDistLayer->GetChildAt(UsedDistCount));
+			if (!DistLabel)
+			{
+				DistLabel = DuplicateObject<UTextBlock>(BossDistTemplate, BossDistLayer);
+				DistLabel->Slot = nullptr;
+				UCanvasPanelSlot* NewDistSlot = BossDistLayer->AddChildToCanvas(DistLabel);
+				NewDistSlot->SetLayout(CastChecked<UCanvasPanelSlot>(BossDistTemplate->Slot)->GetLayout());
+				NewDistSlot->SetAutoSize(true);
+			}
+			++UsedDistCount;
+
+			const int32 BossMeters = FMath::RoundToInt(static_cast<float>(FVector::Dist2D(HeroLoc, BossWorldLoc)) * 0.01f);
+			PlaceMapDistanceLabel(DistLabel, DrawPos, BossMeters, IconOpacity, bFullMap, &PlacedDistCoords);
+		}
 	}
 	for (int32 ChildIdx = UsedCount; ChildIdx < BossLayer->GetChildrenCount(); ++ChildIdx)
 	{
 		BossLayer->GetChildAt(ChildIdx)->SetVisibility(ESlateVisibility::Collapsed);
 	}
+	if (BossDistLayer)
+	{
+		for (int32 DistIdx = UsedDistCount; DistIdx < BossDistLayer->GetChildrenCount(); ++DistIdx)
+		{
+			BossDistLayer->GetChildAt(DistIdx)->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
 }
 
-void UCombatHUDWidget::UpdateMapPoints(UImage* Entrance, UImage* Exit, const FBox2d& Region, const FVector2D& Size)
+void UCombatHUDWidget::UpdateMapPoints(UImage* Entrance, UImage* Exit, const FBox2d& Region, const FVector2D& Size, bool bCircular)
 {
 	if (!Entrance || !Exit) return;
 	const FTransform Frame = LevelMinimap->GetActorTransform();
@@ -405,6 +539,8 @@ void UCombatHUDWidget::UpdateMapPoints(UImage* Entrance, UImage* Exit, const FBo
 		const FVector Local = Frame.InverseTransformPositionNoScale(Actor->GetActorLocation());
 		const FVector2D UV = FVector2D(0.5) + FVector2D(Local.Y, -Local.X) / Size;
 		if (UV.X < 0 || UV.X > 1 || UV.Y < 0 || UV.Y > 1 || !Region.IsInsideOrOn(UV)) continue;
+		const FVector2D Pos = (UV - Region.Min) / Region.GetSize();
+		if (bCircular && !IsInsideMapBounds(Pos, false, 0.435)) continue;
 
 		// 只有本关来路用灰白色。营地的冒险入口和关底传送门都指向其他区域。
 		const bool bEntrance = Actor->ActorHasTag(EntranceTag);
@@ -425,7 +561,6 @@ void UCombatHUDWidget::UpdateMapPoints(UImage* Entrance, UImage* Exit, const FBo
 		}
 		bUsed = true;
 		FAnchorData Layout = CastChecked<UCanvasPanelSlot>(Template->Slot)->GetLayout();
-		const FVector2D Pos = (UV - Region.Min) / Region.GetSize();
 		Layout.Anchors = FAnchors(static_cast<float>(Pos.X), static_cast<float>(Pos.Y));
 		CastChecked<UCanvasPanelSlot>(Icon->Slot)->SetLayout(Layout);
 		Icon->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -438,297 +573,14 @@ void UCombatHUDWidget::UpdateMapPoints(UImage* Entrance, UImage* Exit, const FBo
 	}
 }
 
-void UCombatHUDWidget::UpdateCompassBar(const AHeroCharacter* Hero, int32 ActiveHuntingOrder)
-{
-	if (!CompassPanel) return;
-
-	const bool bFullMapOpen = LevelMapOverlay && LevelMapOverlay->IsVisible();
-	if (!Hero || bFullMapOpen)
-	{
-		CompassPanel->SetVisibility(ESlateVisibility::Collapsed);
-		return;
-	}
-
-	APlayerController* PC = GetOwningPlayer();
-	FVector CamLoc = FVector::ZeroVector;
-	FRotator CamRot = Hero->GetControlRotation();
-	if (PC)
-	{
-		PC->GetPlayerViewPoint(CamLoc, CamRot);
-	}
-
-	const ALevelMinimap* MapObj = LevelMinimap.Get();
-	const float MapNorthYaw = MapObj ? static_cast<float>(MapObj->GetActorRotation().Yaw) : 0.0f;
-	const float CamYaw = static_cast<float>(CamRot.Yaw);
-	const float CompassYaw = static_cast<float>(FRotator::NormalizeAxis(CamYaw - MapNorthYaw));
-
-	CompassPanel->SetVisibility(ESlateVisibility::HitTestInvisible);
-
-	if (CompassStripImage)
-	{
-		if (UMaterialInstanceDynamic* StripMat = CompassStripImage->GetDynamicMaterial())
-		{
-			StripMat->SetScalarParameterValue(TEXT("YawNorm"), CompassYaw / 360.0f);
-		}
-	}
-
-	constexpr float HalfFovDeg = 90.0f;
-	constexpr float EdgeClampMin = 0.045f;
-	constexpr float EdgeClampMax = 0.955f;
-	auto ComputeEdgeFade = [](float NormX) -> float
-	{
-		const float LeftFade = FMath::SmoothStep(0.03f, 0.16f, NormX);
-		const float RightFade = FMath::SmoothStep(0.03f, 0.16f, 1.0f - NormX);
-		return LeftFade * RightFade;
-	};
-
-	const FVector HeroLoc = Hero->GetActorLocation();
-	TArray<float, TInlineAllocator<8>> LandmarkNormXs;
-
-	// 记录最靠近中心准星（±12° 内）的地标，用于在准星下方轻提示距离
-	float BestFocusAbsDeg = 12.5f;
-	FString BestFocusLabel;
-	int32 BestFocusMeters = 0;
-
-	// 1. 营地常驻图标（已在营地内部 < 15m 时自动隐藏，避免原地晃眼）
-	if (CompassCampIcon)
-	{
-		if (const AActor* CampActor = CampLandmark.Get())
-		{
-			const FVector CampLoc = CampActor->GetActorLocation();
-			const float DistMeters = static_cast<float>(FVector::Dist2D(HeroLoc, CampLoc)) * 0.01f;
-			if (DistMeters < 15.0f)
-			{
-				CompassCampIcon->SetVisibility(ESlateVisibility::Collapsed);
-			}
-			else
-			{
-				const float TargetYaw = static_cast<float>((CampLoc - HeroLoc).Rotation().Yaw);
-				const float DeltaDeg = static_cast<float>(FRotator::NormalizeAxis(TargetYaw - CamYaw));
-				const float AbsDeg = FMath::Abs(DeltaDeg);
-				const bool bInFront = AbsDeg <= (HalfFovDeg - 6.0f);
-				const float RawNormX = 0.5f + (DeltaDeg / (HalfFovDeg * 2.0f));
-				const float DrawNormX = bInFront ? RawNormX : (DeltaDeg < 0.0f ? EdgeClampMin : EdgeClampMax);
-
-				if (UCanvasPanelSlot* CampSlot = Cast<UCanvasPanelSlot>(CompassCampIcon->Slot))
-				{
-					const FAnchors CurAnc = CampSlot->GetAnchors();
-					CampSlot->SetAnchors(FAnchors(DrawNormX, CurAnc.Minimum.Y, DrawNormX, CurAnc.Maximum.Y));
-				}
-				const float CampAlpha = bInFront ? (0.45f + 0.55f * ComputeEdgeFade(RawNormX)) : 0.52f;
-				CompassCampIcon->SetRenderOpacity(CampAlpha);
-				CompassCampIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
-				LandmarkNormXs.Add(DrawNormX);
-
-				if (AbsDeg < BestFocusAbsDeg)
-				{
-					BestFocusAbsDeg = AbsDeg;
-					BestFocusLabel = TEXT("营地");
-					BestFocusMeters = FMath::RoundToInt(DistMeters);
-				}
-			}
-		}
-		else
-		{
-			CompassCampIcon->SetVisibility(ESlateVisibility::Collapsed);
-		}
-	}
-
-	// 2. 全部常驻 Boss 图标（与任务状态无关；正在追踪的目标略放大高亮）
-	if (CompassBossIcon)
-	{
-		if (UCanvasPanel* BossLayer = Cast<UCanvasPanel>(CompassBossIcon->GetParent()))
-		{
-			TArray<int32> Orders;
-			HuntTrails.GetKeys(Orders);
-			Orders.Sort();
-
-			int32 UsedBossCount = 0;
-			for (const int32 BossOrder : Orders)
-			{
-				const USplineComponent* TrailSpline = HuntTrails.FindRef(BossOrder).Get();
-				if (!TrailSpline) continue;
-
-				const bool bBossCleared = TrailSpline->GetOwner() && TrailSpline->GetOwner()->ActorHasTag(ClearedTag);
-				FVector BossWorldLoc = TrailSpline->GetLocationAtDistanceAlongSpline(TrailSpline->GetSplineLength(), ESplineCoordinateSpace::World);
-				if (!bBossCleared)
-				{
-					if (const AActor* LiveBoss = HuntTargets.FindRef(BossOrder).Get())
-					{
-						BossWorldLoc = LiveBoss->GetActorLocation();
-					}
-				}
-
-				const float TargetYaw = static_cast<float>((BossWorldLoc - HeroLoc).Rotation().Yaw);
-				const float DeltaDeg = static_cast<float>(FRotator::NormalizeAxis(TargetYaw - CamYaw));
-				const float AbsDeg = FMath::Abs(DeltaDeg);
-				const bool bInFront = AbsDeg <= (HalfFovDeg - 6.0f);
-
-				// 已击败首领在身后时隐藏，避免清理后仍占据左右边缘
-				if (bBossCleared && !bInFront) continue;
-
-				UImage* BossIcon = Cast<UImage>(BossLayer->GetChildAt(UsedBossCount));
-				if (!BossIcon)
-				{
-					BossIcon = DuplicateObject<UImage>(CompassBossIcon, BossLayer);
-					BossIcon->Slot = nullptr;
-					BossLayer->AddChildToCanvas(BossIcon)->SetLayout(CastChecked<UCanvasPanelSlot>(CompassBossIcon->Slot)->GetLayout());
-				}
-				++UsedBossCount;
-
-				const float RawNormX = 0.5f + (DeltaDeg / (HalfFovDeg * 2.0f));
-				const float DrawNormX = bInFront ? RawNormX : (DeltaDeg < 0.0f ? EdgeClampMin : EdgeClampMax);
-				if (UCanvasPanelSlot* BossSlot = Cast<UCanvasPanelSlot>(BossIcon->Slot))
-				{
-					const FAnchors CurAnc = BossSlot->GetAnchors();
-					BossSlot->SetAnchors(FAnchors(DrawNormX, CurAnc.Minimum.Y, DrawNormX, CurAnc.Maximum.Y));
-				}
-
-				const bool bIsTracked = (BossOrder == ActiveHuntingOrder && !bBossCleared);
-				const float IconScale = bIsTracked ? 1.18f : (bBossCleared ? 0.88f : 1.0f);
-				BossIcon->SetRenderScale(FVector2D(IconScale, IconScale));
-
-				float BossAlpha = 1.0f;
-				if (bBossCleared)
-				{
-					BossAlpha = 0.30f * ComputeEdgeFade(RawNormX);
-				}
-				else if (bInFront)
-				{
-					BossAlpha = 0.45f + 0.55f * ComputeEdgeFade(RawNormX);
-				}
-				else
-				{
-					BossAlpha = bIsTracked ? 0.65f : 0.42f;
-				}
-				BossIcon->SetRenderOpacity(BossAlpha);
-				BossIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
-				if (!bBossCleared)
-				{
-					LandmarkNormXs.Add(DrawNormX);
-					if (AbsDeg < BestFocusAbsDeg)
-					{
-						BestFocusAbsDeg = AbsDeg;
-						BestFocusLabel = bIsTracked ? TEXT("目标首领") : TEXT("首领");
-						BestFocusMeters = FMath::RoundToInt(static_cast<float>(FVector::Dist2D(HeroLoc, BossWorldLoc)) * 0.01f);
-					}
-				}
-			}
-
-			for (int32 ChildIdx = UsedBossCount; ChildIdx < BossLayer->GetChildrenCount(); ++ChildIdx)
-			{
-				BossLayer->GetChildAt(ChildIdx)->SetVisibility(ESlateVisibility::Collapsed);
-			}
-		}
-	}
-
-	// 3. 关底传送门 / 出口（在正前方视野内显示）
-	if (CompassExitIcon)
-	{
-		bool bShownExit = false;
-		MapPoints.RemoveAllSwap([](const TWeakObjectPtr<AActor>& Point) { return !Point.IsValid(); });
-		for (const TWeakObjectPtr<AActor>& Point : MapPoints)
-		{
-			const AActor* PtActor = Point.Get();
-			if (!PtActor || PtActor->IsHidden() || PtActor->ActorHasTag(EntranceTag)) continue;
-			if (const APortalActor* Portal = Cast<APortalActor>(PtActor); Portal && Portal->TargetLevel.IsNull()) continue;
-
-			const FVector ExitLoc = PtActor->GetActorLocation();
-			const float TargetYaw = static_cast<float>((ExitLoc - HeroLoc).Rotation().Yaw);
-			const float DeltaDeg = static_cast<float>(FRotator::NormalizeAxis(TargetYaw - CamYaw));
-			if (FMath::Abs(DeltaDeg) > (HalfFovDeg - 6.0f)) continue;
-
-			const float DrawNormX = 0.5f + (DeltaDeg / (HalfFovDeg * 2.0f));
-			if (UCanvasPanelSlot* ExitSlot = Cast<UCanvasPanelSlot>(CompassExitIcon->Slot))
-			{
-				const FAnchors CurAnc = ExitSlot->GetAnchors();
-				ExitSlot->SetAnchors(FAnchors(DrawNormX, CurAnc.Minimum.Y, DrawNormX, CurAnc.Maximum.Y));
-			}
-			CompassExitIcon->SetRenderOpacity(0.45f + 0.55f * ComputeEdgeFade(DrawNormX));
-			CompassExitIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
-			LandmarkNormXs.Add(DrawNormX);
-			bShownExit = true;
-			break;
-		}
-		if (!bShownExit)
-		{
-			CompassExitIcon->SetVisibility(ESlateVisibility::Collapsed);
-		}
-	}
-
-	// 4. 8 个方位刻度文字（N / NE / E / SE / S / SW / W / NW），遇地标图标自动避让减淡
-	struct FCompassDirEntry
-	{
-		UTextBlock* Label;
-		float AngleDeg;
-		bool bMajor;
-	};
-	const FCompassDirEntry DirEntries[] = {
-		{ CompassDir_N,    0.0f,  true  },
-		{ CompassDir_NE,  45.0f,  false },
-		{ CompassDir_E,   90.0f,  true  },
-		{ CompassDir_SE, 135.0f,  false },
-		{ CompassDir_S,  180.0f,  true  },
-		{ CompassDir_SW,-135.0f,  false },
-		{ CompassDir_W,  -90.0f,  true  },
-		{ CompassDir_NW, -45.0f,  false },
-	};
-	for (const FCompassDirEntry& Entry : DirEntries)
-	{
-		if (!Entry.Label) continue;
-		const float DeltaDeg = static_cast<float>(FRotator::NormalizeAxis(Entry.AngleDeg - CompassYaw));
-		const float NormX = 0.5f + (DeltaDeg / (HalfFovDeg * 2.0f));
-		if (NormX < 0.03f || NormX > 0.97f)
-		{
-			Entry.Label->SetVisibility(ESlateVisibility::Collapsed);
-			continue;
-		}
-		if (UCanvasPanelSlot* DirSlot = Cast<UCanvasPanelSlot>(Entry.Label->Slot))
-		{
-			const FAnchors CurAnc = DirSlot->GetAnchors();
-			DirSlot->SetAnchors(FAnchors(NormX, CurAnc.Minimum.Y, NormX, CurAnc.Maximum.Y));
-		}
-		float OverlapDim = 1.0f;
-		for (const float MarkX : LandmarkNormXs)
-		{
-			const float Gap = FMath::Abs(NormX - MarkX);
-			if (Gap < 0.055f)
-			{
-				OverlapDim = FMath::Min(OverlapDim, FMath::Lerp(0.18f, 1.0f, Gap / 0.055f));
-			}
-		}
-		const float BaseAlpha = Entry.bMajor ? 0.92f : 0.52f;
-		Entry.Label->SetRenderOpacity(BaseAlpha * ComputeEdgeFade(NormX) * OverlapDim);
-		Entry.Label->SetVisibility(ESlateVisibility::HitTestInvisible);
-	}
-
-	// 5. 准星正对地标时轻提示名称与距离（如“首领  142m”），未对准时隐藏保持简洁
-	if (CompassFocusDistanceText)
-	{
-		if (!BestFocusLabel.IsEmpty() && BestFocusMeters > 0)
-		{
-			CompassFocusDistanceText->SetText(FText::FromString(FString::Printf(TEXT("%s  %dm"), *BestFocusLabel, BestFocusMeters)));
-			const float FocusAlpha = 1.0f - FMath::SmoothStep(5.0f, 12.5f, BestFocusAbsDeg);
-			CompassFocusDistanceText->SetRenderOpacity(0.95f * FocusAlpha);
-			CompassFocusDistanceText->SetVisibility(ESlateVisibility::HitTestInvisible);
-		}
-		else
-		{
-			CompassFocusDistanceText->SetVisibility(ESlateVisibility::Collapsed);
-		}
-	}
-}
-
 void UCombatHUDWidget::UpdateMinimap(const AHeroCharacter* Hero)
 {
+	if (!MinimapPanel) return;
+
 	ALevelMinimap* Map = LevelMinimap.Get();
-	if (!Map || !Map->MapTexture || !Hero)
+	if (!Map || !Map->MapTexture || !Hero || !MinimapImage || !MinimapFog || !MinimapArrow)
 	{
-		if (MinimapPanel)
-		{
-			MinimapPanel->SetVisibility(ESlateVisibility::Collapsed);
-		}
-		UpdateCompassBar(Hero, 0);
+		MinimapPanel->SetVisibility(ESlateVisibility::Collapsed);
 		return;
 	}
 
@@ -736,11 +588,7 @@ void UCombatHUDWidget::UpdateMinimap(const AHeroCharacter* Hero)
 	const FVector Local = Map->GetActorTransform().InverseTransformPositionNoScale(Hero->GetActorLocation());
 	if (Extent.X < 1 || Extent.Y < 1 || FMath::Abs(Local.X) > Extent.X || FMath::Abs(Local.Y) > Extent.Y)
 	{
-		if (MinimapPanel)
-		{
-			MinimapPanel->SetVisibility(ESlateVisibility::Collapsed);
-		}
-		UpdateCompassBar(Hero, 0);
+		MinimapPanel->SetVisibility(ESlateVisibility::Collapsed);
 		return;
 	}
 
@@ -877,21 +725,18 @@ void UCombatHUDWidget::UpdateMinimap(const AHeroCharacter* Hero)
 		Mask->SetBrush(MaskBrush);
 		Mask->SetVisibility(ESlateVisibility::HitTestInvisible);
 	};
+	const FVector HeroWorldLoc = Hero->GetActorLocation();
 	if (LevelMapOverlay && LevelMapOverlay->IsVisible() && LevelMapImage && LevelMapFog && LevelMapArrow)
 	{
-		if (MinimapPanel)
-		{
-			MinimapPanel->SetVisibility(ESlateVisibility::Collapsed);
-		}
-		UpdateCompassBar(Hero, ActiveHuntingOrder);
+		MinimapPanel->SetVisibility(ESlateVisibility::Collapsed);
 		// 正方形画布按最长边等比容纳整关。短轴超出纹理部分沿用图边底色。
 		const double Span = FMath::Max(Size.X, Size.Y) * 1.06;
 		const FVector2D HalfMap = FVector2D(Span * 0.5) / Size;
 		const FBox2d Region(FVector2D(0.5) - HalfMap, FVector2D(0.5) + HalfMap);
 		ShowMap(LevelMapImage, LevelMapFog, Region);
-		UpdateMapPoints(LevelMapEntrance, LevelMapExit, Region, Size);
-		UpdatePermanentMapLandmarks(LevelMapCamp, LevelMapBoss, Region, Size, true, ActiveHuntingOrder);
-		ShowHuntTrail(Hunt, HuntMapDot, HuntMapGoal, Map->GetActorTransform(), Region, Size, true);
+		UpdateMapPoints(LevelMapEntrance, LevelMapExit, Region, Size, false);
+		UpdatePermanentMapLandmarks(LevelMapCamp, LevelMapCampDist, LevelMapBoss, LevelMapBossDist, HeroWorldLoc, Region, Size, true, ActiveHuntingOrder);
+		ShowHuntTrail(Hunt, HuntMapDot, HuntMapGoal, HuntMapGoalDist, HeroWorldLoc, Map->GetActorTransform(), Region, Size, true);
 		if (UCanvasPanelSlot* Marker = Cast<UCanvasPanelSlot>(LevelMapArrow->Slot))
 		{
 			const FVector2D Pos = FVector2D(0.5) + FVector2D(Local.Y, -Local.X) / Span;
@@ -900,28 +745,12 @@ void UCombatHUDWidget::UpdateMinimap(const AHeroCharacter* Hero)
 		LevelMapArrow->SetRenderTransformAngle(Heading);
 		return;
 	}
-
-	// 若已启用顶部水平罗盘条，则隐藏右下角小地图并刷新罗盘；否则回退渲染原小地图
-	if (CompassPanel)
-	{
-		if (MinimapPanel)
-		{
-			MinimapPanel->SetVisibility(ESlateVisibility::Collapsed);
-		}
-		UpdateCompassBar(Hero, ActiveHuntingOrder);
-		return;
-	}
-
-	if (!MinimapPanel || !MinimapImage || !MinimapFog || !MinimapArrow)
-	{
-		return;
-	}
 	const FVector2D HalfView = FVector2D(Map->ViewWidth * 0.5) / Size;
 	const FBox2d Region(Center - HalfView, Center + HalfView);
 	ShowMap(MinimapImage, MinimapFog, Region);
-	UpdateMapPoints(MinimapEntrance, MinimapExit, Region, Size);
-	UpdatePermanentMapLandmarks(MinimapCamp, MinimapBoss, Region, Size, false, ActiveHuntingOrder);
-	ShowHuntTrail(Hunt, HuntMiniDot, HuntMiniGoal, Map->GetActorTransform(), Region, Size, false);
+	UpdateMapPoints(MinimapEntrance, MinimapExit, Region, Size, true);
+	UpdatePermanentMapLandmarks(MinimapCamp, MinimapCampDist, MinimapBoss, MinimapBossDist, HeroWorldLoc, Region, Size, false, ActiveHuntingOrder);
+	ShowHuntTrail(Hunt, HuntMiniDot, HuntMiniGoal, HuntMiniGoalDist, HeroWorldLoc, Map->GetActorTransform(), Region, Size, false);
 	MinimapArrow->SetRenderTransformAngle(Heading);
 	MinimapPanel->SetVisibility(ESlateVisibility::HitTestInvisible);
 }

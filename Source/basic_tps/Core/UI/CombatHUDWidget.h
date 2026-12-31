@@ -281,48 +281,24 @@ private:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> HuntMapCaption;
 
-	// 顶部水平方向罗盘条（替代右下角小地图，样式排版在 WBP_CombatCharater 中编辑）
+	// 营地与首领图标旁的大致距离文本（整数 + "m"），样式排版在 WBP_CombatCharater 中编辑
 	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UCanvasPanel> CompassPanel;
+	TObjectPtr<UTextBlock> MinimapCampDist;
 
 	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UImage> CompassStripImage;
+	TObjectPtr<UTextBlock> MinimapBossDist;
 
 	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> CompassDir_N;
+	TObjectPtr<UTextBlock> HuntMiniGoalDist;
 
 	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> CompassDir_NE;
+	TObjectPtr<UTextBlock> LevelMapCampDist;
 
 	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> CompassDir_E;
+	TObjectPtr<UTextBlock> LevelMapBossDist;
 
 	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> CompassDir_SE;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> CompassDir_S;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> CompassDir_SW;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> CompassDir_W;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> CompassDir_NW;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UImage> CompassCampIcon;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UImage> CompassBossIcon;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UImage> CompassExitIcon;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> CompassFocusDistanceText;
+	TObjectPtr<UTextBlock> HuntMapGoalDist;
 
 	TMap<int32, TWeakObjectPtr<USplineComponent>> HuntTrails;
 	TMap<int32, TWeakObjectPtr<AActor>> HuntTargets;
@@ -334,9 +310,12 @@ private:
 	FDelegateHandle MapSpawnHandle;
 	FDelegateHandle MapLevelHandle;
 	void TrackMapPoint(AActor* Actor);
-	void UpdateMapPoints(UImage* Entrance, UImage* Exit, const FBox2d& Region, const FVector2D& Size);
-	void UpdatePermanentMapLandmarks(UImage* CampIcon, UImage* BossTemplate, const FBox2d& Region, const FVector2D& Size, bool bFullMap, int32 ActiveHuntingOrder);
-	void UpdateCompassBar(const AHeroCharacter* Hero, int32 ActiveHuntingOrder);
+	void UpdateMapPoints(UImage* Entrance, UImage* Exit, const FBox2d& Region, const FVector2D& Size, bool bCircular);
+	void UpdatePermanentMapLandmarks(
+		UImage* CampIcon, UTextBlock* CampDistText,
+		UImage* BossTemplate, UTextBlock* BossDistTemplate,
+		const FVector& HeroLoc, const FBox2d& Region, const FVector2D& Size,
+		bool bFullMap, int32 ActiveHuntingOrder);
 	void UpdateMinimap(const AHeroCharacter* Hero);
 
 	UPROPERTY(meta = (BindWidgetOptional))
